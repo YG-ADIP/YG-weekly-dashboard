@@ -185,6 +185,16 @@ function sanitizeCodes_(codes) {
     stages.push({ name: name.slice(0, 20), weight: w, desc: String(desc || '').trim().slice(0, 60) });
   });
   if (stages.length) out.stages = stages;
+  // 그룹별 멤버: { 그룹: [멤버…] } 또는 "그룹: 멤버, 멤버" 줄 단위
+  if (c.members !== undefined) {
+    var mem = {}, src = c.members;
+    if (typeof src === 'string') { var o = {}; src.split('\n').forEach(function (line) { var i = line.indexOf(':'); if (i > 0) o[line.slice(0, i)] = line.slice(i + 1); }); src = o; }
+    if (src && typeof src === 'object') Object.keys(src).slice(0, 30).forEach(function (g) {
+      var key = String(g || '').trim().slice(0, 30), list = cleanList_(src[g], 40);
+      if (key && list.length) mem[key] = list;
+    });
+    if (Object.keys(mem).length) out.members = mem;
+  }
   ['groups', 'ctypes', 'ckinds', 'items', 'currencies', 'nextActions'].forEach(function (k) {
     if (c[k] === undefined) return;
     var list = cleanList_(c[k], 40);

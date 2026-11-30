@@ -722,6 +722,16 @@
   .nav-drop2::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px; } /* 머리 → 목록으로 마우스 옮길 때 닫히지 않게 */
   .nav-item2 { text-align: left; width: 100%; white-space: nowrap; }
   .filter-clear2:disabled { opacity: .45; cursor: default; }
+  .artist-pick2 { grid-column: 1 / -1; margin: -4px 0 6px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: #fafbfd; }
+  .artist-pick2[hidden] { display: none; }
+  .artist-pick-head2 { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .artist-search2 { font: inherit; font-size: 12px; padding: 5px 10px; border: 1px solid rgba(20,32,66,.16); border-radius: 999px; min-width: 160px; }
+  .artist-chips2 { display: flex; flex-wrap: wrap; gap: 6px; }
+  .artist-chip2 { font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(20,32,66,.18); background: #fff; color: var(--ink); cursor: pointer; }
+  .artist-chip2:hover { border-color: var(--accent); }
+  .artist-chip2.on2 { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .artist-chip2.all2 { font-weight: 700; }
+  .copy-note2 { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f3f6ff; color: #2b4aa0; font-size: 12.5px; }
   .filter-clear2.on2 { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
   .help2 { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #e8eefb; color: var(--accent-700); font-size: 11px; font-weight: 700; cursor: help; vertical-align: middle; }
   .help2 .tip2 { display: none; position: absolute; left: -8px; top: calc(100% + 8px); z-index: 50; width: 300px; padding: 10px 12px; border-radius: 10px; background: #1f2a44; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.55; white-space: pre-line; text-align: left; box-shadow: 0 8px 24px rgba(20,32,66,.25); }
@@ -1174,7 +1184,7 @@
         const period = el("div", null); dealVirtualCell(period, "period", r);
         const when = el("div", null); dealVirtualCell(when, "kpiWhen", r);
         const cnt = el("div", "v-counted2"); dealVirtualCell(cnt, "counted", r);
-        const on = elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "반영 OFF");
+        const on = elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "관리자 승인 대기중");
         return [stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r), paid, period, when, cnt, on];
       }, slot, !!past));
     } else body.appendChild(elText("p", "state-msg2", "확정된 건이 없습니다."));
@@ -4353,6 +4363,13 @@
       ta.value = (codes[k] || []).join(", ");
       inputs[k] = ta; f.appendChild(ta); grid.appendChild(f);
     });
+    // 그룹별 멤버(사업 원장 아티스트 토글): 한 줄에 "그룹: 멤버, 멤버"
+    const memF = el("label", "form-field2 full2");
+    memF.appendChild(elText("span", "form-label2", "그룹별 멤버 (사업 원장 아티스트 선택)"));
+    memF.appendChild(elText("span", "form-hint2", "한 줄에 하나씩 '그룹: 멤버, 멤버' 형식. 그룹 이름은 위 '아티스트 그룹'과 같게 적습니다."));
+    const memTa = document.createElement("textarea"); memTa.rows = 5; memTa.disabled = !admin;
+    memTa.value = Object.keys(codes.members || {}).map(g => g + ": " + codes.members[g].join(", ")).join("\n");
+    memF.appendChild(memTa); grid.appendChild(memF);
     listBox.appendChild(grid);
     listBox.appendChild(elText("p", "data-desc2", "진행 단계(이름·구분·순서·추가)는 관리자 모드 → [관리 ▾] → 관리자 설정 → ④ 진행 단계에서 바꿉니다. '다음 할 일' 선택지는 진행 단계와 같은 목록입니다(단계를 바꾸면 함께 바뀜, 고르는 건 따로)."));
     if (admin) {
@@ -4361,6 +4378,7 @@
         if (!confirm("선택 목록을 저장하시겠습니까?")) return;
         const payload = {};
         lists.forEach(([k]) => { payload[k] = inputs[k].value.split(/[,\n]/).map(x => x.trim()).filter(Boolean); });
+        payload.members = memTa.value;
         const res = await callDb("saveCodes", { codes: payload });
         if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
         COLLAB.meta.codes = res.codes; COLLAB.dashDirty = true;
@@ -4453,7 +4471,7 @@
     if (table === "deals") {
       addSelect("파트", codeNames("parts"), f.part, v => { f.part = v; });
       addSelect("단계", codeNames("stages"), f.stage, v => { f.stage = v; });
-      addSelect("실적 반영", [{ value: "승인 대기", label: "OFF(반영 대기)" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
+      addSelect("실적 반영", [{ value: "승인 대기", label: "관리자 승인 대기중" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
       addSelect("다음 할 일", [{ value: "확인 필요", label: "확인 필요(작성자)" }].concat(isAdminUser() ? [{ value: "관리자 확인", label: "관리자 확인 필요" }] : []).concat([{ value: "없음", label: "없음" }]), f.todo || "", v => { f.todo = v; });
     }
     // [필터 해제]: 검색·연도·주차·파트·단계·실적 반영·다음 할 일·칩 필터를 한 번에 풀기
@@ -4821,7 +4839,7 @@
       row.append(pendSwitch(r), pendBasis(r));
       td.appendChild(row);
     } else {
-      td.appendChild(elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "반영 OFF"));
+      td.appendChild(elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "관리자 승인 대기중"));
       td.appendChild(elText("span", "count-basis2", " " + basisText + " 기준"));
     }
     td.appendChild(elText("div", "count-amt2", basisText + " 기준"));
@@ -4971,7 +4989,7 @@
       if (rec.id) parts.push("사업ID " + rec.id);
       if (typeof rec.kpiKrw === "number") parts.push(`KPI 추산 ${(rec.kpiKrw / 1e8).toFixed(2)}억원` + (rec.kpiHalf ? ` (${rec.kpiHalf})` : ""));
       else if (rec.kpiKrw) parts.push("KPI: " + rec.kpiKrw);
-      if (rec.approval) parts.push("실적 반영 " + (rec.approval === "승인" ? "ON" : "OFF") + ` · ${rec.kpiBasis || "KPI 고정환율"} 기준` + (typeof rec.kpiCounted === "number" ? ` ${(rec.kpiCounted / 1e8).toFixed(2)}억원` : "") + (rec.approvedBy ? ` (${rec.approvedBy})` : ""));
+      if (rec.approval) parts.push((rec.approval === "승인" ? "실적 반영 ON" : "실적 반영: 관리자 승인 대기중") + ` · ${rec.kpiBasis || "KPI 고정환율"} 기준` + (typeof rec.kpiCounted === "number" ? ` ${(rec.kpiCounted / 1e8).toFixed(2)}억원` : "") + (rec.approvedBy ? ` (${rec.approvedBy})` : ""));
       if (rec.year) parts.push(`KPI 인정 시기: ${rec.year}년 ${rec.kpiHalf || "미정"}` + (rec.kpiHalfManual ? " (직접 지정)" : " (계약 시작일 기준)"));
       if (rec.source) parts.push("출처: " + rec.source);
       form.appendChild(elText("div", "deal-auto2", parts.join(" · ") || "자동 계산 값 없음"));
@@ -5111,14 +5129,60 @@
     return refresh;
   }
 
-  function openRecordForm(table, record, onDone) {
+  // 아티스트 선택: 그룹을 고르면 '그룹 전체' + 멤버 토글(여러 명). 멤버가 많으면 검색 칸. 저장값은 "아현, 로라" 같은 글자 그대로
+  function artistNames(v) { return String(v || "").split(/\s*[,·\/]\s*/).map(x => x.trim()).filter(Boolean); }
+  function attachArtistPicker(form) {
+    const gSel = form.querySelector('[data-key="group"]'), input = form.querySelector('[data-key="artist"]');
+    if (!gSel || !input) return;
+    const fieldWrap = input.closest(".form-field2") || input.parentElement;
+    const box = el("div", "artist-pick2");
+    fieldWrap.after(box);
+    let q = "";
+    const draw = () => {
+      box.innerHTML = "";
+      const g = gSel.value, members = ((COLLAB.meta.codes.members || {})[g]) || [];
+      if (!g || !members.length) { box.hidden = true; return; }
+      box.hidden = false;
+      const picked = artistNames(input.value);
+      const head = el("div", "artist-pick-head2");
+      head.appendChild(elText("span", "form-label2", `${g} 멤버 선택`));
+      if (members.length > 8) {
+        const s = document.createElement("input"); s.type = "search"; s.className = "artist-search2"; s.placeholder = "멤버명 검색"; s.value = q;
+        s.addEventListener("input", () => { q = s.value.trim(); draw(); const n = box.querySelector(".artist-search2"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+        head.appendChild(s);
+      }
+      box.appendChild(head);
+      const row = el("div", "artist-chips2");
+      const chip = (label, on, onClick, cls) => { const b = elText("button", "artist-chip2" + (on ? " on2" : "") + (cls ? " " + cls : ""), label); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.addEventListener("click", onClick); row.appendChild(b); };
+      const write = list => { input.value = list.join(", "); input.dispatchEvent(new Event("input", { bubbles: true })); draw(); };
+      chip(`${g} (그룹 전체)`, picked.includes(g), () => write(picked.includes(g) ? [] : [g]), "all2");
+      members.filter(n => !q || n.includes(q)).forEach(n => chip(n, picked.includes(n), () => {
+        const others = picked.filter(x => x !== g); // 멤버를 고르면 '그룹 전체'는 풀림
+        write(others.includes(n) ? others.filter(x => x !== n) : others.concat(n));
+      }));
+      if (q && !members.some(n => n.includes(q))) row.appendChild(elText("span", "form-hint2", "검색 결과가 없습니다. 목록에 없는 이름은 위 칸에 직접 입력하십시오."));
+      box.appendChild(row);
+      const extra = picked.filter(x => x !== g && !members.includes(x));
+      if (extra.length) box.appendChild(elText("p", "form-hint2", "목록에 없는 이름(직접 입력): " + extra.join(", ")));
+    };
+    gSel.addEventListener("change", () => { q = ""; draw(); });
+    input.addEventListener("change", draw);
+    draw();
+  }
+  // 복사해서 새로 만들 때 비우는 항목(사업 내용만 가져오고, 진행 기록·실적·입금은 새로 시작)
+  const COPY_SKIP = ["id", "createdAt", "updatedAt", "updatedBy", "approval", "approvedBy", "approvedAt", "stageDate", "decidedDate", "reason",
+    "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate"];
+  function openRecordForm(table, record, onDone, opts) {
     const def = tableDef(table);
+    const copyFrom = opts && opts.copyFrom ? opts.copyFrom : null;
     const isNew = !record;
     const rec = Object.assign({}, isNew ? newRecordDefaults(table) : record);
-    const m = openModal((isNew ? "새로 추가 — " : "수정 — ") + def.sheet.replace(/_/g, " "), true, table === "deals");
+    if (copyFrom) { Object.keys(copyFrom).forEach(k => { if (!COPY_SKIP.includes(k) && k !== "_row" && copyFrom[k] !== "" && copyFrom[k] != null) rec[k] = copyFrom[k]; }); }
+    const m = openModal((copyFrom ? `복사해서 새로 추가 — 원본 ${copyFrom.id} · ` : isNew ? "새로 추가 — " : "수정 — ") + def.sheet.replace(/_/g, " "), true, table === "deals");
     const form = el("div", "record-form2");
     let refreshDeal = null;
-    if (table === "deals") refreshDeal = buildDealForm(form, def, rec, isNew);
+    if (table === "deals") { refreshDeal = buildDealForm(form, def, rec, isNew); attachArtistPicker(form); }
+    if (copyFrom) form.prepend(elText("p", "copy-note2", `원본(${copyFrom.id} · ${copyFrom.brand || ""})의 내용을 가져왔습니다. 바꿀 부분만 고친 뒤 [저장]하면 새 사업으로 등록됩니다(원본은 그대로). 진행 기록·실적 반영·입금 정보는 새로 시작합니다.`));
     else {
       const grid = el("div", "form-grid2");
       def.cols.forEach(col => { if (isNew && col.type === "auto") return; grid.appendChild(fieldInput(table, col, rec[col.key])); });
@@ -5132,6 +5196,12 @@
     const cancel = elText("button", "btn-line2", "취소"); cancel.type = "button";
     cancel.addEventListener("click", m.close);
     actions.append(save, cancel);
+    if (!isNew && table === "deals" && canEdit(table)) {
+      const cp = elText("button", "btn-line2", "복사해서 새로 만들기"); cp.type = "button";
+      cp.title = "이 사업의 내용을 그대로 가져와 새 사업을 만듭니다(원본은 그대로)";
+      cp.addEventListener("click", () => { m.close(); openRecordForm(table, null, onDone, { copyFrom: rec }); });
+      actions.appendChild(cp);
+    }
     if (!isNew && canEdit(table)) {
       const del = elText("button", "btn-danger2", "삭제"); del.type = "button";
       del.addEventListener("click", async () => {
@@ -5148,6 +5218,7 @@
       if (!COLLAB.user) { openUserPicker(false); return; }
       const out = { id: isNew ? "" : rec.id };
       form.querySelectorAll("[data-key]").forEach(inp => { out[inp.dataset.key] = inp.value; });
+      if (copyFrom) out.copyOf = copyFrom.id;
       save.disabled = true; save.textContent = "저장 중…"; msg.innerHTML = "";
       try {
         const res = await callDb("save", { table, record: out, baseUpdatedAt: isNew ? undefined : (rec.updatedAt || "") });

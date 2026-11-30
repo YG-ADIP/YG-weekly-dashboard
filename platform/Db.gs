@@ -195,6 +195,13 @@ var DEFAULT_CODES = {
     { name: '보류', weight: 0, desc: '일시 중단·재개 시점 미정' },
   ],
   groups: ['BABYMONSTER', 'TREASURE', 'WINNER', 'BIGBANG', '기타'],
+  // 그룹별 멤버(사업 원장 아티스트 토글) — 관리자 모드 → 기준 정보에서 편집
+  members: {
+    BABYMONSTER: ['아현', '로라', '루카', '파리타', '치키타', '아사', '라미'],
+    TREASURE: ['최현석', '지훈', '요시', '준규', '윤재혁', '아사히', '도영', '하루토', '박정우', '소정환'],
+    WINNER: ['강승윤', '이승훈', '김진우', '송민호'],
+    BIGBANG: ['지드래곤', '태양', '대성'],
+  },
   ctypes: ['신규계약', '재계약', '추가계약'],
   ckinds: ['광고', '행사', '화보', 'SNS 시딩', 'PPL', 'MG', '로열티', '라이선스', '전시', '기타'],
   items: ['뷰티', '패션', '식품', '게임', '전자기기', '휴대기기', '건기식/제약', '금융', '기타'],
@@ -220,6 +227,7 @@ function dbCodes_() {
   var c = cfg_().codes || {};
   var out = {};
   Object.keys(DEFAULT_CODES).forEach(function (k) { out[k] = c[k] && c[k].length ? c[k] : DEFAULT_CODES[k]; });
+  out.members = c.members && typeof c.members === 'object' && Object.keys(c.members).length ? c.members : DEFAULT_CODES.members;
   if (out.stages !== DEFAULT_CODES.stages && out.stages.some(function (x) { return OLD_STAGE_NAMES.indexOf(x.name || x) >= 0; })) out.stages = DEFAULT_CODES.stages; // 예전 단계 체계 → 새 보고 진행 체계
   Object.keys(FIXED_CODES).forEach(function (k) { out[k] = FIXED_CODES[k]; });
   // 다음 할 일 목록 = 진행 단계 목록(같은 항목·같은 순서, 2026-11). 고르는 건 진행 단계와 따로(자동 연동 없음)
@@ -553,8 +561,9 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin) {
     rec.id = existing ? existing.id : nextId_(key, rec, rows);
     var approvalLog = null;
     if (key === 'deals') {
-      rec.source = existing ? existing.source : (input.source || '화면 입력');
-      rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, '');
+      var copyOf = existing ? '' : String(input.copyOf || '').trim(); // [복사해서 새로 만들기]의 원본 ID
+      rec.source = existing ? existing.source : (copyOf ? '화면 입력(복사: ' + copyOf + ')' : (input.source || '화면 입력'));
+      rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, copyOf);
       rec.createdAt = existing ? (existing.createdAt || '') : nowStamp_();
       if (!isAdmin) { // 실적 인정 기준·확정 금액은 관리자만
         rec.kpiBasis = existing ? (existing.kpiBasis || '') : '';
