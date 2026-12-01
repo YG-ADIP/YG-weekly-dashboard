@@ -827,7 +827,9 @@
   .up-step2.fail2 { color: var(--bad); }
   @keyframes upPulse { 50% { opacity: .35; } }
   .sel-bar2 b { color: var(--bad); }
-  .sel-col2 { width: 30px; text-align: center !important; }
+  .sel-col2 { width: 30px; text-align: center !important; white-space: nowrap; }
+  .copy-btn2 { margin-left: 6px; width: 20px; height: 20px; padding: 0; border-radius: 6px; border: 1px solid rgba(20,32,66,.2); background: #fff; color: var(--accent-700); font: inherit; font-size: 14px; font-weight: 700; line-height: 18px; cursor: pointer; vertical-align: middle; }
+  .copy-btn2:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
   .sel-col2 input { width: 15px; height: 15px; cursor: pointer; }
   .data-table2 .freeze2 { position: sticky; z-index: 2; background: #fff; }
   .data-table2 th.freeze2 { z-index: 3; background: #f7f9fc; }
@@ -4639,7 +4641,14 @@
         cb.addEventListener("click", e => e.stopPropagation());
         cb.addEventListener("change", () => { if (cb.checked) selSet.add(r.id); else selSet.delete(r.id); updateSelBar(); });
         td.addEventListener("click", e => { e.stopPropagation(); if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event("change")); } });
-        td.appendChild(cb); tr.appendChild(td);
+        td.appendChild(cb);
+        if (canEdit(table)) { // [+] 이 사업을 복사해서 새로 만들기(내용이 채워진 새 양식)
+          const cp = elText("button", "copy-btn2", "+"); cp.type = "button";
+          cp.title = "이 사업을 복사해서 새로 만들기"; cp.setAttribute("aria-label", "복사해서 새로 만들기");
+          cp.addEventListener("click", e => { e.stopPropagation(); openRecordForm(table, null, () => renderDataView(COLLAB.view), { copyFrom: r }); });
+          td.appendChild(cp);
+        }
+        tr.appendChild(td);
       }
       LIST_COLS[table].forEach(k => {
         if (k === "todo") { const td = el("td", "todo-cell2"); todoChips(td, dealTodos(r)); tr.appendChild(td); return; }
