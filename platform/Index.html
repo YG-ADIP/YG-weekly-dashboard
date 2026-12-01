@@ -722,6 +722,16 @@
   .nav-drop2::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px; } /* 머리 → 목록으로 마우스 옮길 때 닫히지 않게 */
   .nav-item2 { text-align: left; width: 100%; white-space: nowrap; }
   .filter-clear2:disabled { opacity: .45; cursor: default; }
+  .artist-pick2 { grid-column: 1 / -1; margin: -4px 0 6px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: #fafbfd; }
+  .artist-pick2[hidden] { display: none; }
+  .artist-pick-head2 { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .artist-search2 { font: inherit; font-size: 12px; padding: 5px 10px; border: 1px solid rgba(20,32,66,.16); border-radius: 999px; min-width: 160px; }
+  .artist-chips2 { display: flex; flex-wrap: wrap; gap: 6px; }
+  .artist-chip2 { font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(20,32,66,.18); background: #fff; color: var(--ink); cursor: pointer; }
+  .artist-chip2:hover { border-color: var(--accent); }
+  .artist-chip2.on2 { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .artist-chip2.all2 { font-weight: 700; }
+  .copy-note2 { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f3f6ff; color: #2b4aa0; font-size: 12.5px; }
   .filter-clear2.on2 { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
   .help2 { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #e8eefb; color: var(--accent-700); font-size: 11px; font-weight: 700; cursor: help; vertical-align: middle; }
   .help2 .tip2 { display: none; position: absolute; left: -8px; top: calc(100% + 8px); z-index: 50; width: 300px; padding: 10px 12px; border-radius: 10px; background: #1f2a44; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.55; white-space: pre-line; text-align: left; box-shadow: 0 8px 24px rgba(20,32,66,.25); }
@@ -817,7 +827,9 @@
   .up-step2.fail2 { color: var(--bad); }
   @keyframes upPulse { 50% { opacity: .35; } }
   .sel-bar2 b { color: var(--bad); }
-  .sel-col2 { width: 30px; text-align: center !important; }
+  .sel-col2 { width: 30px; text-align: center !important; white-space: nowrap; }
+  .copy-btn2 { margin-left: 6px; width: 20px; height: 20px; padding: 0; border-radius: 6px; border: 1px solid rgba(20,32,66,.2); background: #fff; color: var(--accent-700); font: inherit; font-size: 14px; font-weight: 700; line-height: 18px; cursor: pointer; vertical-align: middle; }
+  .copy-btn2:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
   .sel-col2 input { width: 15px; height: 15px; cursor: pointer; }
   .data-table2 .freeze2 { position: sticky; z-index: 2; background: #fff; }
   .data-table2 th.freeze2 { z-index: 3; background: #f7f9fc; }
@@ -856,7 +868,7 @@
     <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
     <p class="pw-kicker2"><?= ui.general.teamName ?></p>
     <h2><?= ui.general.title ?></h2>
-    <p class="pw-sub2">팀 공용 비밀번호를 입력하세요</p>
+    <p class="pw-sub2">팀 공용 비밀번호를 입력하십시오</p>
     <div class="pw-input-wrap2">
       <input type="password" id="pwInput" placeholder="비밀번호">
       <button type="button" id="pwToggle" class="pw-toggle2" aria-label="비밀번호 표시">
@@ -875,10 +887,10 @@
       <span class="autologin-icon2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6l7-3z"/><path d="M9 12.2l2 2 4-4.4"/></svg></span>
       <div class="autologin-headtext2">
         <p class="loading-eyebrow2">자동 로그인</p>
-        <h3 class="loading-title2">다시 접속하셨네요</h3>
+        <h3 class="loading-title2">다시 접속하셨습니다</h3>
       </div>
     </div>
-    <p class="autologin-sub2">같은 세션이라 비밀번호 입력이 필요 없어요. 잠깐만 기다려 주세요.</p>
+    <p class="autologin-sub2">같은 세션이라 비밀번호 입력이 필요 없습니다. 잠깐만 기다려 주십시오.</p>
     <div class="autologin-progress2"></div>
   </div>
 </div>
@@ -1012,7 +1024,7 @@
       renderAdminAlerts(res.rows);
     } catch (e) {
       body.innerHTML = "";
-      body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했어요: " + e.message));
+      body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + e.message));
     }
   }
   // ---- 이번 주 신규(월~일 사이에 처음 등록된 사업) ----
@@ -1039,7 +1051,7 @@
       const res = await dealsOnce();
       if (!res.ok) throw new Error(res.message || res.error);
       renderNewDeals(body, res.rows, slot);
-    } catch (e) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했어요: " + e.message)); }
+    } catch (e) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + e.message)); }
   }
   function renderNewDeals(body, rows, slot) {
     body.innerHTML = "";
@@ -1054,9 +1066,9 @@
     const head = el("div", "new-sum2");
     head.appendChild(elText("b", null, `${isCurrentWeekKey(wk.key) ? "이번 주" : weekTitle(wk.key)} 신규 ${list.length}건`));
     head.appendChild(elText("span", null, ` · 광고 ${byPart("광고")} · IP ${byPart("IP")} · 추산 금액 ${(sum / 1e8).toFixed(2)}억 · ${weekTitle(wk.key)}(${weekSpanText(wk.key, wk.year)}) 등록`));
-    if (admin) head.appendChild(elText("span", "form-hint2", ` — 관리자: 이 주 등록 ${all.length}건 중 [대시보드 표시]를 켠 건만 팀원에게 보여요`));
+    if (admin) head.appendChild(elText("span", "form-hint2", ` — 관리자: 이 주 등록 ${all.length}건 중 [대시보드 표시]를 켠 건만 팀원에게 보입니다`));
     body.appendChild(head);
-    if (!list.length) { body.appendChild(elText("p", "state-msg2", admin ? "이 주에 새로 등록된 사업이 없어요." : "이 주에 소개할 신규 사업이 아직 없어요.")); return; }
+    if (!list.length) { body.appendChild(elText("p", "state-msg2", admin ? "이 주에 새로 등록된 사업이 없습니다." : "이 주에 소개할 신규 사업이 아직 없습니다.")); return; }
     const artistOf = r => (r.artist && r.artist !== r.group ? `${r.group} · ${r.artist}` : (r.group || r.artist || ""));
     const titleOf = r => { const box = el("div", null); box.appendChild(newBadge()); box.appendChild(elText("b", null, r.brand || "")); if (r.name) box.appendChild(elText("div", "report-sub2", r.name)); return box; };
     const money = r => (r.amount === "" || r.amount == null ? "—" : `${r.cur || ""} ${fmtNum(r.amount)}`.trim());
@@ -1095,7 +1107,7 @@
       const rec = Object.assign({}, r, { nextAction: v }); delete rec._row;
       const res = await callDb("save", { table: "deals", record: rec, baseUpdatedAt: r.updatedAt });
       sel.disabled = false;
-      if (!res.ok) { alert("저장하지 못했어요: " + (res.message || res.error)); sel.value = r.nextAction || ""; return; }
+      if (!res.ok) { alert("저장하지 못했습니다: " + (res.message || res.error)); sel.value = r.nextAction || ""; return; }
       Object.assign(r, res.record); COLLAB.dashDirty = true;
       sel.classList.add("saved2"); setTimeout(() => sel.classList.remove("saved2"), 1200);
       if (onSaved) onSaved(r);
@@ -1165,7 +1177,7 @@
         const todo = past ? elText("span", "todo-chip2 memo2", r.nextAction || "—") : nextActionCell(r);
         return [stageBadge(r.stage), todo, r.part, artistOf(r), titleOf(r), money(r), r.stageDate || "—", r.owner || "—"];
       }, slot, !!past));
-    } else body.appendChild(elText("p", "state-msg2", "진행 중인 프로젝트가 없어요."));
+    } else body.appendChild(elText("p", "state-msg2", "진행 중인 프로젝트가 없습니다."));
 
     body.appendChild(elText("h3", "report-h2", `진행 확정 · 계약 체결 완료 ${done.length}건 (${CFG_YEAR}년)`));
     if (done.length) {
@@ -1174,10 +1186,10 @@
         const period = el("div", null); dealVirtualCell(period, "period", r);
         const when = el("div", null); dealVirtualCell(when, "kpiWhen", r);
         const cnt = el("div", "v-counted2"); dealVirtualCell(cnt, "counted", r);
-        const on = elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "반영 OFF");
+        const on = elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "관리자 승인 대기중");
         return [stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r), paid, period, when, cnt, on];
       }, slot, !!past));
-    } else body.appendChild(elText("p", "state-msg2", "확정된 건이 없어요."));
+    } else body.appendChild(elText("p", "state-msg2", "확정된 건이 없습니다."));
 
     if (closed.length) {
       const det = document.createElement("details"); det.className = "report-closed2";
@@ -1220,7 +1232,7 @@
     go.addEventListener("click", () => { const f = defaultFilters("deals"); f.todo = n ? "관리자 확인" : ""; f.approval = n ? "" : "승인 대기"; switchView("deals"); });
     bar.appendChild(go);
     const ack = async (ids) => {
-      if (!isAdminMode()) { alert("관리자 모드를 켠 뒤 [확인]할 수 있어요."); const chip = document.getElementById("adminChip"); if (chip) chip.click(); return; }
+      if (!isAdminMode()) { alert("관리자 모드를 켠 뒤 [확인]할 수 있습니다."); const chip = document.getElementById("adminChip"); if (chip) chip.click(); return; }
       const res = await callDb("clearCheck", { ids });
       if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
       ids.forEach(id => { const t = rows.find(x => x.id === id); if (t) { t.dupCheck = ""; t.source = String(t.source || "").replace(/\(?매출현황 누락 확인\)?/, "(관리자 확인 완료)"); } });
@@ -1229,7 +1241,7 @@
     };
     if (n) {
       const all = elText("button", "btn-line2 small2", "모두 확인"); all.type = "button";
-      all.addEventListener("click", () => { if (confirm(`관리자 확인 필요 ${n}건을 모두 확인 처리할까요?\n(알림에서 사라지고 변경 이력에 남습니다)`)) ack(flagged.map(r => r.id)); });
+      all.addEventListener("click", () => { if (confirm(`관리자 확인 필요 ${n}건을 모두 확인 처리하시겠습니까?\n(알림에서 사라지고 변경 이력에 남습니다)`)) ack(flagged.map(r => r.id)); });
       bar.appendChild(all);
       const ul = el("ul", null);
       flagged.slice(0, 10).forEach(r => {
@@ -1238,7 +1250,7 @@
         b.title = r.dupCheck ? "같은 브랜드 표기 / 다른 사업 / 확인만 중 골라 메모와 함께 해결" : "확인했음 — 알림에서 지움";
         b.addEventListener("click", () => {
           if (!r.dupCheck) { ack([r.id]); return; }
-          if (!isAdminMode()) { alert("관리자 모드를 켠 뒤 해결할 수 있어요."); const chip = document.getElementById("adminChip"); if (chip) chip.click(); return; }
+          if (!isAdminMode()) { alert("관리자 모드를 켠 뒤 해결할 수 있습니다."); const chip = document.getElementById("adminChip"); if (chip) chip.click(); return; }
           openDupResolve(r, () => { r.dupCheck = ""; COLLAB.dashDirty = true; renderAdminAlerts(rows); if (COLLAB.view === "deals") renderDataView("deals"); });
         });
         li.appendChild(b); ul.appendChild(li);
@@ -1258,7 +1270,7 @@
     m.body.appendChild(elText("p", "data-desc2", `${r.group || ""} · ${r.brand || ""}${r.name ? " · " + r.name : ""}`));
     m.body.appendChild(elText("p", "import-errbox2 warn-box2", r.dupCheck));
     const opts = [
-      ["alias", "같은 브랜드 표기", "예: CK = 캘빈클라인. 두 표기를 앞으로 같은 브랜드로 판단(BIS 가져오기 자동 인식에도 반영). 실제로 같은 사업이 두 건이면 사업 원장에서 한 건을 삭제하세요."],
+      ["alias", "같은 브랜드 표기", "예: CK = 캘빈클라인. 두 표기를 앞으로 같은 브랜드로 판단(BIS 가져오기 자동 인식에도 반영). 실제로 같은 사업이 두 건이면 사업 원장에서 한 건을 삭제하십시오."],
       ["notdup", "다른 사업", "이름·금액이 비슷할 뿐 다른 계약. 이 조합은 앞으로 중복 의심으로 띄우지 않음."],
       ["ack", "확인만", "규칙은 만들지 않고 이번 알림만 지움."],
     ];
@@ -1277,12 +1289,12 @@
     const okB = elText("button", "btn-primary2", "해결"); okB.type = "button";
     okB.addEventListener("click", async () => {
       const kind = (m.body.querySelector('input[name="dupKind"]:checked') || {}).value;
-      if (kind !== "ack" && !memo.value.trim()) { msg.textContent = "해결 메모를 남겨 주세요."; memo.focus(); return; }
+      if (kind !== "ack" && !memo.value.trim()) { msg.textContent = "해결 메모를 남겨 주십시오."; memo.focus(); return; }
       okB.disabled = true; msg.textContent = "저장 중…";
       const res = await callDb("resolveDup", { id: r.id, kind, memo: memo.value.trim() });
       if (!res.ok) { msg.textContent = "실패: " + (res.message || res.error); okB.disabled = false; return; }
       m.close();
-      if (res.rules && res.rules.length) alert(`해결했어요. 중복 판단 규칙 ${res.rules.length}개를 등록했어요(관리자 설정 → 중복 판단 규칙에서 확인·삭제).`);
+      if (res.rules && res.rules.length) alert(`해결했습니다. 중복 판단 규칙 ${res.rules.length}개를 등록했습니다(관리자 설정 → 중복 판단 규칙에서 확인·삭제).`);
       onDone && onDone();
     });
     const row = el("div", "form-actions2"); row.append(okB, msg);
@@ -1298,7 +1310,7 @@
   function showErrorToast(text) {
     let t = document.getElementById("errToast");
     if (!t) { t = el("div", "err-toast2"); t.id = "errToast"; document.body.appendChild(t); }
-    t.textContent = "화면 오류: " + text + " — 새로고침 후 다시 시도해 주세요. 계속되면 이 문구를 관리자에게 알려 주세요.";
+    t.textContent = "화면 오류: " + text + " — 새로고침 후 다시 시도해 주십시오. 계속되면 이 문구를 관리자에게 알려 주십시오.";
     clearTimeout(t._h); t._h = setTimeout(() => t.remove(), 15000);
   }
   window.addEventListener("error", e => showErrorToast((e && e.message) || "알 수 없는 오류"));
@@ -1398,7 +1410,7 @@
         // (리디자인 버그 1번 수정).
         if (data.error === "unauthorized") {
           inputEl.classList.add("err-input2");
-          errEl.textContent = "비밀번호가 틀렸어요.";
+          errEl.textContent = "비밀번호가 틀렸습니다.";
         } else {
           errEl.textContent = "서버 오류: " + (data.message || data.error || "알 수 없는 오류");
         }
@@ -1410,7 +1422,7 @@
       boot();
     } catch (err) {
       setStoredPw("");
-      errEl.textContent = "서버에 연결할 수 없어요.";
+      errEl.textContent = "서버에 연결할 수 없습니다.";
     }
   }
 
@@ -1909,7 +1921,7 @@
     if (!status) {
       slotEl.innerHTML = "";
       const card = kpiHeader(label);
-      card.appendChild(elText("p", "state-msg2", "이 주차 자료가 아직 없어요."));
+      card.appendChild(elText("p", "state-msg2", "이 주차 자료가 아직 없습니다."));
       slotEl.appendChild(card);
       return;
     }
@@ -1917,7 +1929,7 @@
     if (!annual) {
       slotEl.innerHTML = "";
       const card = kpiHeader(label);
-      card.appendChild(elText("p", "state-msg2", "이 주차엔 아직 실적이 입력되지 않았어요."));
+      card.appendChild(elText("p", "state-msg2", "이 주차엔 아직 실적이 입력되지 않았습니다."));
       slotEl.appendChild(card);
       return;
     }
@@ -2026,7 +2038,7 @@
 
   function renderAgendaPlaceholder() {
     const container = el("div", null);
-    const placeholderItems = (n) => Array.from({ length: n }, () => ({ label: "광고", proj: "프로젝트명을 입력하세요", content: "예시 내용입니다." }));
+    const placeholderItems = (n) => Array.from({ length: n }, () => ({ label: "광고", proj: "프로젝트명을 입력하십시오", content: "예시 내용입니다." }));
     const dataByKey = { wins: placeholderItems(2), share: placeholderItems(1), challenge: placeholderItems(2) };
     function render() {
       container.innerHTML = "";
@@ -2045,7 +2057,7 @@
     const slotEl = document.getElementById("agendaSlot");
     if (!entry) {
       const card = agendaCard(label);
-      card.appendChild(elText("p", "state-msg2", "이 주차 자료가 아직 없어요."));
+      card.appendChild(elText("p", "state-msg2", "이 주차 자료가 아직 없습니다."));
       slotEl.innerHTML = "";
       slotEl.appendChild(card);
       return;
@@ -2248,13 +2260,13 @@
       const meta = [item.category, item.startDate ? `계약 ${fmtDateYMD(item.startDate)} ~ ${fmtDateYMD(item.endDate)}` : `계약 종료 ${fmtDateYMD(item.endDate)}`, fmtDDay(item.dDay)].filter(Boolean).join(" · ");
       return issueCard("contract2 " + contractAlertCls(alert.months), fmtMonthDayDow(date), alert.months + "개월 전", item.project, meta, date < today);
     });
-    return issueGroup("계약", cards, `이번 달 계약 알림(${CONTRACT_ALERT_TEXT})이 없어요.`, `계약 종료일 기준 ${CONTRACT_ALERT_TEXT} 알림 / 종료일 미정 계약은 제외`);
+    return issueGroup("계약", cards, `이번 달 계약 알림(${CONTRACT_ALERT_TEXT})이 없습니다.`, `계약 종료일 기준 ${CONTRACT_ALERT_TEXT} 알림 / 종료일 미정 계약은 제외`);
   }
 
   // ctx: { editing, onToggleEdit, onSaved } — 편집 상태는 loadCalSection이 달별 화면과 함께 관리.
   function renderBizGroup(bizState, year, month, ctx) {
     if (!bizState) return issueGroup("사업", [], "구글 캘린더 사업 일정 불러오는 중…");
-    if (bizState.error) return issueGroup("사업", [], "구글 캘린더 사업 일정을 불러오지 못했어요: " + bizState.error);
+    if (bizState.error) return issueGroup("사업", [], "구글 캘린더 사업 일정을 불러오지 못했습니다: " + bizState.error);
     const monthEvents = eventsInMonth(bizState.events, year, month);
     const today = startOfToday();
     const cards = monthEvents.filter(b => bizEventStatus(b.ev).isBiz).map(b => {
@@ -2269,7 +2281,7 @@
     editBtn.type = "button";
     editBtn.appendChild(document.createTextNode(ctx.editing ? "편집 닫기" : "편집"));
     editBtn.addEventListener("click", ctx.onToggleEdit);
-    const group = issueGroup("사업", cards, "이번 달 사업 일정이 없어요.",
+    const group = issueGroup("사업", cards, "이번 달 사업 일정이 없습니다.",
       `${TEAM_CAL_LABEL} 중 ${BIZ_EVENT_MARK ? BIZ_EVENT_MARK + " 표시 또는 " : ""}키워드(${BIZ_EVENT_KEYWORDS.join("·") || "없음"})가 있는 일정 자동 반영 + [편집]에서 직접 추가·제외`, editBtn);
     if (ctx.editing) group.insertBefore(renderBizEditPanel(monthEvents, ctx.onSaved), group.children[1]);
     return group;
@@ -2282,7 +2294,7 @@
     const list = el("div", "teamcal-insight-checklist2");
     const rows = [];
     if (!monthEvents.length) {
-      list.appendChild(elText("p", "state-msg2", "이번 달 팀 캘린더 일정이 없어요."));
+      list.appendChild(elText("p", "state-msg2", "이번 달 팀 캘린더 일정이 없습니다."));
     }
     monthEvents.forEach(b => {
       const st = bizEventStatus(b.ev);
@@ -2320,14 +2332,14 @@
         });
         if (!res.ok) {
           throw new Error(res.error === "unknown_section"
-            ? "저장 기능이 아직 서버에 배포되지 않았어요(Apps Script 재배포 필요)."
+            ? "저장 기능이 아직 서버에 배포되지 않았습니다(Apps Script 재배포 필요)."
             : (res.message || res.error || "알 수 없는 오류"));
         }
         setBizOverrides(res.overrides);
         onSaved();
       } catch (err) {
         saveBtn.disabled = false; saveBtn.textContent = "저장";
-        msg.textContent = "저장에 실패했어요: " + err.message;
+        msg.textContent = "저장에 실패했습니다: " + err.message;
       }
     });
     cancelBtn.addEventListener("click", () => onSaved(true));
@@ -2407,7 +2419,7 @@
       slotEl.appendChild(card);
     } catch (err) {
       const errCard = calCard("오류");
-      errCard.appendChild(elText("p", "state-msg2 err2", "불러오지 못했어요: " + err.message));
+      errCard.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + err.message));
       slotEl.innerHTML = "";
       slotEl.appendChild(errCard);
     }
@@ -2513,7 +2525,7 @@
     const sections = entry && entry.data;
     const news = newsCard(label);
     if (!sections) {
-      news.appendChild(elText("p", "state-msg2", "이 주차 자료가 아직 없어요."));
+      news.appendChild(elText("p", "state-msg2", "이 주차 자료가 아직 없습니다."));
     } else if (!sections.length) {
       news.appendChild(elText("p", "state-msg2", "작성된 내용이 없습니다."));
     } else {
@@ -2536,7 +2548,7 @@
   // 캘린더 그리드(어느 달을 보고 있든)와 별개로 항상 "실제 오늘" 기준으로 계산해서 보여준다.
   const UPCOMING_INSIGHT_KEYWORDS = PLATFORM_UI.teamCal.upcomingKeywords; // 관리자 설정
   const UPCOMING_INSIGHT_DAYS = PLATFORM_UI.teamCal.upcomingDays;         // 관리자 설정
-  const UPCOMING_EMPTY_TEXT = `차주엔 ${UPCOMING_INSIGHT_KEYWORDS.join("·") || "주요"} 일정이 없어요.`;
+  const UPCOMING_EMPTY_TEXT = `차주엔 ${UPCOMING_INSIGHT_KEYWORDS.join("·") || "주요"} 일정이 없습니다.`;
 
   function upcomingInsightRange(base) {
     const start = new Date(base.getFullYear(), base.getMonth(), base.getDate());
@@ -2572,7 +2584,7 @@
   function buildUpcomingInsightText(matched) {
     if (!matched.length) return UPCOMING_EMPTY_TEXT;
     const names = matched.map(m => `${fmtEventDateSpan(m)} ${m.title}`).join(", ");
-    return `차주엔 ${names}가 있어요.`;
+    return `차주엔 ${names}가 있습니다.`;
   }
 
   // 일정끼리 붙어 보이지 않도록 이벤트 하나당 네모칸(칩) 하나로 렌더 — 텍스트는 buildUpcomingInsightText()와
@@ -2588,7 +2600,7 @@
     matched.forEach(m => {
       frag.appendChild(elText("span", "teamcal-insight-chip2", `${fmtEventDateSpan(m)} ${m.title}`));
     });
-    frag.appendChild(document.createTextNode("일정이 있어요."));
+    frag.appendChild(document.createTextNode("일정이 있습니다."));
     return frag;
   }
 
@@ -2657,7 +2669,7 @@
       const res = await callBackend("saveUpcomingSelection", { mode: "manual", ids: JSON.stringify(checkedKeys) });
       if (!res.ok) throw new Error(res.message || res.error || "알 수 없는 오류");
     } catch (err) {
-      alert("저장에 실패했어요: " + err.message);
+      alert("저장에 실패했습니다: " + err.message);
       return;
     }
     upcomingEditing = false;
@@ -2669,7 +2681,7 @@
       const res = await callBackend("saveUpcomingSelection", { mode: "auto" });
       if (!res.ok) throw new Error(res.message || res.error || "알 수 없는 오류");
     } catch (err) {
-      alert("되돌리기에 실패했어요: " + err.message);
+      alert("되돌리기에 실패했습니다: " + err.message);
       return;
     }
     upcomingEditing = false;
@@ -2683,7 +2695,7 @@
     const preChecked = new Set(resolveUpcomingDisplayList().map(upcomingEventKey));
     const list = el("div", "teamcal-insight-checklist2");
     if (!upcomingWindowEvents.length) {
-      list.appendChild(elText("p", "state-msg2", "앞으로 10일 안에 예정된 일정이 없어요."));
+      list.appendChild(elText("p", "state-msg2", "앞으로 10일 안에 예정된 일정이 없습니다."));
     } else {
       upcomingWindowEvents.forEach(ev => {
         const key = upcomingEventKey(ev);
@@ -2865,7 +2877,7 @@
         gridSlot.appendChild(elText("p", "teamcal-caption2", "칸에 마우스를 올리면 그날 전체 일정이 펼쳐집니다. 사업 일정(◈ 표시·촬영·전시·SNS 게시일·시딩일·서비스 운영종료 등, 04에서 직접 추가·제외한 일정 반영)은 04 사업 캘린더에 표시됩니다."));
       } catch (err) {
         gridSlot.innerHTML = "";
-        gridSlot.appendChild(elText("p", "state-msg2 err2", "불러오지 못했어요: " + err.message));
+        gridSlot.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + err.message));
       }
     }
     prevBtn.onclick = () => { month--; if (month < 1) { month = 12; year--; } render(); };
@@ -2888,18 +2900,18 @@
 
   function buildAutoInsightText(data) {
     if (!data || (!data.thisWeek.length && !data.topAnnual.length)) {
-      return "데이터가 쌓이면 이번 주 신규 실적과 하반기 기여 상위 프로젝트를 자동으로 분석해서 보여드려요.";
+      return "데이터가 쌓이면 이번 주 신규 실적과 하반기 기여 상위 프로젝트를 자동으로 분석해서 보여드립니다.";
     }
     const parts = [];
     if (data.thisWeek.length) {
       const items = data.thisWeek.map(w => `${w.project}(${fmtAmt(w.actual)}억)`).join(", ");
       parts.push(`${data.weekLabel} 신규 실적은 ${items}입니다.`);
     } else if (data.weekLabel) {
-      parts.push(`${data.weekLabel}엔 새로 반영된 실적이 아직 없어요.`);
+      parts.push(`${data.weekLabel}엔 새로 반영된 실적이 아직 없습니다.`);
     }
     if (data.topAnnual.length) {
       const top = data.topAnnual.slice(0, 3).map(p => `${p.name}(${fmtAmt(p.amount)}억)`).join(", ");
-      parts.push(`하반기 실적에 가장 큰 영향을 미치고 있는 프로젝트는 ${top} 순이에요.`);
+      parts.push(`하반기 실적에 가장 큰 영향을 미치고 있는 프로젝트는 ${top} 순입니다.`);
     }
     return parts.join(" ");
   }
@@ -2992,7 +3004,7 @@
       const res = await callBackend("saveInsight", { text: trimmed, weekKey: weekKey || "" });
       if (!res.ok) throw new Error(res.message || res.error || "알 수 없는 오류");
     } catch (err) {
-      alert("저장에 실패했어요: " + err.message);
+      alert("저장에 실패했습니다: " + err.message);
       return;
     }
     insightEditing = false;
@@ -3099,7 +3111,7 @@
     const pre = document.getElementById("prestartSlot");
     if (pre) {
       pre.innerHTML = "";
-      if (PRESTART) { const st = startWeekInfo(); pre.appendChild(elText("div", "prestart2", `운영 준비 중 — 대시보드는 ${weekTitle(st.key)}(${weekSpanText(st.key, st.year)})부터 정식으로 표시됩니다. 지금은 이번 주만 미리 보여드려요.`)); }
+      if (PRESTART) { const st = startWeekInfo(); pre.appendChild(elText("div", "prestart2", `운영 준비 중 — 대시보드는 ${weekTitle(st.key)}(${weekSpanText(st.key, st.year)})부터 정식으로 표시됩니다. 지금은 이번 주만 미리 보여드립니다.`)); }
     }
   }
 
@@ -3185,7 +3197,7 @@
     overlay.id = "loadingOverlay";
     const card = el("div", "loading-card2");
     ["tl", "tr", "bl", "br"].forEach(pos => card.appendChild(el("i", "corner " + pos)));
-    card.appendChild(elText("p", "loading-eyebrow2", "잠시만요"));
+    card.appendChild(elText("p", "loading-eyebrow2", "잠시만 기다려 주십시오"));
     card.appendChild(elText("h3", "loading-title2", "데이터 불러오는 중"));
     const checklist = el("div", "loading-checklist2");
     LOADING_SECTIONS2.forEach(name => {
@@ -3256,8 +3268,8 @@
         kpiSlot.innerHTML = "";
         const errCard = kpiHeader("오류");
         errCard.classList.add("error-card2");
-        errCard.appendChild(elText("p", "err-title2", "불러오지 못했어요: " + err.message));
-        errCard.appendChild(elText("p", "err-sub2", "시트 구조가 바뀌었을 수 있어요. 새로고침해도 같으면 담당자에게 알려주세요."));
+        errCard.appendChild(elText("p", "err-title2", "불러오지 못했습니다: " + err.message));
+        errCard.appendChild(elText("p", "err-sub2", "시트 구조가 바뀌었을 수 있습니다. 새로고침해도 같으면 담당자에게 알려 주십시오."));
         kpiSlot.appendChild(errCard);
       } finally {
         markSectionsDone2(["KPI 실적", "팀 AGENDA", "트렌드 리포트", "인사이트"]);
@@ -3289,7 +3301,7 @@
   });
 
   // 페이지 로드 시 이미 입력된 비밀번호가 있으면 바로 시도 — 이 경우 비번 입력창을 보여줄
-  // 필요가 없으므로, 검증하는 동안에는 "다시 접속하셨네요" 안내 카드를 대신 보여준다
+  // 필요가 없으므로, 검증하는 동안에는 "다시 접속하셨습니다" 안내 카드를 대신 보여준다
   // (게이트보다 z-index가 높아 그 위를 덮음). 검증 실패 시에만 안내를 걷어 원래 비번
   // 입력 화면으로 되돌아간다.
   (async function initGate() {
@@ -3346,7 +3358,7 @@
   // 사업 원장 입력 양식 묶음
   // 사업 원장 입력 양식: 꼭 필요한 칸만 먼저 보이고, 나머지는 [추가 정보]에 접어 둠. 자동 계산 칸은 맨 위 한 줄 요약.
   const DEAL_CORE_GROUPS = [
-    ["어떤 사업인가요?", ["part", "group", "artist", "brand", "ckind", "name"]],
+    ["어떤 사업입니까?", ["part", "group", "artist", "brand", "ckind", "name"]],
     ["진행 단계", ["stage", "nextAction", "reason"]],
     ["금액 · 계약 기간", ["cur", "amount", "startDate", "endDate"]],
     ["입금 (회계 확인 후 입력)", ["paidKrw", "paidDate"]],
@@ -3408,9 +3420,9 @@
   function stageGuide(stage) {
     const kind = stageKind(stage);
     if (kind === "종료") return "종료된 건입니다. 사유만 남겨 두면 됩니다.";
-    if (kind === "확정") return "확정 건 — 관리자가 실적 인정 기준을 고르고 [실적 반영]을 켜면 실적으로 집계됩니다. 입금되면 회계 확인 후 실입금액을 입력하세요.";
-    if (stageNeedsMoney(stage)) return "총괄님 승인 완료 — 계약통화·금액을 입력해 주세요(KPI 자동 계산). 진행이 결정되면 '진행 확정'으로 바꿔 주세요.";
-    return "보고·협의가 진행되면 단계를 바꿔 주세요. 대시보드 '보고 진행 현황'에 프로젝트별로 표시됩니다.";
+    if (kind === "확정") return "확정 건 — 관리자가 실적 인정 기준을 고르고 [실적 반영]을 켜면 실적으로 집계됩니다. 입금되면 회계 확인 후 실입금액을 입력하십시오.";
+    if (stageNeedsMoney(stage)) return "총괄님 승인 완료 — 계약통화·금액을 입력해 주십시오(KPI 자동 계산). 진행이 결정되면 '진행 확정'으로 바꿔 주십시오.";
+    return "보고·협의가 진행되면 단계를 바꿔 주십시오. 대시보드 '보고 진행 현황'에 프로젝트별로 표시됩니다.";
   }
 
 
@@ -3429,10 +3441,10 @@
     const canRetry = err => (DB_READ_ACTIONS.has(action) ? TRANSIENT_RE : PRE_EXEC_RE).test(err.message);
     const res = await withRetry(() => gsRun("dbApi", action, storedPw(), COLLAB.user, body).then(text => JSON.parse(text)), canRetry);
     if (res && res.error === "unknown_user") { // 퇴사 처리 등으로 명단에서 빠진 이름이면 다시 선택
-      alert(res.message || "팀원 명단에 없는 이름입니다. 이름을 다시 골라 주세요.");
+      alert(res.message || "팀원 명단에 없는 이름입니다. 이름을 다시 골라 주십시오.");
       setUser(""); refreshMeta().then(() => openUserPicker(false));
     }
-    if (res && res.error === "busy" && !res.message) res.message = "다른 분이 큰 작업을 하고 있어요. 잠시 후 다시 시도해 주세요.";
+    if (res && res.error === "busy" && !res.message) res.message = "다른 분이 큰 작업을 하고 있습니다. 잠시 후 다시 시도해 주십시오.";
     return res;
   }
   function tableDef(key) { return COLLAB.meta.tables.find(t => t.key === key); }
@@ -3590,7 +3602,7 @@
   }
   function switchView(key) {
     if (COLLAB.view === "deals" && key !== "deals" && COLLAB.kpiPending && COLLAB.kpiPending.size &&
-      !confirm(`사업 원장에 반영 전 변경 ${COLLAB.kpiPending.size}건이 있어요. [일괄 반영]을 누르지 않으면 저장되지 않습니다.\n그래도 이동할까요? (변경 내용은 이 창을 닫기 전까지 유지)`)) return;
+      !confirm(`사업 원장에 반영 전 변경 ${COLLAB.kpiPending.size}건이 있습니다. [일괄 반영]을 누르지 않으면 저장되지 않습니다.\n그래도 이동하시겠습니까? (변경 내용은 이 창을 닫기 전까지 유지)`)) return;
     COLLAB.view = key;
     document.querySelectorAll(".app-tab2").forEach(b => b.classList.toggle("active2", b.dataset.view === key));
     updateNavHeads();
@@ -3649,7 +3661,7 @@
     const opts = writeWeekOptions();
     const box = el("div", "write-week2");
     if (!opts.length) return box;
-    box.appendChild(elText("p", "write-week-title2", "몇 주차 내용을 작성하시나요?"));
+    box.appendChild(elText("p", "write-week-title2", "몇 주차 내용을 작성하십니까?"));
     const row = el("div", "write-week-row2");
     const cur = currentWriteWeek();
     opts.forEach(o => {
@@ -3665,7 +3677,7 @@
       row.appendChild(b);
     });
     box.appendChild(row);
-    box.appendChild(elText("p", "form-hint2", "고른 주차로 팀 AGENDA·트렌드 리포트를 작성합니다(입력 양식의 주차가 자동으로 채워짐). 상단 이름을 누르면 바꿀 수 있어요."));
+    box.appendChild(elText("p", "form-hint2", "고른 주차로 팀 AGENDA·트렌드 리포트를 작성합니다(입력 양식의 주차가 자동으로 채워짐). 상단 이름을 누르면 바꿀 수 있습니다."));
     return box;
   }
   function openUserPicker(closable) {
@@ -3675,7 +3687,7 @@
     let recent = "";
     try { recent = localStorage.getItem("dashUser") || ""; } catch (e) {}
     if (!members.length) {
-      m.body.appendChild(elText("p", "modal-desc2", "아직 팀원 명단이 없어 이름을 직접 입력합니다. 관리자 모드 → 팀원 탭에서 명단을 등록하면, 그 뒤로는 등록된 사람만 이름을 골라 들어올 수 있어요."));
+      m.body.appendChild(elText("p", "modal-desc2", "아직 팀원 명단이 없어 이름을 직접 입력합니다. 관리자 모드 → 팀원 탭에서 명단을 등록하면, 그 뒤로는 등록된 사람만 이름을 골라 들어올 수 있습니다."));
       const row = el("div", "user-free2");
       const input = document.createElement("input");
       input.type = "text"; input.placeholder = "이름 입력"; input.maxLength = 20;
@@ -3687,7 +3699,7 @@
       setTimeout(() => input.focus(), 50);
       return;
     }
-    m.body.appendChild(elText("p", "modal-desc2", "본인 이름을 골라 주세요. 저장한 내용에 작성자로 표시되고, 이 브라우저에서는 다음 접속부터 자동으로 인식됩니다. 이름이 없으면 관리자에게 팀원 등록을 요청해 주세요."));
+    m.body.appendChild(elText("p", "modal-desc2", "본인 이름을 골라 주십시오. 저장한 내용에 작성자로 표시되고, 이 브라우저에서는 다음 접속부터 자동으로 인식됩니다. 이름이 없으면 관리자에게 팀원 등록을 요청해 주십시오."));
     const pick = name => { setUser(name); m.close(); };
     let search = null;
     if (members.length > 12) {
@@ -3711,14 +3723,14 @@
         shown.filter(mb => (mb.part || "기타") === pt).forEach(mb => g.appendChild(button(mb, "", mb.name)));
         wrap.append(elText("div", "user-part2", pt), g);
       });
-      if (!shown.length) wrap.appendChild(elText("p", "state-msg2", "검색 결과가 없어요."));
+      if (!shown.length) wrap.appendChild(elText("p", "state-msg2", "검색 결과가 없습니다."));
     };
     if (search) search.addEventListener("input", draw);
     draw();
     m.body.appendChild(wrap);
     if (!isAdminMode()) {
       const adm = el("div", "user-admin2");
-      adm.appendChild(elText("span", null, "관리자이신가요? 명단에 이름이 없어도 관리자 비밀번호로 들어가 팀원을 등록할 수 있어요."));
+      adm.appendChild(elText("span", null, "관리자이십니까? 명단에 이름이 없어도 관리자 비밀번호로 들어가 팀원을 등록할 수 있습니다."));
       const go = elText("button", "btn-line2", "\u{1F512} 관리자 모드로 시작"); go.type = "button";
       go.addEventListener("click", () => { m.close(); openAdminLogin({ onCancel: () => { if (!COLLAB.user) openUserPicker(false); } }); });
       adm.appendChild(go);
@@ -3770,7 +3782,7 @@
     host.appendChild(card);
     if (viewKey === "admin") { card.appendChild(renderAdminSettings()); return; }
     if (!COLLAB.meta || !COLLAB.meta.ready) {
-      if (COLLAB.meta && COLLAB.meta.error) { card.appendChild(elText("p", "state-msg2 err2", "협업 DB에 연결하지 못했어요: " + COLLAB.meta.error)); return; }
+      if (COLLAB.meta && COLLAB.meta.error) { card.appendChild(elText("p", "state-msg2 err2", "협업 DB에 연결하지 못했습니다: " + COLLAB.meta.error)); return; }
       card.appendChild(renderStartBox());
       return;
     }
@@ -3812,7 +3824,7 @@
       { path: "sources.totalList", label: "사업 캘린더 토탈리스트", id: true, help: "무엇: '광고IP사업 토탈리스트' 구글 시트 — 사업 캘린더의 계약 알림을 이 시트의 계약시작·계약종료일 기준으로 표시\n예: https://docs.google.com/spreadsheets/d/…  (주소를 그대로 붙여 넣기)\n탭: 이름에 '토탈리스트'가 들어간 탭 중 가장 최근 월(예: _26.12월)을 자동으로 읽음\n영향: 사업 캘린더만 바뀜(읽기 전용 — 사업 원장에는 영향 없음). 비우면 사업 원장 확정 건 기준\n주의: 플랫폼을 배포한 구글 계정이 이 시트를 열 수 있어야 함(공유: 뷰어 이상)" },
       { path: "sources.teamCalendar", label: "팀 구글 캘린더", id: true, help: "무엇: 대시보드 '팀 일정 캘린더'에 보여줄 구글 캘린더\n예: …@group.calendar.google.com 또는 캘린더 공유 링크\n영향: 팀 일정 섹션·'차주엔~' 배지·사업 일정 표시" },
       { path: "sources.teamCalendarLabel", label: "캘린더 표시 이름", help: "무엇: 팀 일정 섹션에 보이는 캘린더 이름\n예: 광고 IP 사업팀 캘린더\n영향: 표시만 바뀜" },
-      { path: "sources.dbSheet", label: "협업 DB 시트", id: true, advanced: true, help: "무엇: 모든 입력 데이터(사업 원장·KPI·AGENDA·트렌드·변경 이력)가 저장되는 구글 시트\n[플랫폼 시작하기]로 자동 생성·연결됩니다.\n주의: 다른 시트로 바꾸면 그 시트의 데이터를 보게 됩니다. 평소에는 바꾸지 마세요." },
+      { path: "sources.dbSheet", label: "협업 DB 시트", id: true, advanced: true, help: "무엇: 모든 입력 데이터(사업 원장·KPI·AGENDA·트렌드·변경 이력)가 저장되는 구글 시트\n[플랫폼 시작하기]로 자동 생성·연결됩니다.\n주의: 다른 시트로 바꾸면 그 시트의 데이터를 보게 됩니다. 평소에는 바꾸지 마십시오." },
     ] },
     { id: "screen", title: "③ 대시보드 화면", desc: "섹션 순서·표시 여부와 알림 기준을 정합니다.", sections: true, fields: [
       { path: "bizCal.alertMonths", label: "계약 종료 알림 시점(개월 전)", list: "num", help: "무엇: 계약 종료일 몇 개월 전부터 '사업 캘린더'에 알림을 띄울지\n예: 3, 1  → 3개월 전(황색)·1개월 전(적색)\n영향: 사업 캘린더의 알림 카드(최대 4개)" },
@@ -3829,7 +3841,7 @@
 
   function renderAdminSettings() {
     const root = el("div", "adm2");
-    if (!isAdminMode()) { root.appendChild(elText("p", "err2", "관리자 모드에서만 볼 수 있어요.")); return root; }
+    if (!isAdminMode()) { root.appendChild(elText("p", "err2", "관리자 모드에서만 볼 수 있습니다.")); return root; }
     const st = { config: null, saved: "", history: [] };
     const checklist = el("div", "adm-check2");
     const body = el("div", "adm-body2");
@@ -3843,7 +3855,7 @@
     const markDirty = () => {
       readAll();
       const dirty = JSON.stringify(st.config) !== st.saved;
-      status.textContent = dirty ? "● 저장하지 않은 변경이 있어요" : "저장된 설정과 같아요";
+      status.textContent = dirty ? "● 저장하지 않은 변경이 있습니다" : "저장된 설정과 같습니다";
       status.className = "adm-status2" + (dirty ? " dirty2" : "");
     };
     const readAll = () => {
@@ -3931,7 +3943,7 @@
       if (g.id === "data") {
         const res = el("div", "adm-results2");
         const tb = elText("button", "btn-line2", "연결 테스트"); tb.type = "button";
-        const th = helpTip("무엇: 입력한 값(저장 전 포함)으로 협업 DB·BIS 폴더·팀 캘린더·주간 자동 기록을 실제로 열어 확인\n영향: 아무것도 바꾸지 않음(확인만)\n10~30초 걸릴 수 있어요");
+        const th = helpTip("무엇: 입력한 값(저장 전 포함)으로 협업 DB·BIS 폴더·팀 캘린더·주간 자동 기록을 실제로 열어 확인\n영향: 아무것도 바꾸지 않음(확인만)\n10~30초 걸릴 수 있습니다");
         tb.addEventListener("click", async () => {
           readAll(); tb.disabled = true; res.innerHTML = ""; res.appendChild(elText("p", "form-hint2", "확인 중… (10~30초)"));
           try {
@@ -3950,7 +3962,7 @@
     };
     const security = () => {
       const sec = el("section", "adm-group2"); sec.id = "adm-security";
-      sec.append(elText("h3", null, "⑥ 보안 — 비밀번호"), elText("p", "data-desc2", "바꿀 비밀번호만 입력하세요(4자 이상)."));
+      sec.append(elText("h3", null, "⑥ 보안 — 비밀번호"), elText("p", "data-desc2", "바꿀 비밀번호만 입력하십시오(4자 이상)."));
       const grid = el("div", "adm-grid2");
       const mk = (label, help) => { const r = el("label", "adm-field2"); const h = el("span", "adm-label2"); h.append(document.createTextNode(label + " "), helpTip(help)); const i = document.createElement("input"); i.type = "password"; i.autocomplete = "new-password"; r.append(h, i); grid.appendChild(r); return i; };
       const dash = mk("새 대시보드 비밀번호", "무엇: 팀원 모두가 대시보드에 들어올 때 쓰는 공통 비밀번호\n영향: 바꾸면 모든 팀원이 새 비밀번호로 다시 들어와야 함 → 팀원에게 꼭 공유");
@@ -3958,13 +3970,13 @@
       const b = elText("button", "btn-line2", "비밀번호 변경"); b.type = "button";
       const msg = elText("span", "form-hint2", "");
       b.addEventListener("click", async () => {
-        if (!dash.value && !adm.value) { msg.textContent = "바꿀 비밀번호를 입력하세요."; return; }
-        if (!confirm("비밀번호를 변경할까요?")) return;
+        if (!dash.value && !adm.value) { msg.textContent = "바꿀 비밀번호를 입력하십시오."; return; }
+        if (!confirm("비밀번호를 변경하시겠습니까?")) return;
         const r = await callAdmin("passwords", { dashboard: dash.value, admin: adm.value });
         if (!r.ok) { msg.textContent = "실패: " + (r.message || r.error); return; }
         if (adm.value) { COLLAB.adminPw = adm.value; try { sessionStorage.setItem("dashAdminPw", adm.value); } catch (e) {} }
         if (dash.value) { try { setStoredPw(dash.value); } catch (e) {} }
-        msg.textContent = "변경했습니다." + (dash.value ? " 팀원에게 새 대시보드 비밀번호를 공유하세요." : "");
+        msg.textContent = "변경했습니다." + (dash.value ? " 팀원에게 새 대시보드 비밀번호를 공유하십시오." : "");
         dash.value = ""; adm.value = "";
       });
       const row = el("div", "adm-testrow2"); row.append(b, msg);
@@ -3978,8 +3990,8 @@
       stageBox.innerHTML = "";
       const h = el("h3", null);
       h.append(document.createTextNode("④ 진행 단계 "), helpTip("무엇: 사업 원장 '진행 단계' 선택 목록과 순서(보고 진행 현황도 이 순서)\n구분: 진행 중 = 보고 진행 현황에 표시 · 확정 = 실적 반영 대상 · 종료 = 불발·보류\n이름을 바꾸면 그 단계였던 사업도 자동으로 새 이름으로 바뀜(변경 이력 기록)\n사용 중인 단계는 지울 수 없음(먼저 사업의 단계를 바꾸거나 이름만 변경)"));
-      stageBox.append(h, elText("p", "data-desc2", "단계 추가·이름 변경·순서(▲▼)·구분을 바꾼 뒤 [진행 단계 저장]을 누르세요. 위쪽 [저장]과는 따로 저장됩니다."));
-      if (!COLLAB.meta || !COLLAB.meta.ready) { stageBox.appendChild(elText("p", "form-hint2", "협업 DB를 시작한 뒤 편집할 수 있어요.")); return; }
+      stageBox.append(h, elText("p", "data-desc2", "단계 추가·이름 변경·순서(▲▼)·구분을 바꾼 뒤 [진행 단계 저장]을 누르십시오. 위쪽 [저장]과는 따로 저장됩니다."));
+      if (!COLLAB.meta || !COLLAB.meta.ready) { stageBox.appendChild(elText("p", "form-hint2", "협업 DB를 시작한 뒤 편집할 수 있습니다.")); return; }
       let used = {};
       try { const r = await callDb("list", { table: "deals" }); if (r.ok) r.rows.forEach(d => { used[d.stage] = (used[d.stage] || 0) + 1; }); } catch (e) {}
       const rows = COLLAB.meta.codes.stages.map(x => ({ name: x.name, kind: x.weight >= 100 ? "확정" : x.weight <= 0 ? "종료" : "진행 중", desc: x.desc || "", orig: x.name }));
@@ -4004,35 +4016,35 @@
           const n = r.orig ? (used[r.orig] || 0) : 0;
           const us = elText("td", "adm-used2", n + "건");
           const dl = el("td", null); const db = elText("button", "btn-danger2 small2", "삭제"); db.type = "button";
-          db.disabled = n > 0; db.title = n > 0 ? `이 단계인 사업이 ${n}건 있어 지울 수 없어요` : "이 단계를 목록에서 지움";
-          db.addEventListener("click", () => { if (!confirm(`'${r.name || "(이름 없음)"}' 단계를 목록에서 지울까요? (저장해야 반영)`)) return; rows.splice(i, 1); draw(); });
+          db.disabled = n > 0; db.title = n > 0 ? `이 단계인 사업이 ${n}건 있어 지울 수 없습니다` : "이 단계를 목록에서 지움";
+          db.addEventListener("click", () => { if (!confirm(`'${r.name || "(이름 없음)"}' 단계를 목록에서 지우시겠습니까? (저장해야 반영)`)) return; rows.splice(i, 1); draw(); });
           dl.appendChild(db);
           tr.append(ord, nm, kd, ds, us, dl); tb.appendChild(tr);
         });
       };
       draw();
       const addB = elText("button", "btn-line2", "＋ 단계 추가"); addB.type = "button";
-      addB.addEventListener("click", () => { if (rows.length >= 12) { alert("진행 단계는 최대 12개까지예요."); return; } rows.push({ name: "", kind: "진행 중", desc: "", orig: null }); draw(); const last = tb.querySelector("tr:last-child input[type=text]"); if (last) last.focus(); });
+      addB.addEventListener("click", () => { if (rows.length >= 12) { alert("진행 단계는 최대 12개까지입니다."); return; } rows.push({ name: "", kind: "진행 중", desc: "", orig: null }); draw(); const last = tb.querySelector("tr:last-child input[type=text]"); if (last) last.focus(); });
       const saveB = elText("button", "btn-primary2", "진행 단계 저장"); saveB.type = "button";
       saveB.addEventListener("click", async () => {
         const names = rows.map(r => r.name.trim());
-        if (names.some(n => !n)) { alert("이름이 빈 단계가 있어요."); return; }
-        if (new Set(names).size !== names.length) { alert("같은 이름의 단계가 있어요."); return; }
-        if (!rows.some(r => r.kind === "진행 중") || !rows.some(r => r.kind === "확정")) { alert("'진행 중' 단계와 '확정' 단계가 각각 하나 이상 있어야 해요."); return; }
+        if (names.some(n => !n)) { alert("이름이 빈 단계가 있습니다."); return; }
+        if (new Set(names).size !== names.length) { alert("같은 이름의 단계가 있습니다."); return; }
+        if (!rows.some(r => r.kind === "진행 중") || !rows.some(r => r.kind === "확정")) { alert("'진행 중' 단계와 '확정' 단계가 각각 하나 이상 있어야 합니다."); return; }
         const renames = {}; rows.forEach(r => { if (r.orig && r.name.trim() !== r.orig) renames[r.orig] = r.name.trim(); });
         const rn = Object.keys(renames);
-        if (!confirm("진행 단계를 저장할까요?" + (rn.length ? "\n\n이름 변경(그 단계의 사업도 함께 바뀜):\n" + rn.map(o => `· ${o} → ${renames[o]} (${used[o] || 0}건)`).join("\n") : ""))) return;
+        if (!confirm("진행 단계를 저장하시겠습니까?" + (rn.length ? "\n\n이름 변경(그 단계의 사업도 함께 바뀜):\n" + rn.map(o => `· ${o} → ${renames[o]} (${used[o] || 0}건)`).join("\n") : ""))) return;
         saveB.disabled = true; msg.textContent = "저장 중…";
         try {
           const stages = rows.map(r => ({ name: r.name.trim(), weight: r.kind === "확정" ? 100 : r.kind === "종료" ? 0 : 50, desc: r.desc.trim() }));
           const res = await callDb("saveCodes", { codes: { stages, renames } });
           if (!res.ok) throw new Error(res.message || res.error);
           COLLAB.meta.codes = res.codes; COLLAB.dashDirty = true; COLLAB.rows = {};
-          msg.textContent = "저장했어요." + (res.codes.renamedDeals ? ` 이름이 바뀐 단계의 사업 ${res.codes.renamedDeals}건도 함께 바꿨어요.` : "");
+          msg.textContent = "저장했습니다." + (res.codes.renamedDeals ? ` 이름이 바뀐 단계의 사업 ${res.codes.renamedDeals}건도 함께 바꿨습니다.` : "");
           const done = msg.textContent;
           await drawStages();
           stageBox.appendChild(elText("p", "form-hint2 ok2", done));
-        } catch (e) { msg.textContent = "저장하지 못했어요: " + e.message; saveB.disabled = false; }
+        } catch (e) { msg.textContent = "저장하지 못했습니다: " + e.message; saveB.disabled = false; }
       });
       const row = el("div", "adm-testrow2"); row.append(addB, saveB, msg);
       const wrapT = el("div", "data-table-wrap2"); wrapT.appendChild(t);
@@ -4044,12 +4056,12 @@
       dupBox.innerHTML = "";
       const h = el("h3", null);
       h.append(document.createTextNode("⑤ 중복 판단 규칙 "), helpTip("무엇: 사업 원장 '중복 의심'을 [해결]할 때 남긴 규칙\n같은 브랜드 표기: 두 표기를 같은 브랜드로 판단(예: CK = 캘빈클라인) — 중복 판단·BIS 자동 인식에 반영\n다른 사업: 이 조합은 다시 중복 의심으로 띄우지 않음\n규칙을 지우면 다음 입력·업로드부터 다시 원래 기준으로 판단"));
-      dupBox.append(h, elText("p", "data-desc2", "중복 의심 알림의 [해결]에서 메모와 함께 자동으로 쌓입니다. 잘못 등록한 규칙은 [삭제]하세요."));
-      if (!COLLAB.meta || !COLLAB.meta.ready) { dupBox.appendChild(elText("p", "form-hint2", "협업 DB를 시작한 뒤 볼 수 있어요.")); return; }
+      dupBox.append(h, elText("p", "data-desc2", "중복 의심 알림의 [해결]에서 메모와 함께 자동으로 쌓입니다. 잘못 등록한 규칙은 [삭제]하십시오."));
+      if (!COLLAB.meta || !COLLAB.meta.ready) { dupBox.appendChild(elText("p", "form-hint2", "협업 DB를 시작한 뒤 볼 수 있습니다.")); return; }
       let rules = [];
       try { const r = await callDb("dupRules", {}); if (!r.ok) throw new Error(r.message || r.error); rules = r.rules || []; }
-      catch (e) { dupBox.appendChild(elText("p", "err2", "규칙을 불러오지 못했어요: " + e.message)); return; }
-      if (!rules.length) { dupBox.appendChild(elText("p", "form-hint2", "아직 등록된 규칙이 없어요.")); return; }
+      catch (e) { dupBox.appendChild(elText("p", "err2", "규칙을 불러오지 못했습니다: " + e.message)); return; }
+      if (!rules.length) { dupBox.appendChild(elText("p", "form-hint2", "아직 등록된 규칙이 없습니다.")); return; }
       const t = el("table", "data-table2 adm-dup-table2");
       const hr = el("tr", null); ["구분", "대상", "해결 메모", "등록", ""].forEach(x => hr.appendChild(elText("th", null, x)));
       const th = el("thead", null); th.appendChild(hr); t.appendChild(th);
@@ -4059,7 +4071,7 @@
         const target = r.type === "alias" ? `${r.a} = ${r.b}` : r.ids ? `${r.ids.join(" ↔ ")}${r.a ? " (" + r.a + ")" : ""}` : `${r.a} ≠ ${r.b}`;
         const del = elText("button", "btn-danger2 small2", "삭제"); del.type = "button";
         del.addEventListener("click", async () => {
-          if (!confirm(`이 규칙을 지울까요?\n${target}\n(다음 입력·업로드부터 원래 기준으로 판단, 변경 이력에 남음)`)) return;
+          if (!confirm(`이 규칙을 지우시겠습니까?\n${target}\n(다음 입력·업로드부터 원래 기준으로 판단, 변경 이력에 남음)`)) return;
           const res = await callDb("deleteDupRule", { ruleId: r.id });
           if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
           drawDupRules();
@@ -4076,20 +4088,20 @@
       historyBox.innerHTML = "";
       const h = el("h3", null); h.append(document.createTextNode("⑦ 변경 이력 "), helpTip("무엇: 설정을 저장할 때마다 그 시점 설정 전체가 기록됨(최근 20건)\n[되돌리기]: 그 시점 설정으로 즉시 복원(현재 설정도 이력에 남음)\n[기본값으로 복원]: 처음 설정으로(데이터 연결 주소도 초기화되니 주의)"));
       historyBox.appendChild(h);
-      if (!st.history.length) historyBox.appendChild(elText("p", "form-hint2", "아직 저장 이력이 없어요."));
+      if (!st.history.length) historyBox.appendChild(elText("p", "form-hint2", "아직 저장 이력이 없습니다."));
       st.history.forEach((x, i) => {
         const r = el("div", "adm-hist2" + (i === 0 ? " cur2" : ""));
         r.append(elText("b", null, x.at), elText("span", null, " " + (x.by || "(이름 없음)") + (x.memo ? " · " + x.memo : "")));
         if (i === 0) r.appendChild(elText("span", "form-hint2", " 현재 적용 중"));
         else {
           const b = elText("button", "btn-line2 small2", "되돌리기"); b.type = "button";
-          b.addEventListener("click", async () => { if (!confirm(x.at + " 시점 설정으로 되돌릴까요?")) return; apply(await callAdmin("restore", { key: x.key, by: COLLAB.user }), "되돌렸어요"); });
+          b.addEventListener("click", async () => { if (!confirm(x.at + " 시점 설정으로 되돌리시겠습니까?")) return; apply(await callAdmin("restore", { key: x.key, by: COLLAB.user }), "되돌렸습니다"); });
           r.appendChild(b);
         }
         historyBox.appendChild(r);
       });
       const reset = elText("button", "btn-danger2 small2", "기본값으로 복원"); reset.type = "button";
-      reset.addEventListener("click", async () => { if (!confirm("모든 설정을 기본값으로 되돌릴까요? (BIS 폴더·협업 DB 연결도 초기화됩니다)\n현재 설정은 이력에 남습니다.")) return; apply(await callAdmin("reset", { by: COLLAB.user }), "기본값으로 복원했어요"); });
+      reset.addEventListener("click", async () => { if (!confirm("모든 설정을 기본값으로 되돌리시겠습니까? (BIS 폴더·협업 DB 연결도 초기화됩니다)\n현재 설정은 이력에 남습니다.")) return; apply(await callAdmin("reset", { by: COLLAB.user }), "기본값으로 복원했습니다"); });
       historyBox.appendChild(reset);
     };
     const drawChecklist = async () => {
@@ -4113,14 +4125,14 @@
           ul.appendChild(it);
         });
         checklist.appendChild(ul);
-      } catch (e) { checklist.appendChild(elText("span", "err2", " 점검표를 불러오지 못했어요: " + e.message)); }
+      } catch (e) { checklist.appendChild(elText("span", "err2", " 점검표를 불러오지 못했습니다: " + e.message)); }
     };
     const apply = (res, okText) => {
       if (!res || !res.ok) { status.textContent = "실패: " + ((res && (res.message || res.error)) || ""); status.className = "adm-status2 err2"; return; }
       st.config = res.config; st.config.codes = st.config.codes || {}; st.saved = JSON.stringify(st.config);
       if (res.history) st.history = res.history;
       drawAll();
-      status.textContent = okText + " — 모든 팀원 화면은 새로고침하면 반영돼요."; status.className = "adm-status2 ok2";
+      status.textContent = okText + " — 모든 팀원 화면은 새로고침하면 반영됩니다."; status.className = "adm-status2 ok2";
       drawChecklist();
     };
     const drawAll = () => {
@@ -4133,18 +4145,18 @@
     };
     save.addEventListener("click", async () => {
       readAll();
-      if (!confirm("이 설정으로 저장할까요? 저장 즉시 모든 팀원에게 적용됩니다.")) return;
+      if (!confirm("이 설정으로 저장하시겠습니까? 저장 즉시 모든 팀원에게 적용됩니다.")) return;
       save.disabled = true;
-      try { apply(await callAdmin("save", { config: st.config, by: COLLAB.user, memo: memo.value }), "저장했어요"); memo.value = ""; }
+      try { apply(await callAdmin("save", { config: st.config, by: COLLAB.user, memo: memo.value }), "저장했습니다"); memo.value = ""; }
       finally { save.disabled = false; }
     });
     (async () => {
       try {
         const res = await callAdmin("load");
         if (!res.ok) throw new Error(res.message || res.error);
-        apply(res, "불러왔어요");
-        status.textContent = "저장된 설정을 불러왔어요"; status.className = "adm-status2";
-      } catch (e) { status.textContent = "불러오지 못했어요: " + e.message; status.className = "adm-status2 err2"; }
+        apply(res, "불러왔습니다");
+        status.textContent = "저장된 설정을 불러왔습니다"; status.className = "adm-status2";
+      } catch (e) { status.textContent = "불러오지 못했습니다: " + e.message; status.className = "adm-status2 err2"; }
     })();
     return root;
   }
@@ -4152,7 +4164,7 @@
   // 팀원 여러 명을 표에 적고 한 번에 저장(관리자). 이미 있는 이름은 건너뜀.
   function openMembersBulk(existing, onDone) {
     const m = openModal("팀원 여러 명 추가", true, true);
-    m.body.appendChild(elText("p", "modal-desc2", "한 줄에 한 명씩 입력하고 [모두 저장]을 누르세요. 이름이 빈 줄은 무시하고, 이미 등록된 이름은 건너뜁니다."));
+    m.body.appendChild(elText("p", "modal-desc2", "한 줄에 한 명씩 입력하고 [모두 저장]을 누르십시오. 이름이 빈 줄은 무시하고, 이미 등록된 이름은 건너뜁니다."));
     const have = new Set((existing || []).map(r => String(r.name).trim()));
     const t = el("table", "data-table2 bulk-table2");
     const hr = el("tr", null);
@@ -4185,7 +4197,7 @@
     save.addEventListener("click", async () => {
       if (!COLLAB.user) { openUserPicker(false); return; }
       const records = Array.from(tbody.querySelectorAll("tr")).map(tr => { const o = {}; tr.querySelectorAll("[data-k]").forEach(i => { o[i.dataset.k] = i.value; }); return o; }).filter(r => r.name.trim());
-      if (!records.length) { msg.textContent = "이름을 한 명 이상 입력해 주세요."; return; }
+      if (!records.length) { msg.textContent = "이름을 한 명 이상 입력해 주십시오."; return; }
       save.disabled = true; save.textContent = "저장 중…";
       let res;
       try { res = await callDb("addMembers", { records }); } catch (e) { res = { ok: false, message: e.message }; }
@@ -4196,7 +4208,7 @@
       m.body.innerHTML = "";
       const box = el("div", "import-done2");
       box.appendChild(elText("p", "ok-big2", `✅ 저장 완료 — 신규 ${res.added.length}명` + (res.skipped.length ? ` · 이미 있음 ${res.skipped.length}명` : "")));
-      if (res.added.length) box.appendChild(elText("p", "modal-desc2", "추가: " + res.added.join(", ") + " — 이름 선택 목록에도 바로 반영됐어요."));
+      if (res.added.length) box.appendChild(elText("p", "modal-desc2", "추가: " + res.added.join(", ") + " — 이름 선택 목록에도 바로 반영되었습니다."));
       if (res.skipped.length) box.appendChild(elText("p", "modal-desc2", "건너뜀(이미 등록): " + res.skipped.join(", ")));
       if (res.errors.length) box.appendChild(elText("p", "err2", "저장 못 함: " + res.errors.join(" / ")));
       m.body.appendChild(box);
@@ -4224,9 +4236,9 @@
     yearSel.addEventListener("change", () => { box.dataset.year = yearSel.value; renderFxPanel(box); });
     head.appendChild(yearSel);
     box.appendChild(head);
-    box.appendChild(elText("p", "data-desc2", admin ? "통화별로 상반기·하반기 '기준 단위당 원화'를 입력하고 [환율 저장]을 누르세요(예: USD 1 = 상반기 1,400 / 하반기 1,450 · JPY는 기준 100). 사업마다 실적 반영 반기에 맞는 환율이 적용되고, 저장하면 KPI 추산금액이 자동으로 다시 계산됩니다." : "관리자가 입력한 KPI 고정환율(상반기·하반기)입니다. 수정은 관리자 모드에서 할 수 있습니다."));
+    box.appendChild(elText("p", "data-desc2", admin ? "통화별로 상반기·하반기 '기준 단위당 원화'를 입력하고 [환율 저장]을 누르십시오(예: USD 1 = 상반기 1,400 / 하반기 1,450 · JPY는 기준 100). 사업마다 실적 반영 반기에 맞는 환율이 적용되고, 저장하면 KPI 추산금액이 자동으로 다시 계산됩니다." : "관리자가 입력한 KPI 고정환율(상반기·하반기)입니다. 수정은 관리자 모드에서 할 수 있습니다."));
     let fx = [], deals = [];
-    try { [fx, deals] = await Promise.all([loadRows("fx", true), loadRows("deals")]); } catch (e) { box.appendChild(elText("p", "err2", "불러오지 못했어요: " + e.message)); return; }
+    try { [fx, deals] = await Promise.all([loadRows("fx", true), loadRows("deals")]); } catch (e) { box.appendChild(elText("p", "err2", "불러오지 못했습니다: " + e.message)); return; }
     const year = parseInt(yearSel.value, 10);
     const curs = codeNames("currencies").filter(c => c !== "KRW");
     const missing = {};
@@ -4271,7 +4283,7 @@
       save.disabled = false; save.textContent = "환율 저장";
       if (!res.ok) { msg.textContent = "실패: " + (res.message || res.error || (res.errors || []).join(", ")); return; }
       COLLAB.dashDirty = true; COLLAB.rows.deals = null;
-      alert(res.changed ? `${year}년 KPI 고정환율 ${res.changed}건 저장 · 사업 ${res.recalced}건 KPI 금액 재계산` + (res.errors.length ? "\n확인 필요: " + res.errors.join(", ") : "") : "바뀐 환율이 없어요." + (res.errors.length ? "\n확인 필요: " + res.errors.join(", ") : ""));
+      alert(res.changed ? `${year}년 KPI 고정환율 ${res.changed}건 저장 · 사업 ${res.recalced}건 KPI 금액 재계산` + (res.errors.length ? "\n확인 필요: " + res.errors.join(", ") : "") : "바뀐 환율이 없습니다." + (res.errors.length ? "\n확인 필요: " + res.errors.join(", ") : ""));
       renderDataView(COLLAB.view);
     });
     actions.append(save, msg);
@@ -4283,11 +4295,11 @@
     const box = el("div", "start-box2");
     box.appendChild(elText("h3", null, "플랫폼 시작하기"));
     box.appendChild(elText("p", null, "협업 DB(구글 시트)를 만듭니다. 이후 사업 원장·KPI 목표·AGENDA·트렌드는 모두 플랫폼에서 직접 입력해 이 DB에 저장됩니다. 처음 한 번만 하면 됩니다."));
-    if (!isAdminMode()) { box.appendChild(elText("p", "err2", "관리자 모드에서 시작할 수 있어요. 오른쪽 위 [\u{1F512} 관리자 모드]를 눌러 주세요.")); return box; }
+    if (!isAdminMode()) { box.appendChild(elText("p", "err2", "관리자 모드에서 시작할 수 있습니다. 오른쪽 위 [\u{1F512} 관리자 모드]를 눌러 주십시오.")); return box; }
     const go = elText("button", "btn-primary2", "플랫폼 시작하기"); go.type = "button";
     const out = el("div", "form-msg2");
     go.addEventListener("click", async () => {
-      if (!confirm("협업 DB를 만들까요?")) return;
+      if (!confirm("협업 DB를 만드시겠습니까?")) return;
       go.disabled = true; go.textContent = "진행 중…";
       const res = await callDb("start");
       if (!res.ok) { out.textContent = "실패: " + (res.message || res.error); go.disabled = false; go.textContent = "플랫폼 시작하기"; return; }
@@ -4318,7 +4330,7 @@
       const btn = elText("button", "btn-primary2", "운영 연도 전환"); btn.type = "button";
       btn.addEventListener("click", async () => {
         const y = parseInt(inp.value, 10);
-        if (!confirm(`운영 연도를 ${COLLAB.meta.operatingYear}년 → ${y}년으로 바꿀까요?\n모든 팀원의 기본 화면이 ${y}년으로 바뀝니다. ${y}년 KPI 목표·환율도 입력해 주세요.`)) return;
+        if (!confirm(`운영 연도를 ${COLLAB.meta.operatingYear}년 → ${y}년으로 바꾸시겠습니까?\n모든 팀원의 기본 화면이 ${y}년으로 바뀝니다. ${y}년 KPI 목표·환율도 입력해 주십시오.`)) return;
         const res = await callDb("setYear", { year: y });
         if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
         alert(`운영 연도를 ${res.year}년으로 바꿨습니다. 화면을 새로 불러옵니다.`);
@@ -4353,14 +4365,22 @@
       ta.value = (codes[k] || []).join(", ");
       inputs[k] = ta; f.appendChild(ta); grid.appendChild(f);
     });
+    // 그룹별 멤버(사업 원장 아티스트 토글): 한 줄에 "그룹: 멤버, 멤버"
+    const memF = el("label", "form-field2 full2");
+    memF.appendChild(elText("span", "form-label2", "그룹별 멤버 (사업 원장 아티스트 선택)"));
+    memF.appendChild(elText("span", "form-hint2", "한 줄에 하나씩 '그룹: 멤버, 멤버' 형식. 그룹 이름은 위 '아티스트 그룹'과 같게 적습니다."));
+    const memTa = document.createElement("textarea"); memTa.rows = 5; memTa.disabled = !admin;
+    memTa.value = Object.keys(codes.members || {}).map(g => g + ": " + codes.members[g].join(", ")).join("\n");
+    memF.appendChild(memTa); grid.appendChild(memF);
     listBox.appendChild(grid);
     listBox.appendChild(elText("p", "data-desc2", "진행 단계(이름·구분·순서·추가)는 관리자 모드 → [관리 ▾] → 관리자 설정 → ④ 진행 단계에서 바꿉니다. '다음 할 일' 선택지는 진행 단계와 같은 목록입니다(단계를 바꾸면 함께 바뀜, 고르는 건 따로)."));
     if (admin) {
       const save = elText("button", "btn-primary2", "기준 정보 저장"); save.type = "button";
       save.addEventListener("click", async () => {
-        if (!confirm("선택 목록을 저장할까요?")) return;
+        if (!confirm("선택 목록을 저장하시겠습니까?")) return;
         const payload = {};
         lists.forEach(([k]) => { payload[k] = inputs[k].value.split(/[,\n]/).map(x => x.trim()).filter(Boolean); });
+        payload.members = memTa.value;
         const res = await callDb("saveCodes", { codes: payload });
         if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
         COLLAB.meta.codes = res.codes; COLLAB.dashDirty = true;
@@ -4369,7 +4389,7 @@
       });
       const actions = el("div", "form-actions2"); actions.appendChild(save); listBox.appendChild(actions);
     } else {
-      listBox.appendChild(elText("p", "data-desc2", "수정은 관리자 모드에서 할 수 있어요."));
+      listBox.appendChild(elText("p", "data-desc2", "수정은 관리자 모드에서 할 수 있습니다."));
     }
     wrap.appendChild(listBox);
     return wrap;
@@ -4421,7 +4441,7 @@
     tableWrap.appendChild(elText("p", "state-msg2", "불러오는 중…"));
     let rows;
     try { rows = await loadRows(table, true); } catch (err) {
-      tableWrap.innerHTML = ""; tableWrap.appendChild(elText("p", "state-msg2 err2", "불러오지 못했어요: " + err.message)); return;
+      tableWrap.innerHTML = ""; tableWrap.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + err.message)); return;
     }
     const f = defaultFilters(table);
     const rerender = () => renderTableBlock(section, table, showTitle);
@@ -4453,7 +4473,7 @@
     if (table === "deals") {
       addSelect("파트", codeNames("parts"), f.part, v => { f.part = v; });
       addSelect("단계", codeNames("stages"), f.stage, v => { f.stage = v; });
-      addSelect("실적 반영", [{ value: "승인 대기", label: "OFF(반영 대기)" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
+      addSelect("실적 반영", [{ value: "승인 대기", label: "관리자 승인 대기중" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
       addSelect("다음 할 일", [{ value: "확인 필요", label: "확인 필요(작성자)" }].concat(isAdminUser() ? [{ value: "관리자 확인", label: "관리자 확인 필요" }] : []).concat([{ value: "없음", label: "없음" }]), f.todo || "", v => { f.todo = v; });
     }
     // [필터 해제]: 검색·연도·주차·파트·단계·실적 반영·다음 할 일·칩 필터를 한 번에 풀기
@@ -4493,11 +4513,11 @@
       const appr = elText("button", "btn-approve2", "확정 건 전체 실적 반영 ON"); appr.type = "button";
       appr.addEventListener("click", async () => {
         const targets = filteredRows(table, rows).filter(r => r.approval === "승인 대기" && stageWeight(r.stage) >= 100); // 진행 중 건은 일괄 대상에서 제외(건별 토글로)
-        if (!targets.length) { alert("지금 목록에 실적 반영 OFF인 진행 확정 건이 없어요. (진행 중 건은 각 행의 토글로 켭니다)"); return; }
+        if (!targets.length) { alert("지금 목록에 실적 반영 OFF인 진행 확정 건이 없습니다. (진행 중 건은 각 행의 토글로 켭니다)"); return; }
         const sum = targets.reduce((a, r) => a + (typeof r.kpiCounted === "number" ? r.kpiCounted : 0), 0);
-        if (!confirm(`지금 목록의 반영 OFF ${targets.length}건(약 ${(sum / 1e8).toFixed(2)}억)을 실적 반영 ON 할까요?\n각 건의 실적 인정 기준(KPI 고정환율/실입금액) 금액으로 KPI 기준연도·인정 반기 실적에 집계됩니다.`)) return;
+        if (!confirm(`지금 목록의 반영 OFF ${targets.length}건(약 ${(sum / 1e8).toFixed(2)}억)을 실적 반영 ON 하시겠습니까?\n각 건의 실적 인정 기준(KPI 고정환율/실입금액) 금액으로 KPI 기준연도·인정 반기 실적에 집계됩니다.`)) return;
         targets.forEach(r => setPend(r, "approval", "승인", r.approval));
-        alert(`${targets.length}건을 실적 반영 ON으로 표시했어요. 목록 위 [일괄 반영]을 누르면 저장됩니다.`);
+        alert(`${targets.length}건을 실적 반영 ON으로 표시했습니다. 목록 위 [일괄 반영]을 누르면 저장됩니다.`);
         rerender();
       });
       toolbar.appendChild(appr);
@@ -4563,7 +4583,7 @@
     }
     summary.appendChild(elText("span", "data-count2", `${list.length}건${list.length !== rows.length ? ` / 전체 ${rows.length}건` : ""}`));
     wrap.innerHTML = "";
-    if (!list.length) { wrap.appendChild(elText("p", "state-msg2", "조건에 맞는 항목이 없어요." + (def.editable ? " [＋ 새로 추가]로 입력하세요." : ""))); return; }
+    if (!list.length) { wrap.appendChild(elText("p", "state-msg2", "조건에 맞는 항목이 없습니다." + (def.editable ? " [＋ 새로 추가]로 입력하십시오." : ""))); return; }
     // 선택(사업 원장 · 관리자·작성자): 체크한 건 삭제 — 확인 창에서 [확인]을 눌러야 삭제
     const selectable = table === "deals" && !!COLLAB.user;
     const sel = COLLAB.sel || (COLLAB.sel = {});
@@ -4581,7 +4601,7 @@
       const del = elText("button", "btn-danger2 small2", "선택 삭제"); del.type = "button";
       del.addEventListener("click", async () => {
         const onCnt = picked.filter(r => r.approval === "승인").length;
-        if (!confirm(`선택한 ${selSet.size}건(금액 합계 ${(sum / 1e8).toFixed(2)}억)을 삭제할까요?` + (onCnt ? `\n\n주의: 이 중 ${onCnt}건은 실적 반영 ON — 삭제하면 KPI 실적에서 빠집니다.` : "") + `\n\n삭제한 건은 변경 이력에서 하나씩 [복원]할 수 있습니다.`)) return;
+        if (!confirm(`선택한 ${selSet.size}건(금액 합계 ${(sum / 1e8).toFixed(2)}억)을 삭제하시겠습니까?` + (onCnt ? `\n\n주의: 이 중 ${onCnt}건은 실적 반영 ON — 삭제하면 KPI 실적에서 빠집니다.` : "") + `\n\n삭제한 건은 변경 이력에서 하나씩 [복원]할 수 있습니다.`)) return;
         del.disabled = true; del.textContent = "삭제 중…";
         const res = await callDb("deleteMany", { table, ids: Array.from(selSet) });
         if (!res.ok) { alert("삭제 실패: " + (res.message || res.error)); del.disabled = false; del.textContent = "선택 삭제"; return; }
@@ -4621,7 +4641,14 @@
         cb.addEventListener("click", e => e.stopPropagation());
         cb.addEventListener("change", () => { if (cb.checked) selSet.add(r.id); else selSet.delete(r.id); updateSelBar(); });
         td.addEventListener("click", e => { e.stopPropagation(); if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event("change")); } });
-        td.appendChild(cb); tr.appendChild(td);
+        td.appendChild(cb);
+        if (canEdit(table)) { // [+] 이 사업을 복사해서 새로 만들기(내용이 채워진 새 양식)
+          const cp = elText("button", "copy-btn2", "+"); cp.type = "button";
+          cp.title = "이 사업을 복사해서 새로 만들기"; cp.setAttribute("aria-label", "복사해서 새로 만들기");
+          cp.addEventListener("click", e => { e.stopPropagation(); openRecordForm(table, null, () => renderDataView(COLLAB.view), { copyFrom: r }); });
+          td.appendChild(cp);
+        }
+        tr.appendChild(td);
       }
       LIST_COLS[table].forEach(k => {
         if (k === "todo") { const td = el("td", "todo-cell2"); todoChips(td, dealTodos(r)); tr.appendChild(td); return; }
@@ -4638,7 +4665,7 @@
         const del = elText("button", "btn-danger2 small2", "삭제(퇴사)"); del.type = "button";
         del.addEventListener("click", async e => {
           e.stopPropagation();
-          if (!confirm(`${r.name}님을 팀원 명단에서 삭제할까요? (퇴사 처리)\n\n· 이름 선택 목록에서 빠지고, 이 이름으로는 더 이상 입력·저장할 수 없습니다.\n· 이미 입력한 기록의 작성자 이름은 그대로 남습니다.\n· 잠시 쉬는 경우라면 삭제 대신 '사용여부'를 '중지'로 바꾸세요.\n· 실수로 지웠다면 변경 이력에서 [복원]할 수 있습니다.`)) return;
+          if (!confirm(`${r.name}님을 팀원 명단에서 삭제하시겠습니까? (퇴사 처리)\n\n· 이름 선택 목록에서 빠지고, 이 이름으로는 더 이상 입력·저장할 수 없습니다.\n· 이미 입력한 기록의 작성자 이름은 그대로 남습니다.\n· 잠시 쉬는 경우라면 삭제 대신 '사용여부'를 '중지'로 바꾸십시오.\n· 실수로 지웠다면 변경 이력에서 [복원]할 수 있습니다.`)) return;
           const res = await callDb("delete", { table: "members", id: r.id });
           if (!res.ok) { alert("삭제 실패: " + (res.message || res.error)); return; }
           await refreshMeta();
@@ -4653,7 +4680,7 @@
           const b = elText("button", "btn-line2 small2", "복원"); b.type = "button";
           b.addEventListener("click", async e => {
             e.stopPropagation();
-            if (!confirm("이 항목을 복원할까요?")) return;
+            if (!confirm("이 항목을 복원하시겠습니까?")) return;
             const res = await callDb("restore", { logId: r.id });
             alert(res.ok ? "복원했습니다." : "복원 실패: " + (res.message || res.error));
             if (res.ok) { COLLAB.dashDirty = true; renderDataView(COLLAB.view); }
@@ -4669,7 +4696,7 @@
     wrap.appendChild(t);
     if (selectable) updateSelBar();
     enableWideTable(wrap, t, table === "deals" ? (selectable ? 6 : 5) : 1, table === "deals" ? 2 : 0); // 앞: 파트~브랜드·실적 반영·기준 / 뒤: KPI 인정 시기·인정 실적
-    if (sorted.length > 500) wrap.appendChild(elText("p", "state-msg2", "최근 500건만 표시합니다. 검색·필터로 좁혀 보세요."));
+    if (sorted.length > 500) wrap.appendChild(elText("p", "state-msg2", "최근 500건만 표시합니다. 검색·필터로 좁혀 보십시오."));
   }
 
   // ---------------- 입력 양식 ----------------
@@ -4734,7 +4761,7 @@
       bar.hidden = !n; bar.innerHTML = "";
       if (!n) return;
       bar.appendChild(elText("b", null, `반영 전 변경 ${n}건`));
-      bar.appendChild(elText("span", null, " · KPI 인정 시기·실적 반영·기준을 고친 건입니다. [일괄 반영]을 눌러야 저장돼요."));
+      bar.appendChild(elText("span", null, " · KPI 인정 시기·실적 반영·기준을 고친 건입니다. [일괄 반영]을 눌러야 저장됩니다."));
       const go = elText("button", "btn-primary2 small2", "일괄 반영"); go.type = "button";
       const undo = elText("button", "btn-line2 small2", "되돌리기"); undo.type = "button";
       go.addEventListener("click", async () => {
@@ -4742,12 +4769,12 @@
         const changes = Array.from(kpiPend().values());
         let res;
         try { res = await callDb("bulkKpi", { changes }); } catch (err) { res = { ok: false, message: err.message }; }
-        if (!res.ok) { alert("반영 실패: " + (res.message || res.error) + "\n(변경 내용은 그대로 남아 있어요)"); go.disabled = undo.disabled = false; go.textContent = "일괄 반영"; return; }
+        if (!res.ok) { alert("반영 실패: " + (res.message || res.error) + "\n(변경 내용은 그대로 남아 있습니다)"); go.disabled = undo.disabled = false; go.textContent = "일괄 반영"; return; }
         kpiPend().clear(); COLLAB.dashDirty = true;
-        alert(`${res.done}건 반영했습니다.` + (res.approvalReset ? `\n실적 반영 ON이던 ${res.approvalReset}건은 시기가 바뀌어 '승인 대기'로 돌아갔어요(관리자 확인 필요).` : "") + (res.skipped && res.skipped.length ? `\n\n반영하지 못한 ${res.skipped.length}건:\n` + res.skipped.slice(0, 12).join("\n") : ""));
+        alert(`${res.done}건 반영했습니다.` + (res.approvalReset ? `\n실적 반영 ON이던 ${res.approvalReset}건은 시기가 바뀌어 '승인 대기'로 돌아갔습니다(관리자 확인 필요).` : "") + (res.skipped && res.skipped.length ? `\n\n반영하지 못한 ${res.skipped.length}건:\n` + res.skipped.slice(0, 12).join("\n") : ""));
         rerender();
       });
-      undo.addEventListener("click", () => { if (!confirm(`반영 전 변경 ${n}건을 모두 되돌릴까요?`)) return; kpiPend().clear(); rerender(); });
+      undo.addEventListener("click", () => { if (!confirm(`반영 전 변경 ${n}건을 모두 되돌리시겠습니까?`)) return; kpiPend().clear(); rerender(); });
       bar.append(go, undo);
     };
     COLLAB.onPendChange = paint;
@@ -4821,7 +4848,7 @@
       row.append(pendSwitch(r), pendBasis(r));
       td.appendChild(row);
     } else {
-      td.appendChild(elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "반영 OFF"));
+      td.appendChild(elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "관리자 승인 대기중"));
       td.appendChild(elText("span", "count-basis2", " " + basisText + " 기준"));
     }
     td.appendChild(elText("div", "count-amt2", basisText + " 기준"));
@@ -4843,7 +4870,7 @@
       const wide = wrap.scrollWidth > wrap.clientWidth + 1;
       wrap.classList.toggle("wide2", wide);
       let hint = wrap.parentNode && wrap.parentNode.querySelector(":scope > .hscroll-hint2");
-      if (wide && !hint && wrap.parentNode) { hint = elText("div", "hscroll-hint2", "⇆ 표가 넓어요 — Shift + 마우스 휠로 좌우 이동 (앞쪽 열과 실적 열은 고정)"); wrap.before(hint); }
+      if (wide && !hint && wrap.parentNode) { hint = elText("div", "hscroll-hint2", "⇆ 표가 넓습니다 — Shift + 마우스 휠로 좌우 이동 (앞쪽 열과 실적 열은 고정)"); wrap.before(hint); }
       if (hint) hint.hidden = !wide;
       if (!wide) return;
       const headRow = table.querySelector("thead tr");
@@ -4971,7 +4998,7 @@
       if (rec.id) parts.push("사업ID " + rec.id);
       if (typeof rec.kpiKrw === "number") parts.push(`KPI 추산 ${(rec.kpiKrw / 1e8).toFixed(2)}억원` + (rec.kpiHalf ? ` (${rec.kpiHalf})` : ""));
       else if (rec.kpiKrw) parts.push("KPI: " + rec.kpiKrw);
-      if (rec.approval) parts.push("실적 반영 " + (rec.approval === "승인" ? "ON" : "OFF") + ` · ${rec.kpiBasis || "KPI 고정환율"} 기준` + (typeof rec.kpiCounted === "number" ? ` ${(rec.kpiCounted / 1e8).toFixed(2)}억원` : "") + (rec.approvedBy ? ` (${rec.approvedBy})` : ""));
+      if (rec.approval) parts.push((rec.approval === "승인" ? "실적 반영 ON" : "실적 반영: 관리자 승인 대기중") + ` · ${rec.kpiBasis || "KPI 고정환율"} 기준` + (typeof rec.kpiCounted === "number" ? ` ${(rec.kpiCounted / 1e8).toFixed(2)}억원` : "") + (rec.approvedBy ? ` (${rec.approvedBy})` : ""));
       if (rec.year) parts.push(`KPI 인정 시기: ${rec.year}년 ${rec.kpiHalf || "미정"}` + (rec.kpiHalfManual ? " (직접 지정)" : " (계약 시작일 기준)"));
       if (rec.source) parts.push("출처: " + rec.source);
       form.appendChild(elText("div", "deal-auto2", parts.join(" · ") || "자동 계산 값 없음"));
@@ -4986,8 +5013,8 @@
           if (COLLAB.rows.deals) { const t = COLLAB.rows.deals.find(x => x.id === rec.id); if (t) t.dupCheck = ""; renderAdminAlerts(COLLAB.rows.deals); }
         }));
         box.appendChild(ok);
-        box.appendChild(elText("span", "form-hint2", " 같은 브랜드 표기 / 다른 사업 / 확인만 중 골라 메모를 남기면 같은 경우는 다시 뜨지 않아요. 정말 중복이면 [삭제]로 한 건을 지우세요."));
-      } else box.appendChild(elText("span", "form-hint2", " 관리자 모드를 켜면 [해결]할 수 있어요."));
+        box.appendChild(elText("span", "form-hint2", " 같은 브랜드 표기 / 다른 사업 / 확인만 중 골라 메모를 남기면 같은 경우는 다시 뜨지 않습니다. 정말 중복이면 [삭제]로 한 건을 지우십시오."));
+      } else box.appendChild(elText("span", "form-hint2", " 관리자 모드를 켜면 [해결]할 수 있습니다."));
       form.appendChild(box);
     }
     const todoBox = el("div", "todo-box2");
@@ -5058,7 +5085,7 @@
         const fsw = pendSwitch(rec);
         fsw.addEventListener("click", () => setTimeout(() => renderDataView(COLLAB.view), 0)); // 목록의 노란 표시·반영 전 막대 갱신
         wrapSw.appendChild(fsw);
-        wrapSw.appendChild(elText("span", "form-hint2", "바로 저장되지 않아요 — 사업 원장 목록 위 [일괄 반영]을 눌러야 저장됩니다"));
+        wrapSw.appendChild(elText("span", "form-hint2", "바로 저장되지 않습니다 — 사업 원장 목록 위 [일괄 반영]을 눌러야 저장됩니다"));
         grid.appendChild(wrapSw);
       }
       adminSec.appendChild(grid);
@@ -5089,7 +5116,7 @@
       if (fields.ckind) {
         let h = fields.ckind.querySelector(".ip-hint2");
         if (!h) { h = elText("span", "form-hint2 ip-hint2", ""); fields.ckind.appendChild(h); }
-        h.textContent = val("part") === "IP" ? "IP: MG(선급 보장금)와 로열티 초과분은 인정 시점·금액이 달라 행을 나눠 입력하세요 (계약구분 MG / 로열티)" : "";
+        h.textContent = val("part") === "IP" ? "IP: MG(선급 보장금)와 로열티 초과분은 인정 시점·금액이 달라 행을 나눠 입력하십시오 (계약구분 MG / 로열티)" : "";
       }
       sections.forEach(s => { s.sec.hidden = s.keys.every(k => !fields[k] || fields[k].hidden); });
       const cur = Object.assign({}, rec);
@@ -5111,14 +5138,60 @@
     return refresh;
   }
 
-  function openRecordForm(table, record, onDone) {
+  // 아티스트 선택: 그룹을 고르면 '그룹 전체' + 멤버 토글(여러 명). 멤버가 많으면 검색 칸. 저장값은 "아현, 로라" 같은 글자 그대로
+  function artistNames(v) { return String(v || "").split(/\s*[,·\/]\s*/).map(x => x.trim()).filter(Boolean); }
+  function attachArtistPicker(form) {
+    const gSel = form.querySelector('[data-key="group"]'), input = form.querySelector('[data-key="artist"]');
+    if (!gSel || !input) return;
+    const fieldWrap = input.closest(".form-field2") || input.parentElement;
+    const box = el("div", "artist-pick2");
+    fieldWrap.after(box);
+    let q = "";
+    const draw = () => {
+      box.innerHTML = "";
+      const g = gSel.value, members = ((COLLAB.meta.codes.members || {})[g]) || [];
+      if (!g || !members.length) { box.hidden = true; return; }
+      box.hidden = false;
+      const picked = artistNames(input.value);
+      const head = el("div", "artist-pick-head2");
+      head.appendChild(elText("span", "form-label2", `${g} 멤버 선택`));
+      if (members.length > 8) {
+        const s = document.createElement("input"); s.type = "search"; s.className = "artist-search2"; s.placeholder = "멤버명 검색"; s.value = q;
+        s.addEventListener("input", () => { q = s.value.trim(); draw(); const n = box.querySelector(".artist-search2"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+        head.appendChild(s);
+      }
+      box.appendChild(head);
+      const row = el("div", "artist-chips2");
+      const chip = (label, on, onClick, cls) => { const b = elText("button", "artist-chip2" + (on ? " on2" : "") + (cls ? " " + cls : ""), label); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.addEventListener("click", onClick); row.appendChild(b); };
+      const write = list => { input.value = list.join(", "); input.dispatchEvent(new Event("input", { bubbles: true })); draw(); };
+      chip(`${g} (그룹 전체)`, picked.includes(g), () => write(picked.includes(g) ? [] : [g]), "all2");
+      members.filter(n => !q || n.includes(q)).forEach(n => chip(n, picked.includes(n), () => {
+        const others = picked.filter(x => x !== g); // 멤버를 고르면 '그룹 전체'는 풀림
+        write(others.includes(n) ? others.filter(x => x !== n) : others.concat(n));
+      }));
+      if (q && !members.some(n => n.includes(q))) row.appendChild(elText("span", "form-hint2", "검색 결과가 없습니다. 목록에 없는 이름은 위 칸에 직접 입력하십시오."));
+      box.appendChild(row);
+      const extra = picked.filter(x => x !== g && !members.includes(x));
+      if (extra.length) box.appendChild(elText("p", "form-hint2", "목록에 없는 이름(직접 입력): " + extra.join(", ")));
+    };
+    gSel.addEventListener("change", () => { q = ""; draw(); });
+    input.addEventListener("change", draw);
+    draw();
+  }
+  // 복사해서 새로 만들 때 비우는 항목(사업 내용만 가져오고, 진행 기록·실적·입금은 새로 시작)
+  const COPY_SKIP = ["id", "createdAt", "updatedAt", "updatedBy", "approval", "approvedBy", "approvedAt", "stageDate", "decidedDate", "reason",
+    "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate"];
+  function openRecordForm(table, record, onDone, opts) {
     const def = tableDef(table);
+    const copyFrom = opts && opts.copyFrom ? opts.copyFrom : null;
     const isNew = !record;
     const rec = Object.assign({}, isNew ? newRecordDefaults(table) : record);
-    const m = openModal((isNew ? "새로 추가 — " : "수정 — ") + def.sheet.replace(/_/g, " "), true, table === "deals");
+    if (copyFrom) { Object.keys(copyFrom).forEach(k => { if (!COPY_SKIP.includes(k) && k !== "_row" && copyFrom[k] !== "" && copyFrom[k] != null) rec[k] = copyFrom[k]; }); }
+    const m = openModal((copyFrom ? `복사해서 새로 추가 — 원본 ${copyFrom.id} · ` : isNew ? "새로 추가 — " : "수정 — ") + def.sheet.replace(/_/g, " "), true, table === "deals");
     const form = el("div", "record-form2");
     let refreshDeal = null;
-    if (table === "deals") refreshDeal = buildDealForm(form, def, rec, isNew);
+    if (table === "deals") { refreshDeal = buildDealForm(form, def, rec, isNew); attachArtistPicker(form); }
+    if (copyFrom) form.prepend(elText("p", "copy-note2", `원본(${copyFrom.id} · ${copyFrom.brand || ""})의 내용을 가져왔습니다. 바꿀 부분만 고친 뒤 [저장]하면 새 사업으로 등록됩니다(원본은 그대로). 진행 기록·실적 반영·입금 정보는 새로 시작합니다.`));
     else {
       const grid = el("div", "form-grid2");
       def.cols.forEach(col => { if (isNew && col.type === "auto") return; grid.appendChild(fieldInput(table, col, rec[col.key])); });
@@ -5132,10 +5205,16 @@
     const cancel = elText("button", "btn-line2", "취소"); cancel.type = "button";
     cancel.addEventListener("click", m.close);
     actions.append(save, cancel);
+    if (!isNew && table === "deals" && canEdit(table)) {
+      const cp = elText("button", "btn-line2", "복사해서 새로 만들기"); cp.type = "button";
+      cp.title = "이 사업의 내용을 그대로 가져와 새 사업을 만듭니다(원본은 그대로)";
+      cp.addEventListener("click", () => { m.close(); openRecordForm(table, null, onDone, { copyFrom: rec }); });
+      actions.appendChild(cp);
+    }
     if (!isNew && canEdit(table)) {
       const del = elText("button", "btn-danger2", "삭제"); del.type = "button";
       del.addEventListener("click", async () => {
-        if (!confirm("삭제할까요? (변경 이력에서 복원할 수 있습니다)")) return;
+        if (!confirm("삭제하시겠습니까? (변경 이력에서 복원할 수 있습니다)")) return;
         const res = await callDb("delete", { table, id: rec.id });
         if (!res.ok) { msg.textContent = res.message || res.error; return; }
         COLLAB.dashDirty = true; m.close(); onDone && onDone();
@@ -5148,11 +5227,12 @@
       if (!COLLAB.user) { openUserPicker(false); return; }
       const out = { id: isNew ? "" : rec.id };
       form.querySelectorAll("[data-key]").forEach(inp => { out[inp.dataset.key] = inp.value; });
+      if (copyFrom) out.copyOf = copyFrom.id;
       save.disabled = true; save.textContent = "저장 중…"; msg.innerHTML = "";
       try {
         const res = await callDb("save", { table, record: out, baseUpdatedAt: isNew ? undefined : (rec.updatedAt || "") });
         if (!res.ok) {
-          if (res.error === "invalid") { msg.appendChild(elText("p", "err2", "입력값을 확인해 주세요:")); const ul = el("ul", null); res.errors.forEach(e => ul.appendChild(elText("li", null, e))); msg.appendChild(ul); }
+          if (res.error === "invalid") { msg.appendChild(elText("p", "err2", "입력값을 확인해 주십시오:")); const ul = el("ul", null); res.errors.forEach(e => ul.appendChild(elText("li", null, e))); msg.appendChild(ul); }
           else if (res.error === "conflict") {
             msg.appendChild(elText("p", "err2", res.message));
             const reload = elText("button", "btn-line2", "최신 내용 불러오기"); reload.type = "button";
@@ -5164,7 +5244,7 @@
         COLLAB.dashDirty = true;
         if (table === "members") refreshMeta();
         m.close();
-        if (res.dupCheck && isAdminUser()) alert("비슷한 사업이 이미 있어 '관리자 확인 필요(중복 의심)'로 표시했어요.\n" + res.dupCheck); // 작성자에게는 안 띄움
+        if (res.dupCheck && isAdminUser()) alert("비슷한 사업이 이미 있어 '관리자 확인 필요(중복 의심)'로 표시했습니다.\n" + res.dupCheck); // 작성자에게는 안 띄움
         if (res.approvalReset) alert("KPI 관련 내용(금액·연도·단계 등)이 바뀌어 실적 반영이 꺼졌습니다(OFF). 관리자가 다시 켜야 실적에 집계됩니다.");
         onDone && onDone();
       } catch (err) {
@@ -5200,7 +5280,7 @@
         tried.push(name);
       }
       xlsxLoading = null;
-      throw new Error("엑셀 도구를 불러오지 못했어요(" + tried.join(", ") + " 모두 응답 없음). 회사 네트워크에서 외부 사이트가 막혔을 수 있어요 — 다른 네트워크(휴대폰 테더링 등)에서 다시 시도하거나 관리자에게 알려 주세요.");
+      throw new Error("엑셀 도구를 불러오지 못했습니다(" + tried.join(", ") + " 모두 응답 없음). 회사 네트워크에서 외부 사이트가 막혔을 수 있습니다 — 다른 네트워크(휴대폰 테더링 등)에서 다시 시도하거나 관리자에게 알려 주십시오.");
     })();
     return xlsxLoading;
   }
@@ -5246,7 +5326,7 @@
       const codes = COLLAB.meta.codes;
       const guide = [
         ["칸", "필수", "적는 법 / 고를 수 있는 값"],
-        ["사업ID", "", "다운로드한 행은 그대로 두세요(이 ID로 같은 사업을 갱신). 새 사업은 비워 둡니다."],
+        ["사업ID", "", "다운로드한 행은 그대로 두십시오(이 ID로 같은 사업을 갱신). 새 사업은 비워 둡니다."],
         ["파트", "●", "광고 / IP"],
         ["아티스트 그룹", "●", codeNames("groups").join(" / ") + "  (약칭 BM·TR·WN·BB·YG도 됨)"],
         ["아티스트", "", "멤버 이름(예: 아현,로라). 비우면 그룹명"],
@@ -5303,7 +5383,7 @@
         const t0 = Date.now(), tm = rows[k].querySelector(".up-time2");
         timer = setInterval(() => {
           const sec = Math.round((Date.now() - t0) / 1000);
-          tm.textContent = sec + "초" + (sec >= 40 ? " · 오래 걸리고 있어요(행이 많거나 연결이 느림) — 창을 닫지 말고 기다려 주세요" : "");
+          tm.textContent = sec + "초" + (sec >= 40 ? " · 오래 걸리고 있습니다(행이 많거나 연결이 느림) — 창을 닫지 말고 기다려 주십시오" : "");
         }, 1000);
       },
       sub(k, text) { rows[k].querySelector(".up-sub2").textContent = text; },
@@ -5329,13 +5409,13 @@
     const drop = el("label", "up-drop2");
     const input = document.createElement("input");
     input.type = "file"; input.accept = ".xlsx,.xls,.csv"; input.multiple = true; input.className = "up-file2";
-    drop.append(elText("b", null, "BIS 매출현황·진행현황 엑셀 2개를 함께 고르거나 끌어다 놓으세요"), elText("span", null, "머리글로 자동 구분합니다 · 하나씩 따로 올려도 됩니다"), input);
+    drop.append(elText("b", null, "BIS 매출현황·진행현황 엑셀 2개를 함께 고르거나 끌어다 놓으십시오"), elText("span", null, "머리글로 자동 구분합니다 · 하나씩 따로 올려도 됩니다"), input);
     const go = elText("button", "btn-primary2", "대조하기"); go.type = "button"; go.disabled = true;
     const cancel = elText("button", "btn-line2", "닫기"); cancel.type = "button"; cancel.addEventListener("click", m.close);
     // 드라이브에서 가져오기: 'BIS 업로드 폴더'의 최신 매출현황·진행현황을 서버가 직접 읽음(브라우저 파일 업로드 불필요)
     const driveBox = el("div", "drive-box2");
     const driveBtn = elText("button", "btn-primary2", "드라이브에서 가져오기"); driveBtn.type = "button";
-    const driveMsg = elText("span", "form-hint2", "BIS 업로드 폴더의 최신 매출현황·진행현황을 자동으로 찾아요");
+    const driveMsg = elText("span", "form-hint2", "BIS 업로드 폴더의 최신 매출현황·진행현황을 자동으로 찾습니다");
     const drivePick = el("div", "drive-pick2");
     const folderRow = el("div", "drive-folder2"); folderRow.hidden = true;
     const folderIn = document.createElement("input"); folderIn.type = "text"; folderIn.className = "drive-folder-in2";
@@ -5354,7 +5434,7 @@
         COLLAB.meta = Object.assign(COLLAB.meta || {}, { bisFolder: true });
         folderRow.hidden = true; folderIn.value = "";
         await loadDrive();
-      } catch (err) { driveMsg.className = "err2"; driveMsg.textContent = "폴더를 저장하지 못했어요: " + err.message; }
+      } catch (err) { driveMsg.className = "err2"; driveMsg.textContent = "폴더를 저장하지 못했습니다: " + err.message; }
       finally { folderSave.disabled = false; }
     });
     folderIn.addEventListener("keydown", e => { if (e.key === "Enter") folderSave.click(); });
@@ -5364,7 +5444,7 @@
       driveMsg.className = "form-hint2"; driveMsg.textContent = "드라이브 폴더를 읽는 중… (파일 수에 따라 10~20초)";
       try {
         const res = await callDb("bisDrive", want || {});
-        if (!res.ok && res.error === "no_folder") { prog.hold("read", "BIS 업로드 폴더를 지정해 주세요"); showFolderForm("BIS 업로드 폴더가 아직 없어요. 드라이브 폴더 주소를 붙여 넣고 [폴더 저장]을 누르세요."); return; }
+        if (!res.ok && res.error === "no_folder") { prog.hold("read", "BIS 업로드 폴더를 지정해 주십시오"); showFolderForm("BIS 업로드 폴더가 아직 없습니다. 드라이브 폴더 주소를 붙여 넣고 [폴더 저장]을 누르십시오."); return; }
         if (!res.ok) throw new Error(res.message || res.error);
         const take = (k, f) => { if (f) { const { rows } = rowsFromAoa(f.aoa); got[k] = { name: f.name, rows, id: f.id }; } else got[k] = null; };
         take("sales", res.sales); take("pipe", res.pipe);
@@ -5390,13 +5470,13 @@
       } catch (err) {
         prog.fail("read", "실패");
         driveMsg.className = "err2";
-        driveMsg.textContent = "드라이브에서 읽지 못했어요: " + err.message + " — [폴더 변경]으로 다른 폴더를 지정할 수 있어요.";
+        driveMsg.textContent = "드라이브에서 읽지 못했습니다: " + err.message + " — [폴더 변경]으로 다른 폴더를 지정할 수 있습니다.";
       } finally { driveBtn.disabled = false; renderStatus(); }
     };
     driveBtn.addEventListener("click", () => loadDrive());
     const actions = el("div", "form-actions2"); actions.append(go, cancel);
     content.append(elText("p", "modal-desc2", "매출현황에 있는 건은 진행 단계와 관계없이 '진행 확정'으로, 진행현황은 BIS 단계 기준(최종압축 → 총괄님 승인 완료 · 진행중 → 브랜드 협의 중 · 진행불발 → 진행 불발)으로 반영합니다. 운영 연도 이전에 확정·불발된 진행현황 건은 제외합니다."), driveBox, drop, status, actions);
-    prog.hold("read", "매출현황·진행현황 파일을 골라 주세요");
+    prog.hold("read", "매출현황·진행현황 파일을 골라 주십시오");
     const renderStatus = () => {
       status.innerHTML = "";
       [["sales", "매출현황"], ["pipe", "진행현황"]].forEach(([k, t]) => {
@@ -5416,9 +5496,9 @@
           const { header, rows } = rowsFromAoa(sh.aoa);
           const isSales = header.some(h => /최종입금금액|KPI 기준년도|광고 시작일/.test(h));
           const isPipe = header.some(h => /진행\s*상태/.test(h));
-          if (!isSales && !isPipe) throw new Error(`${file.name}: BIS 매출현황(최종입금금액·KPI 기준년도)이나 진행현황(진행 상태) 머리글을 찾지 못했어요`);
+          if (!isSales && !isPipe) throw new Error(`${file.name}: BIS 매출현황(최종입금금액·KPI 기준년도)이나 진행현황(진행 상태) 머리글을 찾지 못했습니다`);
           got[isSales ? "sales" : "pipe"] = { name: file.name, rows };
-        } catch (err) { prog.fail("read", "실패"); status.appendChild(elText("p", "err2", "읽지 못했어요: " + err.message)); return; }
+        } catch (err) { prog.fail("read", "실패"); status.appendChild(elText("p", "err2", "읽지 못했습니다: " + err.message)); return; }
       }
       renderStatus();
     };
@@ -5429,14 +5509,14 @@
     go.addEventListener("click", () => previewImport("deals", [], m, onDone, 1, { bis: true, payload: { sales: got.sales.rows, pipe: got.pipe ? got.pipe.rows : [] } }));
     renderStatus();
     if (COLLAB.meta && COLLAB.meta.bisFolder) loadDrive(); // 폴더가 지정돼 있으면 바로 드라이브에서 가져옴
-    else { prog.hold("read", "BIS 업로드 폴더를 지정하거나 파일을 골라 주세요"); showFolderForm("BIS 업로드 폴더(드라이브) 주소를 붙여 넣고 [폴더 저장]을 누르면, 다음부터는 창을 열 때 자동으로 가져와요."); }
+    else { prog.hold("read", "BIS 업로드 폴더를 지정하거나 파일을 골라 주십시오"); showFolderForm("BIS 업로드 폴더(드라이브) 주소를 붙여 넣고 [폴더 저장]을 누르면, 다음부터는 창을 열 때 자동으로 가져옵니다."); }
   }
 
   function readAsBase64(file) {
     return new Promise((resolve, reject) => {
       const fr = new FileReader();
       fr.onload = () => resolve(String(fr.result).split(",")[1] || "");
-      fr.onerror = () => reject(new Error("파일을 읽지 못했어요(파일이 열려 있거나 손상됐을 수 있어요)."));
+      fr.onerror = () => reject(new Error("파일을 읽지 못했습니다(파일이 열려 있거나 손상됐을 수 있습니다)."));
       fr.readAsDataURL(file);
     });
   }
@@ -5445,7 +5525,7 @@
   // 엑셀 파일 → [{name, aoa}] : .xlsx는 서버가 직접 읽고(브라우저·네트워크 영향 없음), 실패하거나 .xls·.csv면 브라우저 엑셀 도구로
   async function readSheetsFromFile(file, onStatus) {
     // 회사 문서보안 프로그램(OfficeKeeper 등)이 업로드를 막으면 실제 파일 대신 차단 안내 파일이 들어옴
-    if (/OfficeKeeper|File\s*Block/i.test(file.name || "")) throw new Error("회사 보안 프로그램(OfficeKeeper)이 브라우저 파일 업로드를 막았어요. BIS 파일은 드라이브의 'BIS 업로드 폴더'에 넣고 [BIS 업로드] → [드라이브에서 가져오기]를 이용해 주세요.");
+    if (/OfficeKeeper|File\s*Block/i.test(file.name || "")) throw new Error("회사 보안 프로그램(OfficeKeeper)이 브라우저 파일 업로드를 막았습니다. BIS 파일은 드라이브의 'BIS 업로드 폴더'에 넣고 [BIS 업로드] → [드라이브에서 가져오기]를 이용해 주십시오.");
     let serverErr = null;
     if (/\.xlsx$/i.test(file.name)) {
       try {
@@ -5468,7 +5548,7 @@
   }
   // 표(aoa) → 머리글 행 찾기 + 행 객체 (처음 10행 중 글자 칸이 가장 많은 행 = 머리글)
   function rowsFromAoa(aoa) {
-    if (!aoa || !aoa.length) throw new Error("빈 시트예요.");
+    if (!aoa || !aoa.length) throw new Error("빈 시트입니다.");
     let hIdx = 0, best = -1;
     aoa.slice(0, 10).forEach((r, i) => { const n = (r || []).filter(v => typeof v === "string" && v.trim()).length; if (n > best) { best = n; hIdx = i; } });
     const header = (aoa[hIdx] || []).map(h => String(h).trim());
@@ -5485,10 +5565,10 @@
     const drop = el("label", "up-drop2");
     const input = document.createElement("input");
     input.type = "file"; input.accept = ".xlsx,.xls,.csv"; input.className = "up-file2";
-    drop.append(elText("b", null, "여기를 눌러 엑셀 파일을 고르거나, 파일을 이 칸에 끌어다 놓으세요"), elText("span", null, ".xlsx · .xls · .csv  ·  간편 양식·BIS 엑셀 모두 가능"), input);
+    drop.append(elText("b", null, "여기를 눌러 엑셀 파일을 고르거나, 파일을 이 칸에 끌어다 놓으십시오"), elText("span", null, ".xlsx · .xls · .csv  ·  간편 양식·BIS 엑셀 모두 가능"), input);
     content.appendChild(drop);
     modal.body.append(prog.box, content);
-    prog.hold("read", "파일을 골라 주세요");
+    prog.hold("read", "파일을 골라 주십시오");
     const m = { body: content, close: () => { prog.stop(); modal.close(); }, prog };
     let started = false;
     const handle = async file => {
@@ -5502,7 +5582,7 @@
         const want = tableDef(table).sheet;
         const sh = sheets.find(x => x.name === want) || sheets[0];
         const { rows, headerLine } = rowsFromAoa(sh.aoa);
-        if (!rows.length) throw new Error("머리글 아래에 데이터 행이 없어요.");
+        if (!rows.length) throw new Error("머리글 아래에 데이터 행이 없습니다.");
         prog.done("read", `${rows.length}행 · 머리글 ${headerLine}번째 줄 · 시트 '${sh.name}'`);
         await previewImport(table, rows, m, onDone, headerLine);
       } catch (err) {
@@ -5519,7 +5599,7 @@
 
   function showUploadError(m, table, message) {
     m.body.innerHTML = "";
-    m.body.appendChild(elText("p", "err2", "업로드하지 못했어요: " + message));
+    m.body.appendChild(elText("p", "err2", "업로드하지 못했습니다: " + message));
     m.body.appendChild(templateHelp(table));
     const actions = el("div", "form-actions2");
     const close = elText("button", "btn-line2", "닫기"); close.type = "button"; close.addEventListener("click", m.close);
@@ -5531,7 +5611,7 @@
   function templateHelp(table) {
     const cols = tableDef(table).cols.filter(c => c.type !== "auto");
     const box = el("div", "import-help2");
-    box.appendChild(elText("p", null, "엑셀 첫 줄(머리글)에 아래 이름을 써 주세요. * 는 필수 · 순서는 상관없음"));
+    box.appendChild(elText("p", null, "엑셀 첫 줄(머리글)에 아래 이름을 써 주십시오. * 는 필수 · 순서는 상관없음"));
     box.appendChild(elText("p", "import-cols2", cols.map(c => c.label + (c.required ? " *" : "")).join(" · ")));
     const dl = elText("button", "btn-line2", "빈 양식 내려받기"); dl.type = "button";
     dl.addEventListener("click", () => downloadExcel([table], []));
@@ -5551,10 +5631,10 @@
     if (!res.ok) { prog.fail("check", "오류"); showUploadError(m, table, res.message || res.error); return; }
     const r = res.result;
     prog.done("check", `신규 ${r.added} · 변경 ${r.updated} · 변경 없음 ${r.unchanged} · 오류 ${r.errors}`);
-    if (r.added + r.updated) prog.hold("preview", "아래 내용을 확인한 뒤 [반영하기]를 눌러 주세요 — 아직 반영 전");
-    else prog.hold("preview", "반영할 내용이 없어요");
+    if (r.added + r.updated) prog.hold("preview", "아래 내용을 확인한 뒤 [반영하기]를 눌러 주십시오 — 아직 반영 전");
+    else prog.hold("preview", "반영할 내용이 없습니다");
     m.body.innerHTML = "";
-    m.body.appendChild(elText("p", "modal-desc2", opts.bis ? "③ 미리보기 — 아직 반영 전입니다. 매출현황(확정 기준)과 진행현황(최종 압축·진행 중·불발 기준)을 대조한 결과예요." : `③ 미리보기 — 아직 반영 전입니다. 머리글: ${headerLine}번째 줄`));
+    m.body.appendChild(elText("p", "modal-desc2", opts.bis ? "③ 미리보기 — 아직 반영 전입니다. 매출현황(확정 기준)과 진행현황(최종 압축·진행 중·불발 기준)을 대조한 결과입니다." : `③ 미리보기 — 아직 반영 전입니다. 머리글: ${headerLine}번째 줄`));
     if (opts.bis) {
       const cats = el("div", "import-sum2 bis-cats2");
       Object.entries(r.categories || {}).forEach(([k, n]) => { const b = el("span", "import-pill2 " + (/확인|정정/.test(k) ? "warn-pill2" : "same2")); b.appendChild(elText("b", null, String(n))); b.appendChild(document.createTextNode(" " + k)); cats.appendChild(b); });
@@ -5591,17 +5671,17 @@
     const errRows = r.rows.filter(x => x.status === "error");
     if (errRows.length && errRows.length < r.rows.length) {
       const eb = el("div", "import-errbox2");
-      eb.appendChild(elText("p", "err2", `오류 ${errRows.length}건은 반영되지 않아요 — 나머지 ${r.added + r.updated}건은 [반영하기]로 저장됩니다. 오류 행은 엑셀에서 고쳐 다시 올리면 됩니다.`));
+      eb.appendChild(elText("p", "err2", `오류 ${errRows.length}건은 반영되지 않습니다 — 나머지 ${r.added + r.updated}건은 [반영하기]로 저장됩니다. 오류 행은 엑셀에서 고쳐 다시 올리면 됩니다.`));
       const ul = el("ul", null);
       errRows.slice(0, 30).forEach(x => ul.appendChild(elText("li", null, `${lineOf(x)}${opts.bis ? "" : "행"} · ${x.summary.split(" · ").slice(1, 4).join(" · ")} → ${x.errors.join(" / ")}`)));
       eb.appendChild(ul);
       m.body.appendChild(eb);
     }
     if (r.errors && r.errors === r.rows.length) {
-      m.body.appendChild(elText("p", "err2", "모든 행에 오류가 있어 반영할 수 없어요. 아래 오류 내용과 필요한 머리글을 확인해 주세요."));
+      m.body.appendChild(elText("p", "err2", "모든 행에 오류가 있어 반영할 수 없습니다. 아래 오류 내용과 필요한 머리글을 확인해 주십시오."));
       m.body.appendChild(templateHelp(table));
     } else if (!(r.added + r.updated)) {
-      m.body.appendChild(elText("p", "modal-desc2", "새로 들어가거나 바뀌는 내용이 없어요(이미 같은 내용이 저장되어 있음)."));
+      m.body.appendChild(elText("p", "modal-desc2", "새로 들어가거나 바뀌는 내용이 없습니다(이미 같은 내용이 저장되어 있음)."));
     }
     if (opts.bis) m.body.appendChild(elText("p", "modal-desc2", "BIS가 갱신하는 칸: 진행 단계·통화·금액·계약 기간·실입금액·최종 압축일·확정/불발일·불발 사유. 플랫폼에서 정한 KPI 인정 시기·실적 반영·실적 인정 기준·확정 금액·비고·담당자는 그대로 유지됩니다."));
     else if (table === "deals") m.body.appendChild(elText("p", "modal-desc2", "같은 사업 판단: 사업ID가 있으면 ID로, 없으면 '브랜드 + 아티스트 그룹 + 계약구분 + 시작 월'로 찾습니다. 엑셀의 빈 칸은 기존 값을 유지합니다. 간편 양식의 '실적 반영(O/X)·실적 연도·반기·KPI 인정 금액'도 반영됩니다."));
@@ -5629,7 +5709,7 @@
     go.disabled = !(r.added + r.updated);
     const cancel = elText("button", "btn-line2", "취소"); cancel.type = "button"; cancel.addEventListener("click", m.close);
     go.addEventListener("click", async () => {
-      go.disabled = true; cancel.disabled = true; go.textContent = "④ 반영 중… (창을 닫지 마세요)";
+      go.disabled = true; cancel.disabled = true; go.textContent = "④ 반영 중… (창을 닫지 마십시오)";
       prog.done("preview", "확인 완료");
       prog.start("commit", `신규 ${r.added} · 변경 ${r.updated} 저장 중…`);
       let done;
@@ -5642,8 +5722,8 @@
       m.body.innerHTML = "";
       const box = el("div", "import-done2");
       box.appendChild(elText("p", "ok-big2", `✅ 반영 완료 — 신규 ${done.result.added}건 · 변경 ${done.result.updated}건`));
-      if (done.result.errors) box.appendChild(elText("p", "err2", `오류 ${done.result.errors}건은 반영하지 않았어요.`));
-      box.appendChild(elText("p", "modal-desc2", (opts.bis ? "확인이 필요한 건은 사업 원장 '다음 할 일'에 표시됩니다. " : "") + "변경 이력 탭에 '엑셀 업로드' 기록으로 남았습니다." + (table === "members" ? " 이름 선택 목록에도 바로 반영됐어요." : "")));
+      if (done.result.errors) box.appendChild(elText("p", "err2", `오류 ${done.result.errors}건은 반영하지 않았습니다.`));
+      box.appendChild(elText("p", "modal-desc2", (opts.bis ? "확인이 필요한 건은 사업 원장 '다음 할 일'에 표시됩니다. " : "") + "변경 이력 탭에 '엑셀 업로드' 기록으로 남았습니다." + (table === "members" ? " 이름 선택 목록에도 바로 반영되었습니다." : "")));
       m.body.appendChild(box);
       const a2 = el("div", "form-actions2");
       const ok = elText("button", "btn-primary2", "확인"); ok.type = "button";

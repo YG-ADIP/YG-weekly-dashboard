@@ -185,6 +185,16 @@ function sanitizeCodes_(codes) {
     stages.push({ name: name.slice(0, 20), weight: w, desc: String(desc || '').trim().slice(0, 60) });
   });
   if (stages.length) out.stages = stages;
+  // 그룹별 멤버: { 그룹: [멤버…] } 또는 "그룹: 멤버, 멤버" 줄 단위
+  if (c.members !== undefined) {
+    var mem = {}, src = c.members;
+    if (typeof src === 'string') { var o = {}; src.split('\n').forEach(function (line) { var i = line.indexOf(':'); if (i > 0) o[line.slice(0, i)] = line.slice(i + 1); }); src = o; }
+    if (src && typeof src === 'object') Object.keys(src).slice(0, 30).forEach(function (g) {
+      var key = String(g || '').trim().slice(0, 30), list = cleanList_(src[g], 40);
+      if (key && list.length) mem[key] = list;
+    });
+    if (Object.keys(mem).length) out.members = mem;
+  }
   ['groups', 'ctypes', 'ckinds', 'items', 'currencies', 'nextActions'].forEach(function (k) {
     if (c[k] === undefined) return;
     var list = cleanList_(c[k], 40);
@@ -269,7 +279,7 @@ function apiBatch(password, requestsJson) {
 // 잠금 대기: 큰 작업(가져오기·대량 업로드) 중이면 최대 30초 기다리고, 그래도 안 되면 'BUSY'로 알림(아무것도 쓰지 않은 상태)
 function waitLockOrBusy_(lock, ms) {
   try { lock.waitLock(ms || 30000); }
-  catch (e) { var err = new Error('BUSY: 다른 분이 업로드·가져오기 같은 큰 작업을 하고 있어요. 잠시 후 다시 시도해 주세요.'); err.busy = true; throw err; }
+  catch (e) { var err = new Error('BUSY: 다른 분이 업로드·가져오기 같은 큰 작업을 하고 있습니다. 잠시 후 다시 시도해 주십시오.'); err.busy = true; throw err; }
 }
 
 var FRESH_DONE_ = false;
@@ -290,7 +300,7 @@ function handleApi_(params) {
 function handleApiInner_(params) {
   try {
     switch (params.section) {
-      case 'kpi': return dbReady_() ? getKpiDataDb_() : { ok: false, error: 'no_db', message: '협업 DB가 아직 없습니다. 관리자 모드 → [플랫폼 시작하기]로 만들어 주세요.' };
+      case 'kpi': return dbReady_() ? getKpiDataDb_() : { ok: false, error: 'no_db', message: '협업 DB가 아직 없습니다. 관리자 모드 → [플랫폼 시작하기]로 만들어 주십시오.' };
       case 'insight': return getInsightData_();
       case 'saveInsight':
         saveInsightOverride_(resolveInsightWeekKey_(params), String(params.text || '').trim());
@@ -326,12 +336,12 @@ function handleApiInner_(params) {
 function checkAdminPassword_(adminPassword) {
   var adminPw = getAdminPassword_();
   if (!adminPw) {
-    return { ok: false, error: 'admin_not_configured', message: '관리자 비밀번호가 아직 설정되지 않았습니다. Apps Script 프로젝트 설정 → 스크립트 속성에 ADMIN_PASSWORD를 추가해 주세요.' };
+    return { ok: false, error: 'admin_not_configured', message: '관리자 비밀번호가 아직 설정되지 않았습니다. Apps Script 프로젝트 설정 → 스크립트 속성에 ADMIN_PASSWORD를 추가해 주십시오.' };
   }
   var cache = CacheService.getScriptCache();
   var lockedUntil = Number(cache.get('adminLockUntil') || 0);
   if (lockedUntil > new Date().getTime()) {
-    return { ok: false, error: 'locked', message: '비밀번호를 연속으로 틀려 관리자 기능이 잠겼습니다. ' + Math.ceil((lockedUntil - new Date().getTime()) / 60000) + '분 뒤 다시 시도해 주세요.' };
+    return { ok: false, error: 'locked', message: '비밀번호를 연속으로 틀려 관리자 기능이 잠겼습니다. ' + Math.ceil((lockedUntil - new Date().getTime()) / 60000) + '분 뒤 다시 시도해 주십시오.' };
   }
   if (adminPassword !== adminPw) {
     var fails = Number(cache.get('adminFail') || 0) + 1;
@@ -428,7 +438,7 @@ function clearDataCaches_(config) {
 function changePasswords_(dashboard, admin) {
   var props = PropertiesService.getScriptProperties();
   var d = String(dashboard || '').trim(), a = String(admin || '').trim();
-  if (!d && !a) throw new Error('변경할 비밀번호를 입력해 주세요.');
+  if (!d && !a) throw new Error('변경할 비밀번호를 입력해 주십시오.');
   if ((d && d.length < 4) || (a && a.length < 4)) throw new Error('비밀번호는 4자 이상이어야 합니다.');
   if (d) props.setProperty('DASHBOARD_PASSWORD', d);
   if (a) props.setProperty('ADMIN_PASSWORD', a);
@@ -448,7 +458,7 @@ function testConnections_(config) {
   CFG_OVERRIDE_ = config;
   try {
     add('협업 DB', function () {
-      if (!config.sources.dbSheet) return { ok: false, detail: '아직 없음 — 관리자 모드 → 기준 정보 탭 [플랫폼 시작하기]로 만들어 주세요.' };
+      if (!config.sources.dbSheet) return { ok: false, detail: '아직 없음 — 관리자 모드 → 기준 정보 탭 [플랫폼 시작하기]로 만들어 주십시오.' };
       var ss = SpreadsheetApp.openById(config.sources.dbSheet);
       var missing = DB_TABLE_ORDER.filter(function (k) { return !ss.getSheetByName(DB_TABLES[k].sheet); });
       return missing.length
@@ -456,7 +466,7 @@ function testConnections_(config) {
         : { ok: true, detail: ss.getName() + ' · 탭 ' + DB_TABLE_ORDER.length + '개 확인' };
     });
     add('BIS 업로드 폴더', function () {
-      if (!config.sources.bisFolder) return { ok: false, detail: '아직 지정 안 됨 — BIS 매출현황·진행현황 엑셀을 넣을 드라이브 폴더 주소를 붙여 넣어 주세요.' };
+      if (!config.sources.bisFolder) return { ok: false, detail: '아직 지정 안 됨 — BIS 매출현황·진행현황 엑셀을 넣을 드라이브 폴더 주소를 붙여 넣어 주십시오.' };
       var r = bisDriveFiles_(config.sources.bisFolder);
       var n = function (k) { return r.files.filter(function (f) { return f.kind === k; }).length; };
       return n('sales') || n('pipe')
@@ -473,7 +483,7 @@ function testConnections_(config) {
       var st = weeklySnapshotState_();
       return st.installed
         ? { ok: true, detail: '예약됨 · 매주 금요일 18시 KPI 주간기록' + (st.last ? ' · 마지막 기록 ' + st.last : '') }
-        : { ok: false, detail: '예약 안 됨 — Apps Script 편집기에서 함수 setupWeeklySnapshot 을 한 번 실행해 주세요(권한 승인).' };
+        : { ok: false, detail: '예약 안 됨 — Apps Script 편집기에서 함수 setupWeeklySnapshot 을 한 번 실행해 주십시오(권한 승인).' };
     });
     add('팀 구글 캘린더', function () {
       var cal = CalendarApp.getCalendarById(config.sources.teamCalendar);
@@ -670,7 +680,7 @@ function saveBizEventOverrides_(includeJson, excludeJson, clearJson) {
     };
     var next = { include: cur.include.filter(keep).concat(inc), exclude: cur.exclude.filter(keep).concat(exc) };
     var json = JSON.stringify(next);
-    if (json.length > BIZ_OVERRIDE_MAX_CHARS) throw new Error('직접 선택한 일정이 너무 많아 저장할 수 없습니다. 대시보드 담당자에게 알려주세요.');
+    if (json.length > BIZ_OVERRIDE_MAX_CHARS) throw new Error('직접 선택한 일정이 너무 많아 저장할 수 없습니다. 대시보드 담당자에게 알려 주십시오.');
     PropertiesService.getScriptProperties().setProperty(BIZ_OVERRIDE_PROP, json);
     return next;
   } finally {
@@ -700,7 +710,7 @@ function getTeamCalendarData_(year, month, fresh) {
     // 되는데 원인을 모르겠다" 상태가 되므로, 원인을 알 수 있게 명시적 에러로 내려준다. 이 메시지는
     // 팀원 화면에 그대로 뜨는데 팀원은 Apps Script 편집기 접근 권한이 없어 함수를 실행할 수
     // 없으므로, 함수 이름을 지시하는 대신 담당자에게 알리라고 안내한다(원인 진단은 실행 로그로).
-    return { ok: false, error: 'calendar_not_found', message: '팀 일정 캘린더를 열 수 없습니다. 대시보드 담당자에게 알려주세요.' };
+    return { ok: false, error: 'calendar_not_found', message: '팀 일정 캘린더를 열 수 없습니다. 대시보드 담당자에게 알려 주십시오.' };
   }
   var rangeStart = new Date(year, month - 1, 1);
   var rangeEnd = new Date(year, month, 1);

@@ -188,13 +188,20 @@ var DEFAULT_CODES = {
     { name: '부문대표 승인 완료', weight: 50, desc: '부문대표 승인' },
     { name: '브랜드 협의 중', weight: 50, desc: '금액·범위 등 조건 협의' },
     { name: '총괄님 보고 진행 중', weight: 50, desc: '총괄님 보고 준비·진행' },
-    { name: '총괄님 승인 완료', weight: 50, desc: '총괄님 승인 — 계약통화·금액을 입력해 주세요(KPI 자동 계산)' },
+    { name: '총괄님 승인 완료', weight: 50, desc: '총괄님 승인 — 계약통화·금액을 입력해 주십시오(KPI 자동 계산)' },
     { name: '진행 확정', weight: 100, desc: '진행 결정(계약서 작업 중)' },
     { name: '계약 체결 완료', weight: 100, desc: '계약서 서명 완료' },
     { name: '진행 불발', weight: 0, desc: '진행 무산 — 불발 사유 입력' },
     { name: '보류', weight: 0, desc: '일시 중단·재개 시점 미정' },
   ],
   groups: ['BABYMONSTER', 'TREASURE', 'WINNER', 'BIGBANG', '기타'],
+  // 그룹별 멤버(사업 원장 아티스트 토글) — 관리자 모드 → 기준 정보에서 편집
+  members: {
+    BABYMONSTER: ['아현', '로라', '루카', '파리타', '치키타', '아사', '라미'],
+    TREASURE: ['최현석', '지훈', '요시', '준규', '윤재혁', '아사히', '도영', '하루토', '박정우', '소정환'],
+    WINNER: ['강승윤', '이승훈', '김진우', '송민호'],
+    BIGBANG: ['지드래곤', '태양', '대성'],
+  },
   ctypes: ['신규계약', '재계약', '추가계약'],
   ckinds: ['광고', '행사', '화보', 'SNS 시딩', 'PPL', 'MG', '로열티', '라이선스', '전시', '기타'],
   items: ['뷰티', '패션', '식품', '게임', '전자기기', '휴대기기', '건기식/제약', '금융', '기타'],
@@ -220,6 +227,7 @@ function dbCodes_() {
   var c = cfg_().codes || {};
   var out = {};
   Object.keys(DEFAULT_CODES).forEach(function (k) { out[k] = c[k] && c[k].length ? c[k] : DEFAULT_CODES[k]; });
+  out.members = c.members && typeof c.members === 'object' && Object.keys(c.members).length ? c.members : DEFAULT_CODES.members;
   if (out.stages !== DEFAULT_CODES.stages && out.stages.some(function (x) { return OLD_STAGE_NAMES.indexOf(x.name || x) >= 0; })) out.stages = DEFAULT_CODES.stages; // 예전 단계 체계 → 새 보고 진행 체계
   Object.keys(FIXED_CODES).forEach(function (k) { out[k] = FIXED_CODES[k]; });
   // 다음 할 일 목록 = 진행 단계 목록(같은 항목·같은 순서, 2026-11). 고르는 건 진행 단계와 따로(자동 연동 없음)
@@ -264,7 +272,7 @@ var DB_SS_CACHE_ = null;
 function dbSpreadsheet_() {
   if (DB_SS_CACHE_) return DB_SS_CACHE_;
   var id = cfg_().sources.dbSheet;
-  if (!id) throw new Error('협업 DB가 아직 만들어지지 않았습니다. 관리자 설정 → [협업 DB 만들기]를 먼저 실행해 주세요.');
+  if (!id) throw new Error('협업 DB가 아직 만들어지지 않았습니다. 관리자 설정 → [협업 DB 만들기]를 먼저 실행해 주십시오.');
   DB_SS_CACHE_ = SpreadsheetApp.openById(id);
   return DB_SS_CACHE_;
 }
@@ -503,7 +511,7 @@ function cleanRecord_(key, input, errors) {
     }
     if (c.required && (rec[c.key] === '' || rec[c.key] === undefined)) errors.push(c.label + ': 필수 입력');
   });
-  if (key === 'deals' && rec.stage && stageInfo_(rec.stage).weight === 0 && /불발/.test(rec.stage) && !rec.reason) errors.push('불발·보류 사유: 진행 불발이면 사유를 입력해 주세요');
+  if (key === 'deals' && rec.stage && stageInfo_(rec.stage).weight === 0 && /불발/.test(rec.stage) && !rec.reason) errors.push('불발·보류 사유: 진행 불발이면 사유를 입력해 주십시오');
 
   return rec;
 }
@@ -547,14 +555,15 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin) {
     var existing = input.id ? rows.filter(function (r) { return r.id === input.id; })[0] : null;
     if (input.id && !existing) return { ok: false, error: 'not_found', message: '다른 사람이 이미 삭제한 항목입니다.' };
     if (existing && baseUpdatedAt !== undefined && String(existing.updatedAt || '') !== String(baseUpdatedAt || '')) {
-      return { ok: false, error: 'conflict', message: (existing.updatedBy || '다른 사람') + '님이 ' + existing.updatedAt + '에 먼저 수정했습니다. 최신 내용을 확인한 뒤 다시 저장해 주세요.', current: stripRow_(existing) };
+      return { ok: false, error: 'conflict', message: (existing.updatedBy || '다른 사람') + '님이 ' + existing.updatedAt + '에 먼저 수정했습니다. 최신 내용을 확인한 뒤 다시 저장해 주십시오.', current: stripRow_(existing) };
     }
     var fxRows = key === 'deals' ? readTable_('fx') : [];
     rec.id = existing ? existing.id : nextId_(key, rec, rows);
     var approvalLog = null;
     if (key === 'deals') {
-      rec.source = existing ? existing.source : (input.source || '화면 입력');
-      rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, '');
+      var copyOf = existing ? '' : String(input.copyOf || '').trim(); // [복사해서 새로 만들기]의 원본 ID
+      rec.source = existing ? existing.source : (copyOf ? '화면 입력(복사: ' + copyOf + ')' : (input.source || '화면 입력'));
+      rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, copyOf);
       rec.createdAt = existing ? (existing.createdAt || '') : nowStamp_();
       if (!isAdmin) { // 실적 인정 기준·확정 금액은 관리자만
         rec.kpiBasis = existing ? (existing.kpiBasis || '') : '';
@@ -1364,7 +1373,7 @@ function readTotalList_(id) {
     var cells = values[i].map(norm);
     if (cells.indexOf('계약시작') >= 0 && cells.indexOf('계약종료') >= 0) { hr = i; break; }
   }
-  if (hr < 0) throw new Error('\'' + sh.getName() + '\' 탭에서 \'계약시작\'·\'계약종료\' 머리글을 찾지 못했어요.');
+  if (hr < 0) throw new Error('\'' + sh.getName() + '\' 탭에서 \'계약시작\'·\'계약종료\' 머리글을 찾지 못했습니다.');
   var label = function (c) { return norm(values[hr][c]) || (hr > 0 ? norm(values[hr - 1][c]) : ''); };
   var col = {}, width = values[hr].length;
   for (var c = 0; c < width; c++) {
@@ -1376,7 +1385,7 @@ function readTotalList_(id) {
     else if (l === '분류' && col.kind === undefined) col.kind = c;
     else if (l === '요약' && col.status === undefined) col.status = c;
   }
-  if (col.name === undefined) throw new Error('\'' + sh.getName() + '\' 탭에서 \'광고 / 사업명\' 머리글을 찾지 못했어요.');
+  if (col.name === undefined) throw new Error('\'' + sh.getName() + '\' 탭에서 \'광고 / 사업명\' 머리글을 찾지 못했습니다.');
   var get = function (row, k) { return col[k] === undefined ? '' : String(row[col[k]] || '').trim(); };
   var rows = [], artist = '', kind = '';
   for (var r = hr + 1; r < values.length; r++) {
@@ -1394,7 +1403,7 @@ function totalListCalendar_(id, fresh) {
   if (!fresh) { var hit = cache.get(ck); if (hit) { try { return JSON.parse(hit); } catch (e) {} } }
   var t;
   try { t = readTotalList_(id); }
-  catch (e) { return { ok: false, error: 'total_list', message: '토탈리스트를 읽지 못했어요(주소·공유 권한 확인): ' + (e && e.message || e) }; }
+  catch (e) { return { ok: false, error: 'total_list', message: '토탈리스트를 읽지 못했습니다(주소·공유 권한 확인): ' + (e && e.message || e) }; }
   var today = new Date(); today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   var items = [];
   t.rows.forEach(function (x) {
@@ -1576,7 +1585,7 @@ function dupRules_() {
 }
 function saveDupRules_(rules) {
   var json = JSON.stringify(rules);
-  if (json.length > DUP_RULES_MAX_CHARS) throw new Error('중복 판단 규칙이 너무 많아요. 관리자 설정 → 중복 판단 규칙에서 필요 없는 규칙을 지운 뒤 다시 해 주세요.');
+  if (json.length > DUP_RULES_MAX_CHARS) throw new Error('중복 판단 규칙이 너무 많습니다. 관리자 설정 → 중복 판단 규칙에서 필요 없는 규칙을 지운 뒤 다시 해 주십시오.');
   PropertiesService.getScriptProperties().setProperty(DUP_RULES_PROP, json);
   DUP_RULES_CACHE_ = rules;
 }
@@ -1596,9 +1605,9 @@ function notDupPair_(rec, d) {
 var DUP_KIND_LABEL = { alias: '같은 브랜드 표기', notdup: '다른 사업', ack: '확인만' };
 // 관리자가 중복 의심을 '해결': kind = alias | notdup | ack, memo = 해결 메모
 function dbResolveDup_(id, kind, memo, user) {
-  if (!DUP_KIND_LABEL[kind]) throw new Error('해결 방법을 골라 주세요.');
+  if (!DUP_KIND_LABEL[kind]) throw new Error('해결 방법을 골라 주십시오.');
   memo = String(memo || '').trim().slice(0, 100);
-  if (kind !== 'ack' && !memo) throw new Error('해결 메모를 남겨 주세요(예: CK는 캘빈클라인의 약칭).');
+  if (kind !== 'ack' && !memo) throw new Error('해결 메모를 남겨 주십시오(예: CK는 캘빈클라인의 약칭).');
   return withLock_(function () {
     var deals = readTable_('deals');
     var d = deals.filter(function (x) { return x.id === id; })[0];
@@ -1657,7 +1666,7 @@ function dbClearCheck_(ids, user) {
 }
 
 function dbSetBasis_(ids, basis, user) {
-  if (FIXED_CODES.kpiBases.indexOf(basis) < 0) throw new Error('실적 인정 기준을 확인해 주세요.');
+  if (FIXED_CODES.kpiBases.indexOf(basis) < 0) throw new Error('실적 인정 기준을 확인해 주십시오.');
   return withLock_(function () {
     var sh = dbSpreadsheet_().getSheetByName(DB_TABLES.deals.sheet);
     var rows = readTable_('deals'), fxRows = readTable_('fx'), logs = [], done = 0;
@@ -1679,7 +1688,7 @@ function dbSetBasis_(ids, basis, user) {
 // KPI 고정환율 한 번에 저장(관리자 모드): rates = [{cur, unit, rate}] — 비운 환율은 삭제하지 않고 건너뜀
 function dbSaveFx_(year, rates, user) {
   var y = parseInt(year, 10);
-  if (!(y >= 2000 && y <= 2100)) throw new Error('연도를 확인해 주세요.');
+  if (!(y >= 2000 && y <= 2100)) throw new Error('연도를 확인해 주십시오.');
   var curNames = dbCodes_().currencies.map(function (x) { return typeof x === 'string' ? x : x.name; });
   return withLock_(function () {
     var sh = dbSpreadsheet_().getSheetByName(DB_TABLES.fx.sheet) || ensureTable_(dbSpreadsheet_(), 'fx');
@@ -1735,7 +1744,7 @@ function dbAddMembers_(records, user) {
 
 function setOperatingYear_(year, user) {
   var y = parseInt(year, 10);
-  if (!(y >= 2000 && y <= 2100)) throw new Error('연도를 확인해 주세요.');
+  if (!(y >= 2000 && y <= 2100)) throw new Error('연도를 확인해 주십시오.');
   var c = JSON.parse(JSON.stringify(cfg_()));
   var before = c.general.year;
   c.general.year = y;
@@ -1758,7 +1767,7 @@ function saveCodes_(codes, user) {
     var removed = oldStages.filter(function (n) { return newNames.indexOf(n) < 0 && !(renames[n] && newNames.indexOf(renames[n]) >= 0); });
     var deals = readTable_('deals');
     var inUse = removed.map(function (n) { return [n, deals.filter(function (d) { return d.stage === n; }).length]; }).filter(function (x) { return x[1] > 0; });
-    if (inUse.length) throw new Error('사용 중인 진행 단계는 지울 수 없어요: ' + inUse.map(function (x) { return x[0] + '(' + x[1] + '건)'; }).join(', ') + ' — 그 사업들의 단계를 먼저 바꾸거나, 지우지 말고 이름만 바꿔 주세요.');
+    if (inUse.length) throw new Error('사용 중인 진행 단계는 지울 수 없습니다: ' + inUse.map(function (x) { return x[0] + '(' + x[1] + '건)'; }).join(', ') + ' — 그 사업들의 단계를 먼저 바꾸거나, 지우지 말고 이름만 바꿔 주십시오.');
   }
   c.codes = Object.assign({}, c.codes || {}, codes); // 보낸 항목만 바꿈
   saveConfig_(sanitizeConfig_(c), user, '기준 정보(코드) 변경');
@@ -1877,7 +1886,7 @@ function parseXlsxBase64_(b64) {
   Utilities.unzip(blob).forEach(function (f) { files[f.getName().replace(/^\//, '')] = f; });
   var read = function (name) { var f = files[name]; return f ? f.getDataAsString('UTF-8') : ''; };
   var wbXml = read('xl/workbook.xml');
-  if (!wbXml) throw new Error('엑셀(.xlsx) 파일이 아니에요. 엑셀에서 "다른 이름으로 저장 → Excel 통합 문서(.xlsx)"로 저장해 주세요.');
+  if (!wbXml) throw new Error('엑셀(.xlsx) 파일이 아닙니다. 엑셀에서 "다른 이름으로 저장 → Excel 통합 문서(.xlsx)"로 저장해 주십시오.');
   var date1904 = /date1904="(1|true)"/.test(wbXml);
   // 공유 문자열
   var shared = [];
@@ -1937,7 +1946,7 @@ function parseXlsxBase64_(b64) {
     for (var k = 0; k < aoa.length; k++) if (!aoa[k]) aoa[k] = [];
     sheets.push({ name: a.name, aoa: aoa });
   });
-  if (!sheets.length) throw new Error('엑셀에서 시트를 찾지 못했어요.');
+  if (!sheets.length) throw new Error('엑셀에서 시트를 찾지 못했습니다.');
   return sheets;
 }
 
@@ -1979,9 +1988,9 @@ function bisDriveFiles_(folderId) {
 // 폴더 목록 + 고른 파일(없으면 종류별 최신) 내용
 function dbBisDrive_(payload) {
   var folderId = cfg_().sources.bisFolder;
-  if (!folderId) return { ok: false, error: 'no_folder', message: '관리자 설정 → 데이터 연결에서 "BIS 업로드 폴더"를 먼저 지정해 주세요.' };
+  if (!folderId) return { ok: false, error: 'no_folder', message: '관리자 설정 → 데이터 연결에서 "BIS 업로드 폴더"를 먼저 지정해 주십시오.' };
   var r;
-  try { r = bisDriveFiles_(folderId); } catch (e) { return { ok: false, error: 'folder', message: 'BIS 업로드 폴더를 열 수 없어요(주소·공유 권한 확인): ' + (e.message || e) }; }
+  try { r = bisDriveFiles_(folderId); } catch (e) { return { ok: false, error: 'folder', message: 'BIS 업로드 폴더를 열 수 없습니다(주소·공유 권한 확인): ' + (e.message || e) }; }
   var pick = function (kind) {
     var want = payload[kind];
     var f = r.files.filter(function (x) { return want ? x.id === want : x.kind === kind; })[0];
@@ -1995,10 +2004,10 @@ function dbBisDrive_(payload) {
 // 업로드 창에서 바로 BIS 업로드 폴더 지정(관리자) — 열 수 있는 폴더인지 확인 후 관리자 설정에 저장(변경 이력 남음)
 function dbSetBisFolder_(input, user) {
   var id = extractId_(input);
-  if (!id) return { ok: false, error: 'invalid', message: '드라이브 폴더 주소를 붙여 넣어 주세요.' };
+  if (!id) return { ok: false, error: 'invalid', message: '드라이브 폴더 주소를 붙여 넣어 주십시오.' };
   var folder;
   try { folder = DriveApp.getFolderById(id); folder.getName(); }
-  catch (e) { return { ok: false, error: 'folder', message: '이 폴더를 열 수 없어요. 주소가 맞는지, 플랫폼을 배포한 구글 계정에 폴더가 공유(뷰어 이상)돼 있는지 확인해 주세요.' }; }
+  catch (e) { return { ok: false, error: 'folder', message: '이 폴더를 열 수 없습니다. 주소가 맞는지, 플랫폼을 배포한 구글 계정에 폴더가 공유(뷰어 이상)돼 있는지 확인해 주십시오.' }; }
   var config = JSON.parse(JSON.stringify(cfg_()));
   config.sources.bisFolder = id;
   saveConfig_(sanitizeConfig_(config), user, 'BIS 업로드 폴더 지정(업로드 창)');
@@ -2024,7 +2033,7 @@ function dbApi(action, password, user, payloadJson) {
   var WRITE_ACTIONS = { save: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
     var active = readTable_('members').filter(function (m) { return m.active !== '중지'; }).map(function (m) { return String(m.name).trim(); });
-    if (active.length && active.indexOf(user) < 0) return JSON.stringify({ ok: false, error: 'unknown_user', message: '팀원 명단에 없는 이름(' + user + ')입니다. 이름을 다시 고르거나 관리자에게 팀원 등록을 요청해 주세요.' });
+    if (active.length && active.indexOf(user) < 0) return JSON.stringify({ ok: false, error: 'unknown_user', message: '팀원 명단에 없는 이름(' + user + ')입니다. 이름을 다시 고르거나 관리자에게 팀원 등록을 요청해 주십시오.' });
   }
   if (ADMIN_ACTIONS[action] && !isAdmin) {
     return JSON.stringify(adminDenied.error === 'forbidden' ? { ok: false, error: 'forbidden', message: '관리자 모드에서만 할 수 있습니다.' } : adminDenied);
