@@ -71,6 +71,8 @@ var DB_TABLES = {
       { key: 'createdAt', label: '등록일시', type: 'auto' },
       // 신규 사업 섹션에 보여줄지(관리자가 [대시보드 표시]로 켬). 'Y'면 표시
       { key: 'newShow', label: '신규 사업 대시보드 표시', type: 'auto' },
+      // 불발·보류 건 중 보고 진행 현황에 보여줄 건(관리자 선택, 기본 숨김)
+      { key: 'reportShow', label: '보고 진행 현황 표시(불발·보류)', type: 'auto' },
     ],
   },
   kpiGoals: {
@@ -1225,6 +1227,21 @@ function dbSetNewShow_(id, show, user) {
   });
 }
 
+function dbSetReportShow_(id, show, user) {
+  return withLock_(function () {
+    var d = readTable_('deals').filter(function (x) { return x.id === id; })[0];
+    if (!d) return { ok: false, error: 'not_found', message: '이미 삭제된 사업입니다.' };
+    var v = show ? 'Y' : '';
+    if ((d.reportShow || '') !== v) {
+      d.reportShow = v;
+      var row = recordToRow_('deals', d);
+      dbSpreadsheet_().getSheetByName(DB_TABLES.deals.sheet).getRange(d._row, 1, 1, row.length).setValues([row]);
+      appendLogs_([{ user: user, table: 'deals', recordId: id, action: '수정', field: '보고 진행 현황 표시(불발·보류)', before: v ? '숨김' : '표시', after: v ? '표시' : '숨김' }]);
+    }
+    return { ok: true, reportShow: v };
+  });
+}
+
 function setupWeeklySnapshot() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === WEEKLY_SNAPSHOT_HANDLER) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger(WEEKLY_SNAPSHOT_HANDLER).timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(18).inTimezone('Asia/Seoul').create();
@@ -2028,7 +2045,7 @@ function dbApi(action, password, user, payloadJson) {
   var isAdmin = !adminDenied;
   try { ensureStagesV2_(); } catch (e) {} // 진행 단계 체계 변경 — 한 번만
   try { ensureCreatedAtV1_(); } catch (e) {} // 기존 건 등록일시 채우기 — 한 번만
-  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
+  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
   var WRITE_ACTIONS = { save: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
@@ -2057,6 +2074,7 @@ function dbApi(action, password, user, payloadJson) {
       case 'bisDrive': res = dbBisDrive_(payload); break;
       case 'bulkKpi': res = dbBulkKpi_(payload.changes, user, isAdmin); break;
       case 'setNewShow': res = dbSetNewShow_(String(payload.id || ''), !!payload.show, user); break;
+      case 'setReportShow': res = dbSetReportShow_(String(payload.id || ''), !!payload.show, user); break;
       case 'setBisFolder': res = dbSetBisFolder_(payload.folder, user); break;
       case 'bisPreview': res = { ok: true, result: dbBisImport_(payload, user, false) }; break;
       case 'bisCommit': res = { ok: true, result: dbBisImport_(payload, user, true) }; break;
