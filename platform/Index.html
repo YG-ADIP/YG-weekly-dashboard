@@ -722,6 +722,10 @@
   .nav-drop2::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px; } /* 머리 → 목록으로 마우스 옮길 때 닫히지 않게 */
   .nav-item2 { text-align: left; width: 100%; white-space: nowrap; }
   .filter-clear2:disabled { opacity: .45; cursor: default; }
+  .new-badge2.has-x2 { padding-right: 2px; }
+  .new-x2 { margin-left: 3px; width: 14px; height: 14px; padding: 0; border: none; border-radius: 50%; background: rgba(255,255,255,.35); color: #fff; font: inherit; font-size: 11px; line-height: 14px; cursor: pointer; vertical-align: 0; }
+  .new-x2:hover { background: rgba(0,0,0,.35); }
+  .new-clear2 { margin-left: 4px; }
   .report-top2 { display: flex; justify-content: flex-end; margin: 0 0 10px; }
   .stage-sel2 { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 6px; border: 1px solid rgba(20,32,66,0.18); border-radius: 8px; background: #fff; max-width: 210px; }
 
@@ -906,6 +910,7 @@
     .kpi-when-sel2 { min-height: 38px; font-size: 14px; }
     .modal-x2 { min-width: 44px; min-height: 44px; font-size: 22px; }
     .copy-btn2 { width: 32px; height: 32px; font-size: 18px; line-height: 30px; }
+    .new-x2 { width: 22px; height: 22px; line-height: 22px; font-size: 14px; }
     .artist-chip2 { min-height: 38px; padding: 7px 14px; font-size: 13px; }
     .next-sel2, .stage-sel2, .basis-select2 { min-height: 38px; font-size: 14px; }
     /* 목록 위 필터: 2칸씩 */
@@ -1098,8 +1103,24 @@
     const d = new Date(); const back = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back);
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
-  function isNewDeal(r) { return !!(r && r.createdAt && String(r.createdAt).slice(0, 10) >= weekStartStr()); }
-  function newBadge() { const b = elText("span", "new-badge2", "신규"); b.title = "이번 주(월요일부터) 새로 등록된 사업"; return b; }
+  function isNewDeal(r) { return !!(r && r.newHide !== "Y" && r.createdAt && String(r.createdAt).slice(0, 10) >= weekStartStr()); }
+  // '신규' 라벨 — 관리자 모드에서는 [×]로 지울 수 있음(사업 원장·보고 진행 현황·대시보드 모두 반영)
+  function newBadge(r) {
+    const b = elText("span", "new-badge2", "신규"); b.title = "이번 주(월요일부터) 새로 등록된 사업";
+    if (r && r.id && isAdminMode()) {
+      const x = elText("button", "new-x2", "×"); x.type = "button"; x.title = "이 사업의 '신규' 라벨 지우기(관리자)"; x.setAttribute("aria-label", "신규 라벨 지우기");
+      x.addEventListener("click", async e => {
+        e.stopPropagation();
+        if (!confirm(`'${r.brand || r.id}'의 '신규' 라벨을 지우시겠습니까?\n신규 건수·대시보드 '이번 주 신규 사업'에서도 빠집니다(입력 창에서 다시 표시 가능).`)) return;
+        const res = await callDb("setNewHide", { ids: [r.id], hide: true });
+        if (!res.ok) { alert("지우지 못했습니다: " + (res.message || res.error)); return; }
+        r.newHide = "Y"; COLLAB.dashDirty = true;
+        if (COLLAB.view && COLLAB.view !== "dashboard") renderDataView(COLLAB.view); else loadAll();
+      });
+      b.appendChild(x); b.classList.add("has-x2");
+    }
+    return b;
+  }
   function dealsOnce() {
     if (!COLLAB.dealsOnce) COLLAB.dealsOnce = callDb("list", { table: "deals" }).catch(e => { COLLAB.dealsOnce = null; throw e; });
     return COLLAB.dealsOnce;
@@ -1122,7 +1143,7 @@
   function renderNewDeals(body, rows, slot) {
     body.innerHTML = "";
     const wk = dashWeek(), rg = weekRangeOf(wk.year, wk.key), from = ymdStr(rg.start), to = ymdStr(rg.end);
-    const inWeek = r => r.createdAt && String(r.createdAt).slice(0, 10) >= from && String(r.createdAt).slice(0, 10) <= to;
+    const inWeek = r => r.newHide !== "Y" && r.createdAt && String(r.createdAt).slice(0, 10) >= from && String(r.createdAt).slice(0, 10) <= to;
     const admin = isAdminMode();
     const all = rows.filter(inWeek).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const list = admin ? all : all.filter(r => r.newShow === "Y");
@@ -1136,7 +1157,7 @@
     body.appendChild(head);
     if (!list.length) { body.appendChild(elText("p", "state-msg2", admin ? "이 주에 새로 등록된 사업이 없습니다." : "이 주에 소개할 신규 사업이 아직 없습니다.")); return; }
     const artistOf = r => (r.artist && r.artist !== r.group ? `${r.group} · ${r.artist}` : (r.group || r.artist || ""));
-    const titleOf = r => { const box = el("div", null); box.appendChild(newBadge()); box.appendChild(elText("b", null, r.brand || "")); if (r.name) box.appendChild(elText("div", "report-sub2", r.name)); return box; };
+    const titleOf = r => { const box = el("div", null); box.appendChild(newBadge(r)); box.appendChild(elText("b", null, r.brand || "")); if (r.name) box.appendChild(elText("div", "report-sub2", r.name)); return box; };
     const money = r => (r.amount === "" || r.amount == null ? "—" : `${r.cur || ""} ${fmtNum(r.amount)}`.trim());
     const showCell = r => {
       const lab = el("label", "new-show2"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = r.newShow === "Y";
@@ -1243,7 +1264,7 @@
     const stages = COLLAB.meta.codes.stages;
     const order = name => { const i = stages.findIndex(x => x.name === name); return i < 0 ? 99 : i; };
     const artistOf = r => (r.artist && r.artist !== r.group ? `${r.group} · ${r.artist}` : (r.group || r.artist || ""));
-    const titleOf = r => { const box = el("div", null); if (isNewDeal(r)) box.appendChild(newBadge()); box.appendChild(elText("b", null, r.brand || "")); if (r.name) box.appendChild(elText("div", "report-sub2", r.name)); return box; };
+    const titleOf = r => { const box = el("div", null); if (isNewDeal(r)) box.appendChild(newBadge(r)); box.appendChild(elText("b", null, r.brand || "")); if (r.name) box.appendChild(elText("div", "report-sub2", r.name)); return box; };
     const money = r => (r.amount === "" || r.amount == null ? "—" : `${r.cur || ""} ${fmtNum(r.amount)}`.trim());
     const active = rows.filter(r => stageKind(r.stage) === "진행 중" && Number(r.year) >= CFG_YEAR)
       .sort((a, b) => order(a.stage) - order(b.stage) || String(b.stageDate || b.updatedAt || "").localeCompare(String(a.stageDate || a.updatedAt || "")));
@@ -4676,6 +4697,18 @@
         chip.appendChild(document.createTextNode(` ${nw.length}건`));
         chip.addEventListener("click", () => { const f = defaultFilters(table); f.newOnly = !f.newOnly; drawTable(wrap, summary, table, rows); });
         summary.appendChild(chip);
+        if (isAdminMode()) {
+          const clr = elText("button", "btn-line2 small2 new-clear2", "신규 라벨 모두 지우기"); clr.type = "button";
+          clr.title = "이번 주 신규 라벨을 한 번에 지웁니다(관리자 · 입력 창에서 건별로 다시 표시 가능)";
+          clr.addEventListener("click", async () => {
+            if (!confirm(`이번 주 신규 ${nw.length}건의 '신규' 라벨을 모두 지우시겠습니까?\n신규 건수·대시보드 '이번 주 신규 사업'에서도 빠집니다.`)) return;
+            clr.disabled = true;
+            const res = await callDb("setNewHide", { ids: nw.map(r => r.id), hide: true });
+            if (!res.ok) { alert("지우지 못했습니다: " + (res.message || res.error)); clr.disabled = false; return; }
+            COLLAB.dashDirty = true; defaultFilters(table).newOnly = false; renderDataView(COLLAB.view);
+          });
+          summary.appendChild(clr);
+        }
       }
     }
     if (table === "deals") {
@@ -4763,7 +4796,7 @@
         if (table === "deals" && k === "approval") { const td = el("td", "count-cell2"); countCell(td, r); tr.appendChild(td); return; }
         if (table === "deals" && VIRTUAL_COLS[k]) { const td = el("td", "v-" + k + "2"); if (k === "kpiWhen" && COLLAB.user) td.dataset.editable = "1"; if (k === "counted" && pendOf(r)) td.classList.add("stale2"); dealVirtualCell(td, k, r); tr.appendChild(td); return; }
         const td = elText("td", ["content", "before", "after", "name"].includes(k) ? "long2" : null, cellText(table, k, r[k]));
-        if (table === "deals" && k === "brand" && isNewDeal(r)) td.prepend(newBadge());
+        if (table === "deals" && k === "brand" && isNewDeal(r)) td.prepend(newBadge(r));
         if (k === "approval" && r.approval) td.classList.add(r.approval === "승인" ? "appr-ok2" : "appr-wait2");
         if (k === "stage" && r.stage) td.dataset.weight = String(((COLLAB.meta.codes.stages.find(s => s.name === r.stage) || {}).weight) || 0);
         tr.appendChild(td);
@@ -5201,6 +5234,19 @@
         wrapSw.appendChild(fsw);
         wrapSw.appendChild(elText("span", "form-hint2", "바로 저장되지 않습니다 — 사업 원장 목록 위 [일괄 반영]을 눌러야 저장됩니다"));
         grid.appendChild(wrapSw);
+      }
+      if (!isNew && rec.newHide === "Y") { // 관리자가 지운 '신규' 라벨 되살리기
+        const wrapN = el("div", "form-field2");
+        wrapN.appendChild(elText("span", "form-label2", "신규 라벨"));
+        const back = elText("button", "btn-line2 small2", "신규 라벨 다시 표시"); back.type = "button";
+        back.addEventListener("click", async () => {
+          const res = await callDb("setNewHide", { ids: [rec.id], hide: false });
+          if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
+          rec.newHide = ""; COLLAB.dashDirty = true; back.disabled = true; back.textContent = "다시 표시했습니다";
+        });
+        wrapN.appendChild(back);
+        wrapN.appendChild(elText("span", "form-hint2", "관리자가 지운 라벨입니다. 이번 주 등록 건이면 다시 '신규'로 표시됩니다."));
+        grid.appendChild(wrapN);
       }
       adminSec.appendChild(grid);
       form.appendChild(adminSec);
