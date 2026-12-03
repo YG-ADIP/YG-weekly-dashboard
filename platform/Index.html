@@ -722,6 +722,8 @@
   .nav-drop2::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px; } /* 머리 → 목록으로 마우스 옮길 때 닫히지 않게 */
   .nav-item2 { text-align: left; width: 100%; white-space: nowrap; }
   .filter-clear2:disabled { opacity: .45; cursor: default; }
+  .report-top2 { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+  .stage-sel2 { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 6px; border: 1px solid rgba(20,32,66,0.18); border-radius: 8px; background: #fff; max-width: 210px; }
 
   .artist-pick2 { grid-column: 1 / -1; margin: -4px 0 6px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: #fafbfd; }
   .artist-pick2[hidden] { display: none; }
@@ -905,7 +907,7 @@
     .modal-x2 { min-width: 44px; min-height: 44px; font-size: 22px; }
     .copy-btn2 { width: 32px; height: 32px; font-size: 18px; line-height: 30px; }
     .artist-chip2 { min-height: 38px; padding: 7px 14px; font-size: 13px; }
-    .next-sel2, .basis-select2 { min-height: 38px; font-size: 14px; }
+    .next-sel2, .stage-sel2, .basis-select2 { min-height: 38px; font-size: 14px; }
     /* 목록 위 필터: 2칸씩 */
     .data-toolbar2 > .data-search2 { flex: 1 1 100%; width: 100%; }
     .data-toolbar2 > .data-filter2 { flex: 1 1 calc(50% - 8px); min-width: 0; min-height: 40px; font-size: 14px; }
@@ -1208,6 +1210,34 @@
     const w = el("div", "data-table-wrap2"); w.appendChild(t);
     return w;
   }
+  // 보고 진행 현황: 진행 단계를 표에서 바로 변경(즉시 저장 = 사업 원장과 같은 데이터)
+  function stageSelectCell(r, onSaved) {
+    const sel = document.createElement("select"); sel.className = "stage-sel2"; sel.title = "진행 단계 — 고르면 바로 저장";
+    codeNames("stages").forEach(n => sel.appendChild(new Option(n, n)));
+    if (r.stage && !codeNames("stages").includes(r.stage)) sel.appendChild(new Option(r.stage + " (목록에 없음)", r.stage));
+    sel.value = r.stage || "";
+    sel.addEventListener("click", e => e.stopPropagation());
+    sel.addEventListener("change", async e => {
+      e.stopPropagation();
+      if (!COLLAB.user) { sel.value = r.stage || ""; openUserPicker(false); return; }
+      const v = sel.value, kind = stageKind(v), patch = { stage: v };
+      if (kind === "확정" && !confirm(`'${v}'(확정)로 바꾸시겠습니까?\n확정 건은 보고 진행 현황에서 빠지고, 사업 원장·대시보드 KPI에서 관리됩니다(실적 반영은 관리자 승인 대기중으로 시작).`)) { sel.value = r.stage || ""; return; }
+      if (kind === "종료") {
+        const why = prompt(`'${v}'(으)로 바꿉니다. 사유를 입력하십시오(비워 두어도 저장됩니다).`, r.reason || "");
+        if (why === null) { sel.value = r.stage || ""; return; }
+        patch.reason = why.trim();
+      }
+      sel.disabled = true;
+      const rec = Object.assign({}, r, patch); delete rec._row;
+      const res = await callDb("save", { table: "deals", record: rec, baseUpdatedAt: r.updatedAt });
+      sel.disabled = false;
+      if (!res.ok) { alert("저장하지 못했습니다: " + (res.message || (res.errors || []).join(", ") || res.error)); sel.value = r.stage || ""; return; }
+      Object.assign(r, res.record); COLLAB.dashDirty = true;
+      if (res.approvalReset) alert("KPI 관련 내용이 바뀌어 실적 반영이 꺼졌습니다(OFF). 관리자가 다시 켜야 실적에 집계됩니다.");
+      if (onSaved) onSaved(r);
+    });
+    return sel;
+  }
   function renderReport(body, rows, slot, past) {
     body.innerHTML = "";
     const stages = COLLAB.meta.codes.stages;
@@ -1217,10 +1247,16 @@
     const money = r => (r.amount === "" || r.amount == null ? "—" : `${r.cur || ""} ${fmtNum(r.amount)}`.trim());
     const active = rows.filter(r => stageKind(r.stage) === "진행 중" && Number(r.year) >= CFG_YEAR)
       .sort((a, b) => order(a.stage) - order(b.stage) || String(b.stageDate || b.updatedAt || "").localeCompare(String(a.stageDate || a.updatedAt || "")));
-    const done = rows.filter(r => stageKind(r.stage) === "확정" && Number(r.year) === CFG_YEAR)
-      .sort((a, b) => String(b.stageDate || b.updatedAt || "").localeCompare(String(a.stageDate || a.updatedAt || "")));
     const closed = rows.filter(r => stageKind(r.stage) === "종료" && Number(r.year) === CFG_YEAR);
 
+    if (!past && canEdit("deals")) { // 보고 진행 현황에서 바로 사업 추가(사업 원장과 같은 입력 창·같은 데이터)
+      const top = el("div", "report-top2");
+      const add = elText("button", "btn-primary2", "＋ 사업 추가"); add.type = "button";
+      add.title = "사업 원장에 새 사업을 등록합니다(보고 진행 현황에도 바로 표시)";
+      add.addEventListener("click", () => { if (!COLLAB.user) { openUserPicker(false); return; } openRecordForm("deals", null, () => (typeof slot === "function" ? slot() : null)); });
+      top.appendChild(add);
+      body.appendChild(top);
+    }
     // 단계별 건수(누르면 그 단계만)
     const chips = el("div", "report-chips2");
     const activeStages = stages.filter(x => x.weight > 0 && x.weight < 100);
@@ -1239,27 +1275,35 @@
     if (shown.length) {
       body.appendChild(reportTable(["진행 단계", "다음 할 일", "구분", "아티스트", "브랜드 · 사업명", "계약금액", "단계 변경일", "담당자"], shown, r => {
         const todo = past ? elText("span", "todo-chip2 memo2", r.nextAction || "—") : nextActionCell(r);
-        return [stageBadge(r.stage), todo, r.part, artistOf(r), titleOf(r), money(r), r.stageDate || "—", r.owner || "—"];
+        const st = past ? stageBadge(r.stage) : stageSelectCell(r, () => (typeof slot === "function" ? slot() : null));
+        return [st, todo, r.part, artistOf(r), titleOf(r), money(r), r.stageDate || "—", r.owner || "—"];
       }, slot, !!past));
     } else body.appendChild(elText("p", "state-msg2", "진행 중인 프로젝트가 없습니다."));
 
-    body.appendChild(elText("h3", "report-h2", `진행 확정 · 계약 체결 완료 ${done.length}건 (${CFG_YEAR}년)`));
-    if (done.length) {
-      body.appendChild(reportTable(["진행 단계", "구분", "아티스트", "브랜드 · 사업명", "계약금액", "실입금", "계약기간", "KPI 인정 시기", "인정 실적(KRW)", "실적 반영"], done, r => {
-        const paid = el("div", null); dealVirtualCell(paid, "paid", r);
-        const period = el("div", null); dealVirtualCell(period, "period", r);
-        const when = el("div", null); dealVirtualCell(when, "kpiWhen", r);
-        const cnt = el("div", "v-counted2"); dealVirtualCell(cnt, "counted", r);
-        const on = elText("span", "count-badge2" + (r.approval === "승인" ? " on2" : ""), r.approval === "승인" ? "반영 ON" : "관리자 승인 대기중");
-        return [stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r), paid, period, when, cnt, on];
+    // 진행 불발 · 보류: 관리자가 [표시]로 고른 건만 팀원에게 보임(기본 숨김). 관리자 모드에서는 전체 + 표시 선택
+    const admin = isAdminMode();
+    const closedShown = admin ? closed : closed.filter(r => r.reportShow === "Y");
+    if (closedShown.length) {
+      const nSel = closed.filter(r => r.reportShow === "Y").length;
+      body.appendChild(elText("h3", "report-h2", admin ? `진행 불발 · 보류 ${closed.length}건 (보고 표시 ${nSel}건 — [표시]를 켠 건만 팀원에게 보임)` : `진행 불발 · 보류 ${closedShown.length}건`));
+      const cols = ["진행 단계", "구분", "아티스트", "브랜드 · 사업명", "계약금액", "사유"].concat(admin ? ["보고 표시"] : []);
+      body.appendChild(reportTable(cols, closedShown, r => {
+        const cells = [stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r), r.reason || "—"];
+        if (admin) {
+          const lab = el("label", "new-show2"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = r.reportShow === "Y";
+          lab.addEventListener("click", e => e.stopPropagation());
+          cb.addEventListener("change", async () => {
+            cb.disabled = true;
+            const res = await callDb("setReportShow", { id: r.id, show: cb.checked });
+            cb.disabled = false;
+            if (!res.ok) { alert("저장하지 못했습니다: " + (res.message || res.error)); cb.checked = !cb.checked; return; }
+            r.reportShow = res.reportShow; renderReport(body, rows, slot, past);
+          });
+          lab.append(cb, document.createTextNode(" 표시"));
+          cells.push(lab);
+        }
+        return cells;
       }, slot, !!past));
-    } else body.appendChild(elText("p", "state-msg2", "확정된 건이 없습니다."));
-
-    if (closed.length) {
-      const det = document.createElement("details"); det.className = "report-closed2";
-      det.appendChild(elText("summary", null, `진행 불발 · 보류 ${closed.length}건 보기`));
-      det.appendChild(reportTable(["진행 단계", "구분", "아티스트", "브랜드 · 사업명", "계약금액", "사유"], closed, r => [stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r), r.reason || "—"], slot, !!past));
-      body.appendChild(det);
     }
   }
 
@@ -3404,7 +3448,7 @@
     { key: "trend", title: "트렌드 리포트", tables: ["trend"], desc: "주차별 업계 트렌드를 작성합니다. 내용 칸의 줄바꿈 1줄이 대시보드 카드의 글머리 1줄이 됩니다." },
     { key: "members", title: "팀원", tables: ["members"], desc: "입장할 때 고르는 이름 목록입니다(관리자 모드에서 등록). 저장 기록의 작성자로 표시됩니다." },
     { key: "log", title: "변경 이력", tables: ["log"], desc: "누가·언제·무엇을 바꿨는지 자동으로 기록됩니다. 삭제된 항목은 [복원]으로 되살릴 수 있습니다." },
-    { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태). '다음 할 일'은 표에서 바로 고르면 저장되고, 행을 누르면 사업 원장 입력 양식이 열립니다. 확정 건은 아래 표로 모아 보여줍니다." },
+    { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태). '진행 단계'와 '다음 할 일'은 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
     { key: "settings", title: "기준 정보", tables: [], desc: "운영 연도와 진행 단계·드롭다운 목록입니다. 관리자 모드에서 바꿀 수 있습니다." },
     { key: "admin", title: "관리자 설정", tables: [], adminOnly: true, desc: "대시보드 제목·데이터 연결·화면 구성·비밀번호를 바꿉니다. 각 칸의 ? 에 마우스를 올리면 무엇을 넣는지와 영향이 나옵니다." },
   ];
