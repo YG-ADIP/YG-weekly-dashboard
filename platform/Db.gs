@@ -525,6 +525,25 @@ function cleanRecord_(key, input, errors) {
 // ============================================================
 // 저장 / 삭제 / 복원 (모두 잠금 안에서, 변경로그 기록)
 // ============================================================
+// 여러 건 한 번에 추가(팀 AGENDA·트렌드 리포트) — 하나라도 저장할 수 없으면 아무것도 저장하지 않음
+function dbSaveMany_(key, records, user, isAdmin, allowBlank) {
+  if (!WEEKLY_TABLES[key]) return { ok: false, error: 'forbidden', message: '여러 건 저장은 팀 AGENDA·트렌드 리포트에서만 됩니다.' };
+  records = (records || []).filter(function (r) { return r && !r.id; });
+  if (!records.length) return { ok: false, error: 'empty', message: '저장할 내용이 없습니다.' };
+  if (records.length > 50) return { ok: false, error: 'too_many', message: '한 번에 50건까지 저장할 수 있습니다.' };
+  return withLock_(function () {
+    var bad = [];
+    records.forEach(function (r, i) {
+      var errs = []; cleanRecord_(key, autoWeekYear_(key, r, null), errs);
+      errs = dropBlankErrors_(key, errs, allowBlank);
+      if (errs.length) bad.push({ index: i, errors: errs });
+    });
+    if (bad.length) return { ok: false, error: 'invalid', rows: bad, errors: bad.map(function (b) { return (b.index + 1) + '번째 줄 — ' + b.errors.join(' / '); }) };
+    var saved = records.map(function (r) { return dbSave_(key, r, user, undefined, isAdmin, allowBlank).record; });
+    return { ok: true, count: saved.length, records: saved };
+  });
+}
+
 function nextId_(key, rec, rows) {
   if (key === 'deals') {
     var prefix = (rec.part === 'IP' ? 'IP' : 'AD') + '-' + rec.year + '-';
@@ -538,6 +557,7 @@ function nextId_(key, rec, rows) {
 }
 
 function withLock_(fn) {
+  if (IN_LOCK_) return fn(); // 이미 잠금 안(여러 건 저장 등) — 안쪽에서 잠금을 다시 잡거나 먼저 풀지 않음
   var lock = LockService.getScriptLock();
   waitLockOrBusy_(lock, 30000); // 30초 넘게 기다려야 하면 'busy'로 안내(아무것도 저장하지 않음)
   IN_LOCK_++;
@@ -545,17 +565,35 @@ function withLock_(fn) {
 }
 
 // 레코드 하나 저장. input.id가 있으면 수정(baseUpdatedAt이 현재 값과 다르면 충돌), 없으면 추가.
-function dbSave_(key, input, user, baseUpdatedAt, isAdmin) {
+// 팀 AGENDA·트렌드 리포트: 연도는 고른 주차로 자동(작성 주차 목록의 연도 · 주차를 안 바꾼 수정은 원래 연도 유지)
+var WEEKLY_TABLES = { agenda: 1, trend: 1 };
+function autoWeekYear_(key, input, existing) {
+  if (!WEEKLY_TABLES[key]) return input;
+  input = JSON.parse(JSON.stringify(input || {}));
+  if (existing && String(existing.week) === String(input.week || '')) { input.year = existing.year; return input; }
+  var hit = writeWeeks_().filter(function (w) { return w.key === input.week; })[0];
+  input.year = hit ? hit.year : (input.year || (existing && existing.year) || cfg_().general.year);
+  return input;
+}
+// 빈칸 허용 저장(팀 AGENDA·트렌드 리포트: 작성자가 '빈칸 있어도 저장'을 확인한 경우) — 연도·주차·구분은 그래도 필수
+function dropBlankErrors_(key, errors, allowBlank) {
+  if (!allowBlank || !WEEKLY_TABLES[key]) return errors;
+  return errors.filter(function (e) { return !/: 필수 입력$/.test(e) || /^(연도|주차|구분):/.test(e); });
+}
+
+function dbSave_(key, input, user, baseUpdatedAt, isAdmin, allowBlank) {
   var t = DB_TABLES[key];
   if (!t || !t.editable) throw new Error('저장할 수 없는 탭입니다.');
   if (t.adminOnly && !isAdmin) return { ok: false, error: 'forbidden', message: t.sheet + '은(는) 관리자 모드에서만 수정할 수 있습니다.' };
   return withLock_(function () {
     var errors = [];
+    if (WEEKLY_TABLES[key]) input = autoWeekYear_(key, input, input && input.id ? readTable_(key).filter(function (r) { return r.id === input.id; })[0] : null);
     if (key === 'deals' && !isAdmin) {
       input = JSON.parse(JSON.stringify(input || {}));
       if (!input.year) { var prev = input.id ? readTable_('deals').filter(function (r) { return r.id === input.id; })[0] : null; input.year = prev ? prev.year : cfg_().general.year; }
     }
     var rec = cleanRecord_(key, input, errors);
+    errors = dropBlankErrors_(key, errors, allowBlank);
     if (errors.length) return { ok: false, error: 'invalid', errors: errors };
     var rows = readTable_(key);
     var existing = input.id ? rows.filter(function (r) { return r.id === input.id; })[0] : null;
@@ -2126,7 +2164,7 @@ function dbApi(action, password, user, payloadJson) {
   try { ensureCreatedAtV1_(); } catch (e) {} // 기존 건 등록일시 채우기 — 한 번만
   var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisUnlock: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
-  var WRITE_ACTIONS = { save: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
+  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
     var active = readTable_('members').filter(function (m) { return m.active !== '중지'; }).map(function (m) { return String(m.name).trim(); });
     if (active.length && active.indexOf(user) < 0) return JSON.stringify({ ok: false, error: 'unknown_user', message: '팀원 명단에 없는 이름(' + user + ')입니다. 이름을 다시 고르거나 관리자에게 팀원 등록을 요청해 주십시오.' });
@@ -2173,7 +2211,8 @@ function dbApi(action, password, user, payloadJson) {
           dbUrl: dbReady_() ? 'https://docs.google.com/spreadsheets/d/' + cfg_().sources.dbSheet + '/edit' : '' };
         break;
       case 'list': res = { ok: true, rows: readTable_(payload.table).map(stripRow_) }; break;
-      case 'save': res = dbSave_(payload.table, payload.record || {}, user, payload.baseUpdatedAt, isAdmin); break;
+      case 'save': res = dbSave_(payload.table, payload.record || {}, user, payload.baseUpdatedAt, isAdmin, !!payload.allowBlank); break;
+      case 'saveMany': res = dbSaveMany_(payload.table, payload.records, user, isAdmin, !!payload.allowBlank); break;
       case 'delete': res = dbDelete_(payload.table, payload.id, user, isAdmin); break;
       case 'restore': res = dbRestore_(payload.logId, user, isAdmin); break;
       case 'importPreview': res = { ok: true, result: dbImport_(payload.table, payload.rows || [], user, false) }; break;

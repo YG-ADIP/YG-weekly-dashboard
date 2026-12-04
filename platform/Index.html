@@ -726,6 +726,15 @@
   .new-x2 { margin-left: 3px; width: 14px; height: 14px; padding: 0; border: none; border-radius: 50%; background: rgba(255,255,255,.35); color: #fff; font: inherit; font-size: 11px; line-height: 14px; cursor: pointer; vertical-align: 0; }
   .new-x2:hover { background: rgba(0,0,0,.35); }
   .new-clear2 { margin-left: 4px; }
+  .multi-top2 { max-width: 360px; margin-bottom: 10px; }
+  .multi-rows2 { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .multi-row2 { display: grid; grid-template-columns: 120px 120px 1fr 2fr 36px; gap: 8px; align-items: start; padding: 6px; border-radius: 8px; }
+  .multi-row2 .form-field2 { margin: 0; }
+  .multi-rows2 .multi-row2 > .multi-cell2 { grid-column: auto; min-width: 0; max-width: none; width: auto; } .multi-row2 .form-label2, .multi-row2 .form-hint2 { display: none; }
+  .multi-row2 select, .multi-row2 input, .multi-row2 textarea { width: 100%; box-sizing: border-box; }
+  .multi-head2 { font-size: 12px; font-weight: 700; color: var(--soft); padding-bottom: 0; }
+  .multi-row2.multi-blank2 { background: rgba(229, 72, 77, .08); outline: 1px solid rgba(229, 72, 77, .45); }
+  .multi-x2 { width: 32px; height: 32px; padding: 0; }
   .bis-pick-td2 { text-align: center; width: 44px; } .bis-pick-td2 input, .bis-pick2 input { width: 16px; height: 16px; vertical-align: -3px; cursor: pointer; }
   .import-table2 tr.bis-off2 td:not(.bis-pick-td2) { opacity: .4; text-decoration: line-through; }
   .bis-pick2 { cursor: pointer; }
@@ -914,6 +923,11 @@
     .modal-x2 { min-width: 44px; min-height: 44px; font-size: 22px; }
     .copy-btn2 { width: 32px; height: 32px; font-size: 18px; line-height: 30px; }
     .new-x2 { width: 22px; height: 22px; line-height: 22px; font-size: 14px; }
+    .multi-head2 { display: none; }
+    .multi-row2 { grid-template-columns: 1fr 1fr 40px; border: 1px solid var(--line, #ddd); }
+    .multi-rows2 .multi-row2 > .mc-project, .multi-rows2 .multi-row2 > .mc-brand, .multi-rows2 .multi-row2 > .mc-content, .multi-rows2 .multi-row2 > .mc-artist { grid-column: 1 / 3; }
+    .multi-rows2 .multi-row2 > .mc-x { grid-column: 3; grid-row: 1; }
+    .multi-row2 .form-label2 { display: block; font-size: 11px; }
     .artist-chip2 { min-height: 38px; padding: 7px 14px; font-size: 13px; }
     .next-sel2, .stage-sel2, .basis-select2 { min-height: 38px; font-size: 14px; }
     /* 목록 위 필터: 2칸씩 */
@@ -3466,6 +3480,8 @@
     members: ["name", "part", "role", "active", "note"],
     log: ["at", "user", "table", "recordId", "action", "field", "before", "after"],
   };
+  // 수정일시는 관리자 모드에서만 보임(2026-12) — 팀원 화면에서는 열을 뺌
+  function listCols(table) { return LIST_COLS[table].filter(k => k !== "updatedAt" || isAdminMode()); }
   // 사업 원장 입력 양식 묶음
   // 사업 원장 입력 양식: 꼭 필요한 칸만 먼저 보이고, 나머지는 [추가 정보]에 접어 둠. 자동 계산 칸은 맨 위 한 줄 요약.
   const DEAL_CORE_GROUPS = [
@@ -4600,7 +4616,8 @@
     toolbar.appendChild(spacer);
     if (canEdit(table)) {
       const add = elText("button", "btn-primary2", "＋ 새로 추가"); add.type = "button";
-      add.addEventListener("click", () => openRecordForm(table, null, rerender));
+      if (table === "agenda" || table === "trend") { add.addEventListener("click", () => { if (!COLLAB.user) { openUserPicker(false); return; } openMultiForm(table, rerender); }); }
+      else add.addEventListener("click", () => openRecordForm(table, null, rerender));
       toolbar.appendChild(add);
     }
     if (table === "members" && isAdminMode()) {
@@ -4749,7 +4766,7 @@
       });
       th.appendChild(all); hr.appendChild(th);
     }
-    LIST_COLS[table].forEach(k => hr.appendChild(elText("th", table === "deals" && k === "brand" ? "brand-col2" : null, VIRTUAL_COLS[k] || ((table === "deals" && k === "approval") ? "실적 반영 · 기준" : colDef(table, k).label))));
+    listCols(table).forEach(k => hr.appendChild(elText("th", table === "deals" && k === "brand" ? "brand-col2" : null, VIRTUAL_COLS[k] || ((table === "deals" && k === "approval") ? "실적 반영 · 기준" : colDef(table, k).label))));
     if (table === "log" || (table === "members" && isAdminMode())) hr.appendChild(elText("th", null, ""));
     thead.appendChild(hr); t.appendChild(thead);
     const tbody = el("tbody", null);
@@ -4772,7 +4789,7 @@
         }
         tr.appendChild(td);
       }
-      LIST_COLS[table].forEach(k => {
+      listCols(table).forEach(k => {
         if (k === "todo") { const td = el("td", "todo-cell2"); todoChips(td, dealTodos(r)); tr.appendChild(td); return; }
         if (table === "deals" && k === "approval") { const td = el("td", "count-cell2"); countCell(td, r); tr.appendChild(td); return; }
         if (table === "deals" && VIRTUAL_COLS[k]) { const td = el("td", "v-" + k + "2"); if (k === "kpiWhen" && COLLAB.user) td.dataset.editable = "1"; if (k === "counted" && pendOf(r)) td.classList.add("stale2"); dealVirtualCell(td, k, r); tr.appendChild(td); return; }
@@ -5352,7 +5369,12 @@
       if (copyFrom) form.prepend(elText("p", "copy-note2", `원본(${copyFrom.id} · ${copyFrom.brand || ""})의 내용을 가져왔습니다. 바꿀 부분만 고친 뒤 [저장]하면 새 사업으로 등록됩니다(원본은 그대로). 진행 기록·실적 반영·입금 정보는 새로 시작합니다.`));
     } else {
       const grid = el("div", "form-grid2");
-      def.cols.forEach(col => { if (isNew && col.type === "auto") return; grid.appendChild(fieldInput(table, col, rec[col.key])); });
+      def.cols.forEach(col => {
+        if (isNew && col.type === "auto") return;
+        if ((table === "agenda" || table === "trend") && col.key === "year") return; // 연도는 고른 주차로 자동
+        if (col.key === "updatedAt" && !isAdminMode()) return; // 수정일시는 관리자만
+        grid.appendChild(fieldInput(table, col, rec[col.key]));
+      });
       form.appendChild(grid);
     }
     m.body.appendChild(form);
@@ -5379,16 +5401,22 @@
       });
       actions.appendChild(del);
     }
-    if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "")));
+    if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", isAdminMode() ? `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "") : `최종 수정: ${rec.updatedBy || "-"}`)); // 수정일시는 관리자만
     m.body.appendChild(actions);
     save.addEventListener("click", async () => {
       if (!COLLAB.user) { openUserPicker(false); return; }
       const out = { id: isNew ? "" : rec.id };
       form.querySelectorAll("[data-key]").forEach(inp => { out[inp.dataset.key] = inp.value; });
       if (copyFrom) out.copyOf = copyFrom.id;
+      let allowBlank = false;
+      if (table === "agenda" || table === "trend") {
+        out.year = weekYearFor(out.week, rec.week === out.week ? rec.year : "");
+        const blanks = def.cols.filter(c => c.required && c.type !== "auto" && !["year", "week", "kind"].includes(c.key) && !String(out[c.key] || "").trim()).map(c => c.label);
+        if (blanks.length) { if (!confirm(`빈칸이 있습니다: ${blanks.join(", ")}\n이대로 저장해도 괜찮습니까?`)) return; allowBlank = true; }
+      }
       save.disabled = true; save.textContent = "저장 중…"; msg.innerHTML = "";
       try {
-        const res = await callDb("save", { table, record: out, baseUpdatedAt: isNew ? undefined : (rec.updatedAt || "") });
+        const res = await callDb("save", { table, record: out, allowBlank, baseUpdatedAt: isNew ? undefined : (rec.updatedAt || "") });
         if (!res.ok) {
           if (res.error === "invalid") { msg.appendChild(elText("p", "err2", "입력값을 확인해 주십시오:")); const ul = el("ul", null); res.errors.forEach(e => ul.appendChild(elText("li", null, e))); msg.appendChild(ul); }
           else if (res.error === "conflict") {
@@ -5408,6 +5436,82 @@
       } catch (err) {
         msg.appendChild(elText("p", "err2", "저장 실패: " + err.message));
       } finally { save.disabled = false; save.textContent = "저장"; }
+    });
+  }
+
+  // 주차 → 연도(작성 주차 목록 기준, 없으면 원래 연도 → 운영 연도)
+  function weekYearFor(week, keepYear) {
+    if (keepYear) return keepYear;
+    const hit = writeWeekOptions().find(o => o.key === week);
+    return hit ? hit.year : (COLLAB.meta.operatingYear || COLLAB.meta.year);
+  }
+
+  // 팀 AGENDA·트렌드 리포트: 여러 건을 한 창에서 입력 → [N건 저장] 한 번
+  function openMultiForm(table, onDone) {
+    const def = tableDef(table);
+    const ROW_KEYS = table === "agenda" ? ["kind", "team", "project", "content"] : ["kind", "artist", "brand", "content"];
+    const cols = ROW_KEYS.map(k => def.cols.find(c => c.key === k));
+    const base = newRecordDefaults(table);
+    const m = openModal("새로 추가 — " + def.sheet.replace(/_/g, " "), true, true);
+    m.body.appendChild(elText("p", "modal-desc2", "주차를 고르고 한 줄에 한 건씩 입력하십시오. 여러 건이면 [＋ 줄 추가]로 줄을 늘린 뒤 맨 아래 [저장]을 한 번 누르면 됩니다. 비워 둔 줄은 저장하지 않습니다. 연도는 주차에 맞춰 자동으로 들어갑니다."));
+    // 주차(맨 위 한 번)
+    const top = el("div", "multi-top2");
+    const weekCol = def.cols.find(c => c.key === "week");
+    const weekField = fieldInput(table, weekCol, base.week);
+    top.appendChild(weekField);
+    m.body.appendChild(top);
+    const list = el("div", "multi-rows2");
+    const head = el("div", "multi-row2 multi-head2");
+    cols.forEach(c => head.appendChild(elText("span", "multi-cell2 mc-" + c.key, c.label + (c.required && c.key !== "kind" ? " *" : ""))));
+    head.appendChild(elText("span", "multi-cell2 mc-x", ""));
+    list.appendChild(head);
+    m.body.appendChild(list);
+    const rows = [];
+    const addRow = (prev) => {
+      const row = el("div", "multi-row2");
+      const vals = {};
+      cols.forEach(c => {
+        const f = fieldInput(table, c, prev && (c.key === "kind" || c.key === "team") ? prev[c.key] : (c.key === "kind" ? base.kind : ""));
+        f.classList.add("multi-cell2", "mc-" + c.key);
+        const inp = f.querySelector("[data-key]"); if (inp && inp.tagName === "TEXTAREA") inp.rows = 2;
+        vals[c.key] = f; row.appendChild(f);
+      });
+      const x = elText("button", "btn-line2 small2 multi-x2", "×"); x.type = "button"; x.title = "이 줄 지우기";
+      x.addEventListener("click", () => { if (rows.length <= 1) return; row.remove(); rows.splice(rows.indexOf(rv), 1); refresh(); });
+      const xw = el("span", "multi-cell2 mc-x"); xw.appendChild(x); row.appendChild(xw);
+      const rv = { row, get: () => { const o = {}; row.querySelectorAll("[data-key]").forEach(i => { o[i.dataset.key] = i.value; }); return o; } };
+      row.addEventListener("input", refresh); row.addEventListener("change", refresh);
+      rows.push(rv); list.appendChild(row);
+      return rv;
+    };
+    const filled = o => ROW_KEYS.some(k => k !== "kind" && k !== "team" && String(o[k] || "").trim());
+    const more = elText("button", "btn-line2", "＋ 줄 추가"); more.type = "button";
+    more.addEventListener("click", () => { const last = rows[rows.length - 1]; const r = addRow(last ? last.get() : null); const f = r.row.querySelector("input,textarea"); if (f) f.focus(); refresh(); });
+    m.body.appendChild(more);
+    const msg = el("div", "form-msg2"); m.body.appendChild(msg);
+    const actions = el("div", "form-actions2");
+    const save = elText("button", "btn-primary2", "저장"); save.type = "button";
+    const cancel = elText("button", "btn-line2", "취소"); cancel.type = "button"; cancel.addEventListener("click", m.close);
+    actions.append(save, cancel); m.body.appendChild(actions);
+    function refresh() { const n = rows.filter(r => filled(r.get())).length; save.textContent = n ? `${n}건 저장` : "저장"; save.disabled = !n; }
+    addRow(null); // 처음엔 1줄 — [＋ 줄 추가]로 늘림
+    refresh();
+    save.addEventListener("click", async () => {
+      const week = weekField.querySelector("[data-key]").value;
+      const year = weekYearFor(week, "");
+      const recs = rows.map(r => r.get()).filter(filled).map(o => Object.assign({ id: "", week, year }, o));
+      if (!recs.length) return;
+      rows.forEach(r => r.row.classList.remove("multi-blank2"));
+      const blankRows = [];
+      rows.forEach((r, i) => { const o = r.get(); if (!filled(o)) return; const miss = cols.filter(c => c.required && c.key !== "kind" && !String(o[c.key] || "").trim()).map(c => c.label); if (miss.length) { blankRows.push(`${i + 1}번째 줄: ${miss.join(", ")}`); r.row.classList.add("multi-blank2"); } });
+      let allowBlank = false;
+      if (blankRows.length) { if (!confirm(`빈칸이 있습니다.\n${blankRows.join("\n")}\n\n이대로 저장해도 괜찮습니까?`)) return; allowBlank = true; }
+      save.disabled = true; save.textContent = "저장 중…"; msg.innerHTML = "";
+      try {
+        const res = await callDb("saveMany", { table, records: recs, allowBlank });
+        if (!res.ok) { msg.appendChild(elText("p", "err2", res.message || "저장하지 못했습니다(아무것도 저장되지 않았습니다):")); if (res.errors) { const ul = el("ul", null); res.errors.forEach(e => ul.appendChild(elText("li", null, e))); msg.appendChild(ul); } refresh(); return; }
+        COLLAB.dashDirty = true; m.close(); onDone && onDone();
+      } catch (err) { msg.appendChild(elText("p", "err2", "저장 실패: " + err.message)); refresh(); }
     });
   }
 
