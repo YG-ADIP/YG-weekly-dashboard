@@ -3480,6 +3480,8 @@
     members: ["name", "part", "role", "active", "note"],
     log: ["at", "user", "table", "recordId", "action", "field", "before", "after"],
   };
+  // 수정일시는 관리자 모드에서만 보임(2026-12) — 팀원 화면에서는 열을 뺌
+  function listCols(table) { return LIST_COLS[table].filter(k => k !== "updatedAt" || isAdminMode()); }
   // 사업 원장 입력 양식 묶음
   // 사업 원장 입력 양식: 꼭 필요한 칸만 먼저 보이고, 나머지는 [추가 정보]에 접어 둠. 자동 계산 칸은 맨 위 한 줄 요약.
   const DEAL_CORE_GROUPS = [
@@ -4614,7 +4616,7 @@
     toolbar.appendChild(spacer);
     if (canEdit(table)) {
       const add = elText("button", "btn-primary2", "＋ 새로 추가"); add.type = "button";
-      if (table === "agenda" || table === "trend") { add.textContent = "＋ 새로 추가(여러 건)"; add.addEventListener("click", () => { if (!COLLAB.user) { openUserPicker(false); return; } openMultiForm(table, rerender); }); }
+      if (table === "agenda" || table === "trend") { add.addEventListener("click", () => { if (!COLLAB.user) { openUserPicker(false); return; } openMultiForm(table, rerender); }); }
       else add.addEventListener("click", () => openRecordForm(table, null, rerender));
       toolbar.appendChild(add);
     }
@@ -4764,7 +4766,7 @@
       });
       th.appendChild(all); hr.appendChild(th);
     }
-    LIST_COLS[table].forEach(k => hr.appendChild(elText("th", table === "deals" && k === "brand" ? "brand-col2" : null, VIRTUAL_COLS[k] || ((table === "deals" && k === "approval") ? "실적 반영 · 기준" : colDef(table, k).label))));
+    listCols(table).forEach(k => hr.appendChild(elText("th", table === "deals" && k === "brand" ? "brand-col2" : null, VIRTUAL_COLS[k] || ((table === "deals" && k === "approval") ? "실적 반영 · 기준" : colDef(table, k).label))));
     if (table === "log" || (table === "members" && isAdminMode())) hr.appendChild(elText("th", null, ""));
     thead.appendChild(hr); t.appendChild(thead);
     const tbody = el("tbody", null);
@@ -4787,7 +4789,7 @@
         }
         tr.appendChild(td);
       }
-      LIST_COLS[table].forEach(k => {
+      listCols(table).forEach(k => {
         if (k === "todo") { const td = el("td", "todo-cell2"); todoChips(td, dealTodos(r)); tr.appendChild(td); return; }
         if (table === "deals" && k === "approval") { const td = el("td", "count-cell2"); countCell(td, r); tr.appendChild(td); return; }
         if (table === "deals" && VIRTUAL_COLS[k]) { const td = el("td", "v-" + k + "2"); if (k === "kpiWhen" && COLLAB.user) td.dataset.editable = "1"; if (k === "counted" && pendOf(r)) td.classList.add("stale2"); dealVirtualCell(td, k, r); tr.appendChild(td); return; }
@@ -5370,6 +5372,7 @@
       def.cols.forEach(col => {
         if (isNew && col.type === "auto") return;
         if ((table === "agenda" || table === "trend") && col.key === "year") return; // 연도는 고른 주차로 자동
+        if (col.key === "updatedAt" && !isAdminMode()) return; // 수정일시는 관리자만
         grid.appendChild(fieldInput(table, col, rec[col.key]));
       });
       form.appendChild(grid);
@@ -5398,7 +5401,7 @@
       });
       actions.appendChild(del);
     }
-    if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "")));
+    if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", isAdminMode() ? `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "") : `최종 수정: ${rec.updatedBy || "-"}`)); // 수정일시는 관리자만
     m.body.appendChild(actions);
     save.addEventListener("click", async () => {
       if (!COLLAB.user) { openUserPicker(false); return; }
@@ -5449,8 +5452,8 @@
     const ROW_KEYS = table === "agenda" ? ["kind", "team", "project", "content"] : ["kind", "artist", "brand", "content"];
     const cols = ROW_KEYS.map(k => def.cols.find(c => c.key === k));
     const base = newRecordDefaults(table);
-    const m = openModal("여러 건 추가 — " + def.sheet.replace(/_/g, " "), true, true);
-    m.body.appendChild(elText("p", "modal-desc2", "주차를 고르고 한 줄에 한 건씩 입력한 뒤 맨 아래 [저장]을 누르십시오. 비워 둔 줄은 저장하지 않습니다. 연도는 주차에 맞춰 자동으로 들어갑니다."));
+    const m = openModal("새로 추가 — " + def.sheet.replace(/_/g, " "), true, true);
+    m.body.appendChild(elText("p", "modal-desc2", "주차를 고르고 한 줄에 한 건씩 입력하십시오. 여러 건이면 [＋ 줄 추가]로 줄을 늘린 뒤 맨 아래 [저장]을 한 번 누르면 됩니다. 비워 둔 줄은 저장하지 않습니다. 연도는 주차에 맞춰 자동으로 들어갑니다."));
     // 주차(맨 위 한 번)
     const top = el("div", "multi-top2");
     const weekCol = def.cols.find(c => c.key === "week");
@@ -5491,7 +5494,7 @@
     const cancel = elText("button", "btn-line2", "취소"); cancel.type = "button"; cancel.addEventListener("click", m.close);
     actions.append(save, cancel); m.body.appendChild(actions);
     function refresh() { const n = rows.filter(r => filled(r.get())).length; save.textContent = n ? `${n}건 저장` : "저장"; save.disabled = !n; }
-    for (let i = 0; i < 3; i++) addRow(rows.length ? rows[rows.length - 1].get() : null);
+    addRow(null); // 처음엔 1줄 — [＋ 줄 추가]로 늘림
     refresh();
     save.addEventListener("click", async () => {
       const week = weekField.querySelector("[data-key]").value;
