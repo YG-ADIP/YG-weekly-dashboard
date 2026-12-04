@@ -113,7 +113,7 @@ var DB_TABLES = {
       { key: 'year', label: '연도', type: 'number', required: true },
       { key: 'week', label: '주차', type: 'select', codes: 'weeks', required: true },
       { key: 'kind', label: '구분', type: 'select', codes: 'agendaKinds', required: true },
-      { key: 'team', label: '팀/파트', type: 'text' },
+      { key: 'team', label: '팀/파트', type: 'select', codes: 'agendaTeams', loose: true }, // 광고·IP·공통 중 선택(예전 직접 입력값은 그대로 유지)
       { key: 'project', label: '프로젝트', type: 'text', required: true },
       { key: 'content', label: '내용', type: 'longtext', required: true },
       { key: 'updatedBy', label: '작성자', type: 'auto' },
@@ -214,7 +214,7 @@ var DEFAULT_CODES = {
 var FIXED_CODES = {
   parts: ['광고', 'IP'], goalParts: ['전체', '광고', 'IP'], periods: ['연간', '상반기', '하반기'],
   dateStatus: ['확정', '예정', '미정'], halves: ['상반기', '하반기'],
-  agendaKinds: ['WIN', 'SHARE', 'CHALLENGE'], trendKinds: ['내부', '외부'],
+  agendaKinds: ['WIN', 'SHARE', 'CHALLENGE'], agendaTeams: ['광고', 'IP', '공통'], trendKinds: ['내부', '외부'],
   roles: ['팀원', '관리자'], activeFlags: ['사용', '중지'],
   kpiBases: ['KPI 고정환율', '실입금액', '확정 금액'],
 };
