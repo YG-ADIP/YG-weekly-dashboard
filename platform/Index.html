@@ -1079,7 +1079,7 @@
   // 보고 진행 현황(대시보드): 진행 중 프로젝트를 보고 단계별로, 확정 건은 아래 표로
   // ============================================================
   let reportFilter = "";
-  // 보고 진행 현황 탭(2026-11 대시보드에서 분리): 항상 현재 상태, 다음 할 일은 표에서 바로 선택
+  // 보고 진행 현황 탭(2026-11 대시보드에서 분리): 항상 현재 상태, 진행 단계는 표에서 바로 선택
   async function renderReportView(card) {
     const body = el("div", "report-body2");
     card.appendChild(body);
@@ -1171,39 +1171,12 @@
       });
       lab.append(cb, document.createTextNode(" 표시")); return lab;
     };
-    const cols = ["등록일", "진행 단계", "다음 할 일", "구분", "아티스트", "브랜드 · 사업명", "계약금액"].concat(admin ? ["대시보드"] : []);
+    const cols = ["등록일", "진행 단계", "구분", "아티스트", "브랜드 · 사업명", "계약금액"].concat(admin ? ["대시보드"] : []);
     body.appendChild(reportTable(cols, list, r => {
-      const todo = nextActionCell(r);
-      return [String(r.createdAt).slice(5, 10).replace("-", "/"), stageBadge(r.stage), todo, r.part, artistOf(r), titleOf(r), money(r)].concat(admin ? [showCell(r)] : []);
+      return [String(r.createdAt).slice(5, 10).replace("-", "/"), stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r)].concat(admin ? [showCell(r)] : []);
     }, () => loadNewDealsSection(slot)));
   }
-  // 보고 진행 현황·신규 섹션의 '다음 할 일': 표에서 바로 고르면 저장(자동 안내는 아래 작은 칩)
-  function nextActionCell(r, onSaved) {
-    const box = el("div", "next-cell2");
-    const sel = document.createElement("select"); sel.className = "next-sel2"; sel.title = "다음 할 일 — 고르면 바로 저장";
-    sel.appendChild(new Option("— 선택 —", ""));
-    const opts = codeNames("nextActions");
-    opts.forEach(n => sel.appendChild(new Option(n, n)));
-    if (r.nextAction && !opts.includes(r.nextAction)) sel.appendChild(new Option(r.nextAction + " (목록에 없음)", r.nextAction));
-    sel.value = r.nextAction || "";
-    sel.addEventListener("click", e => e.stopPropagation());
-    sel.addEventListener("change", async e => {
-      e.stopPropagation();
-      if (!COLLAB.user) { sel.value = r.nextAction || ""; openUserPicker(false); return; } // 이름을 고른 뒤에 저장
-      const v = sel.value; sel.disabled = true;
-      const rec = Object.assign({}, r, { nextAction: v }); delete rec._row;
-      const res = await callDb("save", { table: "deals", record: rec, baseUpdatedAt: r.updatedAt });
-      sel.disabled = false;
-      if (!res.ok) { alert("저장하지 못했습니다: " + (res.message || res.error)); sel.value = r.nextAction || ""; return; }
-      Object.assign(r, res.record); COLLAB.dashDirty = true;
-      sel.classList.add("saved2"); setTimeout(() => sel.classList.remove("saved2"), 1200);
-      if (onSaved) onSaved(r);
-    });
-    box.appendChild(sel);
-    const auto = dealTodos(r).filter(x => x.who !== "메모");
-    if (auto.length) { const chips = el("div", "next-auto2"); todoChips(chips, auto); box.appendChild(chips); }
-    return box;
-  }
+
   function stageBadge(name) {
     const stages = (COLLAB.meta && COLLAB.meta.codes && COLLAB.meta.codes.stages) || [];
     const active = stages.filter(x => x.weight > 0 && x.weight < 100);
@@ -1301,10 +1274,9 @@
     const shown = reportFilter ? active.filter(r => r.stage === reportFilter) : active;
     body.appendChild(elText("h3", "report-h2", `진행 중 프로젝트 ${shown.length}건` + (reportFilter ? ` — ${reportFilter}` : "")));
     if (shown.length) {
-      body.appendChild(reportTable(["진행 단계", "다음 할 일", "구분", "아티스트", "브랜드 · 사업명", "계약금액", "단계 변경일", "담당자"], shown, r => {
-        const todo = past ? elText("span", "todo-chip2 memo2", r.nextAction || "—") : nextActionCell(r);
+      body.appendChild(reportTable(["진행 단계", "구분", "아티스트", "브랜드 · 사업명", "계약금액", "단계 변경일", "담당자"], shown, r => {
         const st = past ? stageBadge(r.stage) : stageSelectCell(r, () => (typeof slot === "function" ? slot() : null));
-        return [st, todo, r.part, artistOf(r), titleOf(r), money(r), r.stageDate || "—", r.owner || "—"];
+        return [st, r.part, artistOf(r), titleOf(r), money(r), r.stageDate || "—", r.owner || "—"];
       }, slot, !!past));
     } else body.appendChild(elText("p", "state-msg2", "진행 중인 프로젝트가 없습니다."));
 
@@ -3476,7 +3448,7 @@
     { key: "trend", title: "트렌드 리포트", tables: ["trend"], desc: "주차별 업계 트렌드를 작성합니다. 내용 칸의 줄바꿈 1줄이 대시보드 카드의 글머리 1줄이 됩니다." },
     { key: "members", title: "팀원", tables: ["members"], desc: "입장할 때 고르는 이름 목록입니다(관리자 모드에서 등록). 저장 기록의 작성자로 표시됩니다." },
     { key: "log", title: "변경 이력", tables: ["log"], desc: "누가·언제·무엇을 바꿨는지 자동으로 기록됩니다. 삭제된 항목은 [복원]으로 되살릴 수 있습니다." },
-    { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태). '진행 단계'와 '다음 할 일'은 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
+    { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태, KPI 연도와 상관없이). '진행 단계'는 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
     { key: "settings", title: "기준 정보", tables: [], desc: "운영 연도와 진행 단계·드롭다운 목록입니다. 관리자 모드에서 바꿀 수 있습니다." },
     { key: "admin", title: "관리자 설정", tables: [], adminOnly: true, desc: "대시보드 제목·데이터 연결·화면 구성·비밀번호를 바꿉니다. 각 칸의 ? 에 마우스를 올리면 무엇을 넣는지와 영향이 나옵니다." },
   ];
@@ -3495,7 +3467,7 @@
   // 사업 원장 입력 양식: 꼭 필요한 칸만 먼저 보이고, 나머지는 [추가 정보]에 접어 둠. 자동 계산 칸은 맨 위 한 줄 요약.
   const DEAL_CORE_GROUPS = [
     ["어떤 사업입니까?", ["part", "group", "artist", "brand", "ckind", "name"]],
-    ["진행 단계", ["stage", "nextAction", "reason"]],
+    ["진행 단계", ["stage", "reason"]], // '다음 할 일' 선택 칸은 2026-12 삭제(데이터는 DB에 그대로)
     ["금액 · 계약 기간", ["cur", "amount", "startDate", "endDate"]],
     ["입금 (회계 확인 후 입력)", ["paidKrw", "paidDate"]],
     ["비고", ["note"]],
@@ -3504,7 +3476,7 @@
   const DEAL_EXTRA_KEYS = ["ctype", "item", "country", "cond", "shortDate", "decidedDate", "startStatus", "endStatus", "months", "owner"];
   // 진행 단계 구분(가중치 아님): 진행 중 / 확정 / 종료(불발·보류)
   function stageKind(name) { const w = stageWeight(name); return w >= 100 ? "확정" : w <= 0 ? "종료" : "진행 중"; }
-  // 통화·금액 입력 요청: '총괄님 승인 완료'(예전 최종 압축) 이후 단계와 확정 단계 — 저장은 막지 않고 '다음 할 일'로 안내
+  // 통화·금액 입력 요청: '총괄님 승인 완료'(예전 최종 압축) 이후 단계와 확정 단계 — 저장은 막지 않고 '확인 필요'로 안내
   function stageNeedsMoney(name) {
     const stages = (COLLAB.meta && COLLAB.meta.codes && COLLAB.meta.codes.stages) || [];
     const i = stages.findIndex(x => x.name === name);
@@ -3529,11 +3501,10 @@
     if (top.length) return "예) " + top.join(" / ");
     return STATIC_EXAMPLES[key] ? "예) " + STATIC_EXAMPLES[key] : "";
   }
-  // 사업별 '다음 할 일' — 목록·입력 양식에서 같은 기준으로 표시
+  // 사업별 '확인 필요'(자동 확인 항목) — 목록·입력 양식에서 같은 기준으로 표시
   function dealTodos(r) {
     const w = stageWeight(r.stage), out = [];
     const add = (t, who) => out.push({ t, who: who || "작성자" });
-    if (r.nextAction) out.push({ t: String(r.nextAction), who: "메모" }); // 직접 입력한 다음 할 일(맨 앞)
     if (/확인 필요/.test(r.note || "")) add("브랜드 확인 필요(시트 이관)");
     if (/매출현황 누락/.test(r.source || "")) add("매출현황 누락 확인(BIS 진행확정)", "관리자");
     if (r.dupCheck && isAdminUser()) add("중복 의심 확인", "관리자"); // 중복 의심은 관리자에게만 보임
@@ -4489,7 +4460,7 @@
     const tw = el("div", "data-table-wrap2"); tw.appendChild(t); stageBox.appendChild(tw);
     wrap.appendChild(stageBox);
     // 드롭다운 목록
-    const lists = [["groups", "아티스트 그룹"], ["ctypes", "계약유형"], ["ckinds", "계약구분"], ["items", "품목"], ["currencies", "계약통화"]]; // 다음 할 일 = 진행 단계 목록(따로 편집 없음)
+    const lists = [["groups", "아티스트 그룹"], ["ctypes", "계약유형"], ["ckinds", "계약구분"], ["items", "품목"], ["currencies", "계약통화"]];
     const listBox = el("div", "settings-block2");
     listBox.appendChild(elText("h3", "data-table-title2", "선택 목록"));
     const grid = el("div", "form-grid2");
@@ -4509,7 +4480,7 @@
     memTa.value = Object.keys(codes.members || {}).map(g => g + ": " + codes.members[g].join(", ")).join("\n");
     memF.appendChild(memTa); grid.appendChild(memF);
     listBox.appendChild(grid);
-    listBox.appendChild(elText("p", "data-desc2", "진행 단계(이름·구분·순서·추가)는 관리자 모드 → [관리 ▾] → 관리자 설정 → ④ 진행 단계에서 바꿉니다. '다음 할 일' 선택지는 진행 단계와 같은 목록입니다(단계를 바꾸면 함께 바뀜, 고르는 건 따로)."));
+    listBox.appendChild(elText("p", "data-desc2", "진행 단계(이름·구분·순서·추가)는 관리자 모드 → [관리 ▾] → 관리자 설정 → ④ 진행 단계에서 바꿉니다."));
     if (admin) {
       const save = elText("button", "btn-primary2", "기준 정보 저장"); save.type = "button";
       save.addEventListener("click", async () => {
@@ -4610,9 +4581,9 @@
       addSelect("파트", codeNames("parts"), f.part, v => { f.part = v; });
       addSelect("단계", codeNames("stages"), f.stage, v => { f.stage = v; });
       addSelect("실적 반영", [{ value: "승인 대기", label: "관리자 승인 대기중" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
-      addSelect("다음 할 일", [{ value: "확인 필요", label: "확인 필요(작성자)" }].concat(isAdminUser() ? [{ value: "관리자 확인", label: "관리자 확인 필요" }] : []).concat([{ value: "없음", label: "없음" }]), f.todo || "", v => { f.todo = v; });
+      addSelect("확인 필요", [{ value: "확인 필요", label: "확인 필요(작성자)" }].concat(isAdminUser() ? [{ value: "관리자 확인", label: "관리자 확인 필요" }] : []).concat([{ value: "없음", label: "없음" }]), f.todo || "", v => { f.todo = v; });
     }
-    // [필터 해제]: 검색·연도·주차·파트·단계·실적 반영·다음 할 일·칩 필터를 한 번에 풀기
+    // [필터 해제]: 검색·연도·주차·파트·단계·실적 반영·확인 필요·칩 필터를 한 번에 풀기
     const clr = elText("button", "btn-line2 filter-clear2", "필터 해제"); clr.type = "button";
     clr._sync = () => {
       const on = !!(String(f.q || "").trim() || f.year || f.week || f.part || f.stage || f.approval || f.todo || f.newOnly);
@@ -4932,7 +4903,7 @@
   window.addEventListener("beforeunload", e => { if (COLLAB.kpiPending && COLLAB.kpiPending.size) { e.preventDefault(); e.returnValue = ""; } });
 
   // 사업 원장 목록의 계산 칸: 실입금(3단계) · 계약기간 · KPI 인정 시기 · 인정 실적
-  const VIRTUAL_COLS = { todo: "다음 할 일", paid: "실입금", period: "계약기간", kpiWhen: "KPI 인정 시기", counted: "인정 실적(KRW)" };
+  const VIRTUAL_COLS = { todo: "확인 필요", paid: "실입금", period: "계약기간", kpiWhen: "KPI 인정 시기", counted: "인정 실적(KRW)" };
   function paidStatus(r) {
     const paid = typeof r.paidKrw === "number" ? r.paidKrw : 0;
     const base = typeof r.kpiKrw === "number" ? r.kpiKrw : (r.cur === "KRW" && typeof r.amount === "number" ? r.amount : null);
@@ -5293,7 +5264,7 @@
       const todos = dealTodos(cur);
       todoBox.innerHTML = "";
       const head = el("div", "todo-head2");
-      head.appendChild(elText("b", null, todos.length ? `다음 할 일 ${todos.length}건` : "다음 단계 안내"));
+      head.appendChild(elText("b", null, todos.length ? `확인 필요 ${todos.length}건` : "다음 단계 안내"));
       todoBox.appendChild(head);
       if (todos.length) { const chips = el("div", "todo-list2"); todoChips(chips, todos); todoBox.appendChild(chips); }
       todoBox.appendChild(elText("p", "todo-guide2", stageGuide(stage)));
@@ -5811,7 +5782,7 @@
       const check = r.rows.filter(x => /확인|정정/.test(x.category) || (x.notes || []).some(n => /확인/.test(n)));
       if (check.length) {
         const cb = el("div", "import-errbox2 warn-box2");
-        cb.appendChild(elText("p", null, `확인이 필요한 ${check.length}건 — 반영은 되고, 사업 원장 '다음 할 일'에도 표시됩니다.`));
+        cb.appendChild(elText("p", null, `확인이 필요한 ${check.length}건 — 반영은 되고, 사업 원장 '확인 필요'에도 표시됩니다.`));
         const ul = el("ul", null);
         check.forEach(x => ul.appendChild(elText("li", null, `${lineOf(x)} · ${x.summary.split(" · ").slice(1, 4).join(" · ")} → ${x.category}${(x.notes || []).length ? " — " + x.notes.join(" / ") : ""}`)));
         cb.appendChild(ul); m.body.appendChild(cb);
@@ -5891,7 +5862,7 @@
       const box = el("div", "import-done2");
       box.appendChild(elText("p", "ok-big2", `✅ 반영 완료 — 신규 ${done.result.added}건 · 변경 ${done.result.updated}건`));
       if (done.result.errors) box.appendChild(elText("p", "err2", `오류 ${done.result.errors}건은 반영하지 않았습니다.`));
-      box.appendChild(elText("p", "modal-desc2", (opts.bis ? "확인이 필요한 건은 사업 원장 '다음 할 일'에 표시됩니다. " : "") + "변경 이력 탭에 '엑셀 업로드' 기록으로 남았습니다." + (table === "members" ? " 이름 선택 목록에도 바로 반영되었습니다." : "")));
+      box.appendChild(elText("p", "modal-desc2", (opts.bis ? "확인이 필요한 건은 사업 원장 '확인 필요'에 표시됩니다. " : "") + "변경 이력 탭에 '엑셀 업로드' 기록으로 남았습니다." + (table === "members" ? " 이름 선택 목록에도 바로 반영되었습니다." : "")));
       m.body.appendChild(box);
       const a2 = el("div", "form-actions2");
       const ok = elText("button", "btn-primary2", "확인"); ok.type = "button";
