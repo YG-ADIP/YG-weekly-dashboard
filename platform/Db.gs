@@ -565,6 +565,7 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin) {
     rec.id = existing ? existing.id : nextId_(key, rec, rows);
     var approvalLog = null;
     if (key === 'deals') {
+      if (existing && !Object.prototype.hasOwnProperty.call(input, 'nextAction')) rec.nextAction = existing.nextAction || ''; // '다음 할 일' 칸은 화면에서 삭제(2026-12) — 저장해도 기존 값 유지
       var copyOf = existing ? '' : String(input.copyOf || '').trim(); // [복사해서 새로 만들기]의 원본 ID
       rec.source = existing ? existing.source : (copyOf ? '화면 입력(복사: ' + copyOf + ')' : (input.source || '화면 입력'));
       rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, copyOf);
