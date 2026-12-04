@@ -2096,6 +2096,7 @@ var AI_METRICS = {
   amount: '계약금액(계약 통화 그대로 · 통화별 합계)',
   paidKrw: '실입금액(원)',
 };
+var GEMINI_FALLBACK_MODEL = 'gemini-flash-lite-latest'; // 기본 모델이 혼잡할 때 예비
 function geminiCall_(system, user, json) {
   var props = PropertiesService.getScriptProperties();
   var key = props.getProperty('GEMINI_API_KEY');
@@ -2106,12 +2107,25 @@ function geminiCall_(system, user, json) {
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: json ? { temperature: 0, responseMimeType: 'application/json' } : { temperature: 0.2 },
   };
-  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
-    payload: JSON.stringify(body), muteHttpExceptions: true,
-  });
-  var code = res.getResponseCode(), text = res.getContentText();
+  // 혼잡(503)·한도(429)·일시 오류(500·504)면 2~3초 간격으로 최대 2번 더 → 그래도 안 되면 예비 모델로 한 번 더
+  var models = [model].concat(model === GEMINI_FALLBACK_MODEL ? [] : [GEMINI_FALLBACK_MODEL]);
+  var code = 0, text = '', busy = false;
+  for (var mi = 0; mi < models.length; mi++) {
+    var tries = mi === 0 ? 3 : 1;
+    for (var t = 0; t < tries; t++) {
+      if (t > 0 || mi > 0) Utilities.sleep(t > 0 ? 1000 + t * 1000 : 1000);
+      var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[mi]) + ':generateContent', {
+        method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
+        payload: JSON.stringify(body), muteHttpExceptions: true,
+      });
+      code = res.getResponseCode(); text = res.getContentText();
+      busy = code === 429 || code === 500 || code === 503 || code === 504;
+      if (!busy) break;
+    }
+    if (!busy) break;
+  }
   if (code !== 200) {
+    if (busy) throw new Error('Gemini 서버가 혼잡합니다(' + code + '). 잠시 후 다시 시도해 주십시오.');
     var msg = ''; try { msg = JSON.parse(text).error.message; } catch (e) { msg = String(text).slice(0, 200); }
     throw new Error('Gemini 호출 실패(' + code + '): ' + msg);
   }
