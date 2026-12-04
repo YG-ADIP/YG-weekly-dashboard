@@ -75,6 +75,8 @@ var DB_TABLES = {
       { key: 'reportShow', label: '보고 진행 현황 표시(불발·보류)', type: 'auto' },
       // 관리자가 '신규' 라벨을 지운 건(Y) — 신규 라벨·신규 건수·대시보드 신규 사업에서 제외
       { key: 'newHide', label: '신규 라벨 숨김', type: 'auto' },
+      // 관리자가 플랫폼에서 직접 고친 BIS 갱신 칸(쉼표 구분) — 다음 BIS 업로드가 덮어쓰지 않음
+      { key: 'bisLock', label: 'BIS 고정 칸', type: 'auto' },
     ],
   },
   kpiGoals: {
@@ -575,6 +577,15 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin) {
         rec.kpiFixedKrw = existing ? existing.kpiFixedKrw : '';
       }
       rec.stageDate = existing && existing.stage === rec.stage ? existing.stageDate : nowStamp_().slice(0, 10);
+      rec.bisLock = existing ? (existing.bisLock || '') : '';
+      if (existing && isAdmin) { // 관리자가 직접 고친 BIS 갱신 칸은 고정(다음 BIS 업로드가 덮어쓰지 않음)
+        var lk = bisLockList_(rec.bisLock);
+        BIS_FIELDS.forEach(function (f) {
+          var a = existing[f] === undefined || existing[f] === null ? '' : String(existing[f]), b = rec[f] === undefined || rec[f] === null ? '' : String(rec[f]);
+          if (a !== b && lk.indexOf(f) < 0) lk.push(f);
+        });
+        rec.bisLock = lk.join(',');
+      }
       if (existing && existing.approvedAt) {
         if (!isAdmin && kpiFieldsChanged_(existing, rec)) {
           approvalLog = { user: user, table: key, recordId: existing.id, action: '승인 해제', field: 'KPI 승인', before: '승인', after: 'KPI 관련 내용 변경 → 승인 대기' };
@@ -840,8 +851,10 @@ function bestByWords_(cands, text) {
   return scored.length && scored[0].n > 0 && (scored.length === 1 || scored[0].n > scored[1].n) ? scored[0].c : null;
 }
 
-function bisReconcile_(salesRaw, pipeRaw) {
+function bisLockList_(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function bisReconcile_(salesRaw, pipeRaw, forceKeys) {
   var op = cfg_().general.year, today = nowStamp_().slice(0, 10);
+  var force = {}; (forceKeys || []).forEach(function (k) { force[k] = true; });
   var keyOf = function (m) { return [String(m.group || '').toUpperCase(), brandKey_(m.brand), m.ckind || ''].join('|'); };
   var confirmed = stageNameByWeight_(100);
   var sales = [], excluded = [], byKey = {};
@@ -885,18 +898,24 @@ function bisReconcile_(salesRaw, pipeRaw) {
     m._src = '진행현황'; m._line = i + 2;
     var w = stageInfo_(m.stage).weight, dec = flexMonth_(m.decidedDate);
     var label = [m.group, m.brand, m.ckind, m.stage].filter(Boolean).join(' · ');
+    var rowKey = '진행현황:' + (i + 2);
+    // 반영 안 함으로 판정된 건: 관리자가 미리보기에서 [반영]을 고르면 진행현황 내용 그대로 반영
+    var exclude = function (reason) {
+      if (force[rowKey]) { m._cat = '관리자 선택 반영'; m._note = '자동 판정은 반영 안 함(' + reason + ') — 관리자가 반영 선택'; m._source = 'BIS 진행현황 (' + today + ')'; out.push(m); return; }
+      excluded.push({ key: rowKey, file: '진행현황', line: i + 2, summary: label, reason: reason });
+    };
     var hit = findSales(m);
     if (hit) {
       hit.forEach(function (s) { if (!s.shortDate && m.shortDate) s.shortDate = m.shortDate; if (!s.decidedDate && m.decidedDate) s.decidedDate = m.decidedDate; });
-      if (w >= 100) { excluded.push({ file: '진행현황', line: i + 2, summary: label, reason: '매출현황에 있는 확정 건 — 매출현황 기준으로 반영' }); return; }
+      if (w >= 100) { exclude('매출현황에 있는 확정 건 — 매출현황 기준으로 반영'); return; }
       if (w > 0) {
         hit.forEach(function (s) { s._cat = '단계 자동 정정'; s._note = '진행현황은 "' + m.stage + '"이지만 매출현황에 있어 확정으로 정정'; });
-        excluded.push({ file: '진행현황', line: i + 2, summary: label, reason: '매출현황에 있어 확정으로 정정(매출현황 행으로 반영)' }); return;
+        exclude('매출현황에 있어 확정으로 정정(매출현황 행으로 반영)'); return;
       }
       hit.forEach(function (s) { s._note = '진행현황은 불발로 표시 — 매출현황 기준 확정으로 반영, 확인 필요'; });
-      excluded.push({ file: '진행현황', line: i + 2, summary: label, reason: '매출현황에 있어 확정으로 반영(불발 표시 확인 필요)' }); return;
+      exclude('매출현황에 있어 확정으로 반영(불발 표시 확인 필요)'); return;
     }
-    if ((w >= 100 || w === 0) && dec && dec.y < op) { excluded.push({ file: '진행현황', line: i + 2, summary: label, reason: '과거 건(' + dec.y + '년 ' + (w ? '확정' : '불발') + ')' }); return; }
+    if ((w >= 100 || w === 0) && dec && dec.y < op) { exclude('과거 건(' + dec.y + '년 ' + (w ? '확정' : '불발') + ')'); return; }
     if (w >= 100) { m._cat = '확정(매출현황 누락 확인)'; m._note = '진행현황은 진행확정인데 매출현황에 없음 — 확인 필요'; m._source = 'BIS 진행현황(매출현황 누락 확인)'; }
     else if (w === 0) { m._cat = '불발·보류'; m._source = 'BIS 진행현황 (' + today + ')'; }
     else { m._cat = '진행 중(진행현황)'; m._source = 'BIS 진행현황 (' + today + ')'; }
@@ -905,8 +924,8 @@ function bisReconcile_(salesRaw, pipeRaw) {
   return { rows: out, excluded: excluded };
 }
 function dbBisImport_(payload, user, commit) {
-  var rc = bisReconcile_(payload.sales || [], payload.pipe || []);
-  var result = dbImport_('deals', rc.rows, user, commit, { premapped: true, bis: true });
+  var rc = bisReconcile_(payload.sales || [], payload.pipe || [], payload.force || []);
+  var result = dbImport_('deals', rc.rows, user, commit, { premapped: true, bis: true, skip: payload.skip || [] });
   result.excluded = rc.excluded;
   result.salesCount = (payload.sales || []).length; result.pipeCount = (payload.pipe || []).length;
   var cats = {};
@@ -946,6 +965,7 @@ function dbImport_(key, rawRows, user, commit, opts) {
     var toAppend = [], toUpdate = [], logs = [];
     var seq = existing.slice();
     var claimed = {};
+    var skipSet = {}; (opts.skip || []).forEach(function (k) { skipSet[k] = true; });
     var pickOne = function (cands, rec) {
       var free = (cands || []).filter(function (c) { return !claimed[c.id]; });
       if (free.length <= 1) return free[0] || null;
@@ -958,6 +978,13 @@ function dbImport_(key, rawRows, user, commit, opts) {
       var mapped = opts.premapped ? raw : mapImportRow_(key, raw, defaultsUsed);
       var errors = [];
       var rec = cleanRecord_(key, mapped, errors);
+      var bisNotes = [];
+      if (opts.bis) { // BIS 불발 건은 사유가 없어도 반영(사업 원장 '확인 필요'에 사유 입력 안내)
+        var e0 = errors.length;
+        errors = errors.filter(function (e) { return !/^불발·보류 사유/.test(e); });
+        if (errors.length < e0) bisNotes.push('불발 사유 없음 — 반영 후 사업 원장에서 사유 입력');
+      }
+      var rowKey = (mapped._src || '') + ':' + (mapped._line || i + 2);
       var match = null;
       if (mapped.id && byId[mapped.id]) match = byId[mapped.id];
       else if (key === 'members' && rec.name) match = existing.filter(function (m) { return m.name === rec.name; })[0] || null;
@@ -974,6 +1001,19 @@ function dbImport_(key, rawRows, user, commit, opts) {
         var wm = stageInfo_(match.stage).weight, wr = stageInfo_(rec.stage).weight;
         if ((wm >= 100 && wr >= 100) || (wm > 0 && wm < 100 && wr > 0 && wr < 100)) rec.stage = match.stage; // BIS는 보고 단계를 모름 → 플랫폼 단계 유지
       }
+      var srcNew = mapped._source || '', rowCat = mapped._cat || '', rowNote = mapped._note || '';
+      if (opts.bis && match) { // 관리자가 직접 고친 칸은 BIS 값으로 덮어쓰지 않음(변경·오류로 보지 않음)
+        var lk = bisLockList_(match.bisLock), kept = [];
+        lk.forEach(function (f) {
+          if (rec[f] === undefined || rec[f] === '' || String(rec[f]) === String(match[f] === undefined ? '' : match[f])) { if (rec[f] !== undefined) rec[f] = ''; return; }
+          var col = t.cols.filter(function (c) { return c.key === f; })[0];
+          kept.push((col ? col.label : f) + '(BIS: ' + rec[f] + ')'); rec[f] = '';
+        });
+        if (kept.length) bisNotes.push('관리자 직접 수정 유지 — ' + kept.join(', '));
+        if ((lk.indexOf('stage') >= 0 || /관리자 확인 완료/.test(match.source || '')) && /누락|정정|불발로 표시/.test(srcNew + rowNote + rowCat)) {
+          srcNew = ''; rowNote = ''; rowCat = '관리자 확인 유지';
+        }
+      }
       var autoNote = key === 'deals' && how ? '기존 ' + match.id + '과 같은 사업으로 자동 인식 — ' + how : '';
       var suspect = key === 'deals' && !match && !errors.length ? (mapped._dup || dupSuspect_(rec, existing, '')) : ''; // 같은 파일 안의 다른 행끼리는 비교하지 않음(따로 적은 계약)
       if (match && key === 'deals') {
@@ -982,6 +1022,7 @@ function dbImport_(key, rawRows, user, commit, opts) {
         if (rec.kpiHalfManual && !match.kpiHalfManual && rec.kpiHalfManual === match.kpiHalf) rec.kpiHalfManual = '';
       }
       var status = errors.length ? 'error' : match ? 'update' : 'new';
+      if (opts.bis) rec.bisLock = ''; // 새로 들어오는 건은 고정 없음(기존 건은 아래에서 원래 값 유지)
       var changes = [];
       var flag = key === 'deals' ? (mapped.countFlag || '') : '';
       // O = 실적 반영 ON, X = OFF (불발·보류이거나 인정금액·반기가 없으면 켜지 않고 안내)
@@ -1008,18 +1049,21 @@ function dbImport_(key, rawRows, user, commit, opts) {
       if (!errors.length && flag) { var probe = match ? stripRow_(match) : JSON.parse(JSON.stringify(rec)); if (match) t.cols.forEach(function (c) { if (c.type !== 'auto' && rec[c.key] !== '') probe[c.key] = rec[c.key]; }); flagNote = applyFlag(probe); }
       var notes = [];
       if (flagNote) notes.push(flagNote);
-      if (mapped._note) notes.push(mapped._note);
+      if (rowNote) notes.push(rowNote);
+      bisNotes.forEach(function (n) { notes.push(n); });
       if (autoNote) notes.push(autoNote);
       if (suspect) notes.push(suspect + ' → 관리자 확인 필요로 표시');
       if (suspect) result.suspects = (result.suspects || 0) + 1;
       if (autoNote) result.autoMatched = (result.autoMatched || 0) + 1;
-      result.rows.push({ line: mapped._line || i + 2, file: mapped._src || '', category: mapped._cat || '', suspect: suspect, autoMatched: !!autoNote, status: status, id: match ? match.id : '', summary: summaryOf_(key, rec), errors: errors, changes: changes.slice(0, 6), changeCount: changes.length, notes: notes });
+      if ((status === 'new' || status === 'update') && skipSet[rowKey]) status = 'skip'; // 관리자가 미리보기에서 [반영]을 끈 건(이번 업로드만)
+      result.rows.push({ key: rowKey, line: mapped._line || i + 2, file: mapped._src || '', category: rowCat, suspect: suspect, autoMatched: !!autoNote, status: status, id: match ? match.id : '', summary: summaryOf_(key, rec), errors: errors, changes: changes.slice(0, 6), changeCount: changes.length, notes: notes });
       if (status === 'error') { result.errors++; return; }
+      if (status === 'skip') { result.skipped = (result.skipped || 0) + 1; return; }
       if (status === 'same') { result.unchanged++; return; }
       if (!commit) { status === 'new' ? result.added++ : result.updated++; return; }
       if (status === 'new') {
         rec.id = nextId_(key, rec, seq);
-        rec.source = mapped._source || '엑셀 업로드 (' + nowStamp_().slice(0, 10) + ')';
+        rec.source = srcNew || '엑셀 업로드 (' + nowStamp_().slice(0, 10) + ')';
         if (key === 'deals') { rec.dupCheck = suspect; rec.createdAt = nowStamp_(); }
         // 엑셀로 들어온 사업은 '오늘 단계가 바뀐 것'이 아니므로 엑셀의 확정/불발일을 단계 변경일로 씀(없으면 빈칸)
         if (key === 'deals') { rec.stageDate = rec.decidedDate || ''; applyFlag(rec); computeDeal_(rec, fxRows); }
@@ -1029,7 +1073,7 @@ function dbImport_(key, rawRows, user, commit, opts) {
       } else {
         var merged = stripRow_(match);
         t.cols.forEach(function (c) { if (c.type !== 'auto' && rec[c.key] !== '' && (!opts.bis || BIS_FIELDS.indexOf(c.key) >= 0)) merged[c.key] = rec[c.key]; });
-        if (mapped._source) merged.source = mapped._source;
+        if (srcNew) merged.source = srcNew;
         if (key === 'deals') {
           if (merged.stage !== match.stage) merged.stageDate = nowStamp_().slice(0, 10);
           if (match.approvedAt && !opts.bis && kpiFieldsChanged_(match, merged)) { // BIS 업로드는 실적 반영을 유지(플랫폼 값)
@@ -1685,6 +1729,20 @@ function dbDeleteDupRule_(ruleId, user) {
   });
 }
 
+// BIS 고정 풀기(관리자): 다음 BIS 업로드부터 그 칸을 다시 BIS 값으로 갱신
+function dbBisUnlock_(id, user) {
+  return withLock_(function () {
+    var d = readTable_('deals').filter(function (r) { return r.id === id; })[0];
+    if (!d) return { ok: false, error: 'not_found', message: '사업을 찾지 못했습니다.' };
+    if (!d.bisLock) return { ok: true, done: 0 };
+    var before = d.bisLock; d.bisLock = '';
+    var row = recordToRow_('deals', d);
+    dbSpreadsheet_().getSheetByName(DB_TABLES.deals.sheet).getRange(d._row, 1, 1, row.length).setValues([row]);
+    appendLogs_([{ user: user, table: 'deals', recordId: id, action: '수정', field: 'BIS 고정 칸', before: before, after: '고정 해제(다음 BIS 업로드부터 BIS 값 반영)' }]);
+    return { ok: true, done: 1 };
+  });
+}
+
 function dbClearCheck_(ids, user) {
   return withLock_(function () {
     var sh = dbSpreadsheet_().getSheetByName(DB_TABLES.deals.sheet), logs = [], done = 0;
@@ -2066,7 +2124,7 @@ function dbApi(action, password, user, payloadJson) {
   var isAdmin = !adminDenied;
   try { ensureStagesV2_(); } catch (e) {} // 진행 단계 체계 변경 — 한 번만
   try { ensureCreatedAtV1_(); } catch (e) {} // 기존 건 등록일시 채우기 — 한 번만
-  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
+  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisUnlock: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
   var WRITE_ACTIONS = { save: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
@@ -2089,6 +2147,7 @@ function dbApi(action, password, user, payloadJson) {
         break;
       case 'parseFile': res = { ok: true, sheets: parseXlsxBase64_(String(payload.b64 || '')) }; break;
       case 'clearCheck': res = dbClearCheck_(payload.ids, user); break;
+      case 'bisUnlock': res = dbBisUnlock_(String(payload.id || ''), user); break;
       case 'resolveDup': res = dbResolveDup_(String(payload.id || ''), String(payload.kind || ''), payload.memo, user); break;
       case 'dupRules': res = { ok: true, rules: dupRules_() }; break;
       case 'deleteDupRule': res = dbDeleteDupRule_(String(payload.ruleId || ''), user); break;
