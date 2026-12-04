@@ -2084,6 +2084,131 @@ function parseXlsxBase64_(b64) {
   return sheets;
 }
 
+// ============================================================
+// AI에게 묻기(관리자 모드 전용, 2026-12) — 계산은 서버, 해석·답변 정리는 Gemini
+//  ① Gemini: 질문 → 계산 조건(JSON)  ② 서버: 사업 원장으로 합계·건수 계산(대시보드와 같은 기준)
+//  ③ Gemini: 계산 결과로 답변 문장 작성(숫자는 결과 값만 사용)
+//  키: 스크립트 속성 GEMINI_API_KEY(결제가 연결된 Cloud 프로젝트 키) · 모델: GEMINI_MODEL(없으면 gemini-flash-latest)
+// ============================================================
+var AI_METRICS = {
+  kpiKrw: 'KPI 환산 금액(계약금액 × KPI 고정환율, 원)',
+  counted: '인정 실적(실적 반영 ON 건의 실적 인정 기준 금액, 원)',
+  amount: '계약금액(계약 통화 그대로 · 통화별 합계)',
+  paidKrw: '실입금액(원)',
+};
+function geminiCall_(system, user, json) {
+  var props = PropertiesService.getScriptProperties();
+  var key = props.getProperty('GEMINI_API_KEY');
+  if (!key) throw new Error('NO_KEY');
+  var model = props.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
+  var body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: json ? { temperature: 0, responseMimeType: 'application/json' } : { temperature: 0.2 },
+  };
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify(body), muteHttpExceptions: true,
+  });
+  var code = res.getResponseCode(), text = res.getContentText();
+  if (code !== 200) {
+    var msg = ''; try { msg = JSON.parse(text).error.message; } catch (e) { msg = String(text).slice(0, 200); }
+    throw new Error('Gemini 호출 실패(' + code + '): ' + msg);
+  }
+  var data = JSON.parse(text), parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  var out = parts.map(function (p) { return p.text || ''; }).join('').trim();
+  if (!out) throw new Error('Gemini 응답이 비어 있습니다. 질문을 조금 바꿔 다시 시도해 주십시오.');
+  return out;
+}
+function aiParseJson_(t) {
+  var s = String(t || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  return JSON.parse(s);
+}
+// 계산 조건 1개 → 합계·건수(대시보드와 같은 계산: computeDeal_ · countedKrw_)
+function aiRunQuery_(q, deals) {
+  var kindOf = function (d) { var w = stageInfo_(d.stage).weight; return w >= 100 ? '확정' : w <= 0 ? '불발·보류' : '진행 중'; };
+  var has = function (a) { return a && a.length; };
+  var low = function (v) { return String(v || '').toLowerCase().replace(/\s/g, ''); };
+  var metric = AI_METRICS[q.metric] ? q.metric : 'kpiKrw';
+  var hit = deals.filter(function (d) {
+    if (q.year && Number(d.year) !== Number(q.year)) return false;
+    if (q.half && String(d.kpiHalf || '').indexOf(q.half) !== 0) return false;
+    if (q.part && d.part !== q.part) return false;
+    if (has(q.stageKinds) && q.stageKinds.indexOf(kindOf(d)) < 0) return false;
+    if (has(q.stages) && q.stages.indexOf(d.stage) < 0) return false;
+    if (q.group && low(d.group) !== low(q.group)) return false;
+    if (q.artist && low(d.artist).indexOf(low(q.artist)) < 0) return false;
+    if (q.brand && low([d.brand, d.name].join(' ')).indexOf(low(q.brand)) < 0) return false;
+    if (q.countedOnly === true && d.approval !== '승인') return false;
+    if (q.countedOnly === false && d.approval === '승인') return false;
+    return true;
+  });
+  var sum = 0, missing = 0, byCur = {};
+  var valOf = function (d) {
+    if (metric === 'counted') return d.approval === '승인' ? countedKrw_(d) : '';
+    if (metric === 'paidKrw') return typeof d.paidKrw === 'number' ? d.paidKrw : '';
+    return typeof d.kpiKrw === 'number' ? d.kpiKrw : '';
+  };
+  hit.forEach(function (d) {
+    if (metric === 'amount') { var a = numOrBlank_(d.amount); if (typeof a === 'number') byCur[d.cur || '통화 미입력'] = (byCur[d.cur || '통화 미입력'] || 0) + a; else missing++; return; }
+    var v = valOf(d); if (typeof v === 'number') sum += v; else missing++;
+  });
+  var byKind = {};
+  hit.forEach(function (d) { var k = kindOf(d), v = metric === 'amount' ? null : valOf(d); byKind[k] = byKind[k] || { count: 0, sum: 0 }; byKind[k].count++; if (typeof v === 'number') byKind[k].sum += v; });
+  return {
+    label: String(q.label || '').slice(0, 60), metric: metric, metricLabel: AI_METRICS[metric], count: hit.length, missing: missing,
+    sum: metric === 'amount' ? null : sum, sumEok: metric === 'amount' ? null : Math.round(sum / 1e6) / 100, byCur: metric === 'amount' ? byCur : null, byKind: byKind,
+    filters: { year: q.year || '', half: q.half || '', part: q.part || '', stageKinds: q.stageKinds || [], stages: q.stages || [], group: q.group || '', artist: q.artist || '', brand: q.brand || '', countedOnly: q.countedOnly === undefined || q.countedOnly === null ? '' : q.countedOnly },
+    items: hit.slice().sort(function (a, b) { return (Number(valOf(b)) || 0) - (Number(valOf(a)) || 0); }).slice(0, 30).map(function (d) {
+      return { id: d.id, year: d.year, part: d.part, group: d.group, artist: d.artist, brand: d.brand, name: d.name, stage: d.stage, cur: d.cur, amount: d.amount, value: valOf(d) };
+    }),
+  };
+}
+function dbAiAsk_(question, user) {
+  question = String(question || '').trim().slice(0, 300);
+  if (!question) return { ok: false, error: 'empty', message: '질문을 입력해 주십시오.' };
+  if (!PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY')) {
+    return { ok: false, error: 'no_key', message: 'Gemini API 키가 아직 없습니다. Apps Script → 프로젝트 설정 → 스크립트 속성에 GEMINI_API_KEY(결제가 연결된 Cloud 프로젝트 키)를 추가해 주십시오.' };
+  }
+  var codes = dbCodes_(), op = cfg_().general.year, today = nowStamp_().slice(0, 10);
+  var stages = codes.stages.map(function (s) { return s.name + '(' + (s.weight >= 100 ? '확정' : s.weight <= 0 ? '불발·보류' : '진행 중') + ')'; });
+  var sys1 = [
+    '너는 YG 광고IP사업팀 사업 원장 데이터의 질의 해석기다. 사용자의 질문을 계산 조건 JSON으로만 바꾼다. 계산은 하지 않는다.',
+    '오늘: ' + today + ' · 운영 연도: ' + op,
+    '진행 단계(구분): ' + stages.join(', '),
+    '단계 구분(stageKinds): "확정" | "진행 중" | "불발·보류". "미확정"은 "진행 중"을 뜻한다. 예상매출·파이프라인은 기본적으로 확정+진행 중.',
+    '파트(part): "광고" | "IP" (없으면 전체). 반기(half): "상반기" | "하반기".',
+    '아티스트 그룹(group): ' + (codes.groups || []).join(', '),
+    'year는 KPI 기준연도다. 금액 지표(metric): ' + Object.keys(AI_METRICS).map(function (k) { return k + '=' + AI_METRICS[k]; }).join(' / ') + '. 매출·예상매출·금액은 기본 kpiKrw, 실적·인정 실적은 counted, 입금은 paidKrw.',
+    'countedOnly: true=실적 반영 ON 건만, false=실적 반영 OFF 건만, null=상관없음.',
+    '비교 질문이면 queries에 여러 개를 넣고 label로 구분한다. 사업 원장으로 답할 수 없는 질문이면 queries를 비우고 unsupported에 이유를 쓴다.',
+    '출력 형식: {"queries":[{"label":"","year":null,"half":null,"part":null,"stageKinds":[],"stages":[],"group":null,"artist":null,"brand":null,"countedOnly":null,"metric":"kpiKrw"}],"unsupported":null}',
+  ].join('\n');
+  var plan;
+  try { plan = aiParseJson_(geminiCall_(sys1, question, true)); }
+  catch (e) { return { ok: false, error: 'ai', message: /NO_KEY/.test(e.message) ? 'Gemini API 키가 없습니다.' : (e.message || String(e)) }; }
+  var queries = (plan.queries || []).slice(0, 6);
+  if (!queries.length) {
+    var why = plan.unsupported || '사업 원장 데이터로 계산할 수 있는 질문이 아닙니다.';
+    withLock_(function () { appendLogs_([{ user: user, table: 'AI 질문', recordId: '', action: 'AI 질문', field: '', before: question, after: '답변 불가: ' + why }]); });
+    return { ok: true, answer: '현재 사업 원장 데이터로는 답할 수 없습니다. ' + why, results: [] };
+  }
+  var fxRows = readTable_('fx');
+  var deals = readTable_('deals').map(function (d) { var x = stripRow_(d); computeDeal_(x, fxRows); return x; });
+  var results = queries.map(function (q) { return aiRunQuery_(q, deals); });
+  var forAi = results.map(function (r) { return { label: r.label, metric: r.metricLabel, filters: r.filters, count: r.count, sumKrw: r.sum, sumEok: r.sumEok, byCurrency: r.byCur, byStageKind: r.byKind, missingValueCount: r.missing, top: r.items.slice(0, 10).map(function (i) { return [i.brand, i.artist || i.group, i.stage, i.value].join(' / '); }) }; });
+  var sys2 = [
+    '너는 YG 광고IP사업팀 경영진 보고용 분석 보조다. 아래 계산 결과만 근거로 한국어 비즈니스 톤(~습니다)으로 간결하게 답한다.',
+    '규칙: 숫자는 계산 결과의 값만 쓰고 새로 계산하거나 추정하지 않는다. 금액은 억원(소수 둘째 자리)으로 표기하고, 건수를 함께 쓴다.',
+    '금액이 없어 합계에서 빠진 건(missingValueCount)이 있으면 반드시 언급한다. 집계 기준(연도·단계·지표)을 한 줄로 밝힌다. 5줄 이내.',
+  ].join('\n');
+  var answer;
+  try { answer = geminiCall_(sys2, '질문: ' + question + '\n계산 결과(JSON): ' + JSON.stringify(forAi), false); }
+  catch (e) { answer = '(답변 문장 작성 실패 — 아래 계산 결과를 확인해 주십시오: ' + (e.message || e) + ')'; }
+  withLock_(function () { appendLogs_([{ user: user, table: 'AI 질문', recordId: '', action: 'AI 질문', field: '', before: question, after: String(answer).slice(0, 500) }]); });
+  return { ok: true, answer: answer, results: results };
+}
+
 // ---- BIS 드라이브에서 가져오기: 회사 보안 프로그램이 브라우저 파일 업로드를 막을 때, 드라이브 폴더의 파일을 서버가 직접 읽음 ----
 var BIS_DRIVE_SCAN = 15; // 최근 수정 순으로 살펴볼 파일 수
 function bisKindOfAoa_(aoa) {
@@ -2162,7 +2287,7 @@ function dbApi(action, password, user, payloadJson) {
   var isAdmin = !adminDenied;
   try { ensureStagesV2_(); } catch (e) {} // 진행 단계 체계 변경 — 한 번만
   try { ensureCreatedAtV1_(); } catch (e) {} // 기존 건 등록일시 채우기 — 한 번만
-  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisUnlock: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
+  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
   var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
@@ -2186,6 +2311,7 @@ function dbApi(action, password, user, payloadJson) {
       case 'parseFile': res = { ok: true, sheets: parseXlsxBase64_(String(payload.b64 || '')) }; break;
       case 'clearCheck': res = dbClearCheck_(payload.ids, user); break;
       case 'bisUnlock': res = dbBisUnlock_(String(payload.id || ''), user); break;
+      case 'aiAsk': res = dbAiAsk_(payload.question, user); break;
       case 'resolveDup': res = dbResolveDup_(String(payload.id || ''), String(payload.kind || ''), payload.memo, user); break;
       case 'dupRules': res = { ok: true, rules: dupRules_() }; break;
       case 'deleteDupRule': res = dbDeleteDupRule_(String(payload.ruleId || ''), user); break;
