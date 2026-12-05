@@ -415,7 +415,9 @@
   .think2 { display: flex; align-items: center; gap: 14px; padding: 4px 0; }
   .think2 canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; width: 156px; height: auto; flex: none; }
   .think-txt2 { font-size: 14px; font-weight: 700; color: #3d3d3d; } .think-sec2 { font-size: 12px; color: var(--soft); margin-left: 6px; font-variant-numeric: tabular-nums; }
-  .cat-dots2 { display: inline-block; width: 1.4em; text-align: left; }
+  .cat-msg2 { min-height: 1.4em; white-space: nowrap; }
+  .cat-pop2 { display: inline-block; animation: catPop2 .45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes catPop2 { 0% { opacity: 0; transform: translateY(6px) scale(.85); } 100% { opacity: 1; transform: none; } }
 
   /* ---- 자동 로그인 안내(저장된 비번으로 재검증하는 짧은 순간에만 보임) ---- */
   #autoLoginOverlay { position: fixed; inset: 0; z-index: 500; background: rgba(245,244,241,0.88); display: flex; align-items: center; justify-content: center; transition: opacity .35s ease, visibility 0s linear .35s; }
@@ -1123,7 +1125,7 @@
     const body = el("div", "report-body2");
     card.appendChild(body);
     const reload = () => renderDataView("report");
-    body.appendChild(pawMsg("불러오는 중"));
+    body.appendChild(pawMsg());
     try {
       if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
       if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 사업 원장의 진행 단계가 여기에 프로젝트별로 표시됩니다.")); return; }
@@ -1170,7 +1172,7 @@
     card.appendChild(sectionHead(secNum("newdeals"), secTitle("newdeals"), false, null, null));
     const body = el("div", "report-body2");
     card.appendChild(body); slot.appendChild(card);
-    body.appendChild(pawMsg("불러오는 중"));
+    body.appendChild(pawMsg());
     try {
       if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
       if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 이번 주 새로 등록된 사업이 여기에 표시됩니다.")); return; }
@@ -2235,7 +2237,7 @@
   }
   function renderCalPlaceholder() {
     const card = calCard("예시");
-    card.appendChild(pawMsg("사업 캘린더 불러오는 중"));
+    card.appendChild(pawMsg());
     return card;
   }
 
@@ -3014,7 +3016,7 @@
     async function render() {
       label.textContent = `${year}년 ${month}월`;
       gridSlot.innerHTML = "";
-      gridSlot.appendChild(pawMsg("불러오는 중"));
+      gridSlot.appendChild(pawMsg());
       try {
         const [data] = await Promise.all([callBackend("teamCalendar", { year, month }), loadBizOverrides()]);
         if (!data.ok) throw new Error(data.message || data.error || "알 수 없는 오류");
@@ -3326,10 +3328,11 @@
   }
 
   // ============================================================
-  // 첫 데이터 로딩 화면 — 가운데 픽셀 고양이(눈 깜빡임) + 머리 위 원형 로딩 + "분석 중.. / 확인 중.."
+  // 첫 데이터 로딩 화면 — 가운데 픽셀 고양이(눈 깜빡임) + 머리 위 원형 로딩 + 영어·일본어·중국어 "조금만 기다려 줘" 문구
   // 섹션별 완료 여부는 화면에 보여 주지 않지만, 다른 코드가 부르는 markSectionsDone2는 그대로 둠
   // ============================================================
   const LOADING_CAT2 = [".........#............#.........", "........###..........###........", ".......####.........#####.......", ".......#####........#####.......", "......######........#####.......", "......#######......#######......", ".....########......#######......", ".....########......#######......", ".....#########....########......", "....##########....#########.....", "....##########....#########.....", "....#######################.....", "....#######################.....", "....#######################.....", "....#######################.....", "....#######################.....", "....#####....#######...####.....", "....####......#####.....###.....", "....####...##.#####.##..###.....", "....####...##.#####.##..###.....", "....####...##.#####.##..###.....", "....####......#####.....###.....", "....######...###..##...####.....", ".##############################.", "....#######################.....", "....#########################...", ".###..####################......", ".....######################.....", "...##....##############....##...", "..#.......###########...........", ".........###########............", ".........############...........", ".........############...........", "........#############...........", "........#############...........", "........#############...........", ".......###############..........", ".......###############..........", "......################..........", "......################..........", ".....##################.........", ".....##################.........", "....###################.........", "....###################.........", "...#####################........", "...#####################........"];
+  const LOADING_SAY2 = ["Sorry, just a moment~", "ごめんね、ちょっと待ってね〜", "不好意思，请稍等一下~"];
   let loadingOverlayEl2 = null, loadingTimers2 = [];
 
   function paintLoadingCat2(cv, frame) { // 0 뜬 눈 · 1 반쯤 감음 · 2 감은 눈
@@ -3348,8 +3351,7 @@
     const box = el("div", "cat-loader2");
     box.appendChild(el("span", "cat-spin2"));
     const cv = document.createElement("canvas"); cv.width = LOADING_CAT2[0].length * 4; cv.height = LOADING_CAT2.length * 4; box.appendChild(cv);
-    const msg = el("div", "cat-msg2"); msg.append(elText("span", "cat-word2", "분석 중"), elText("span", "cat-dots2", "."));
-    box.appendChild(msg);
+    box.appendChild(el("div", "cat-msg2"));
     overlay.appendChild(box);
     document.body.appendChild(overlay);
     loadingOverlayEl2 = overlay;
@@ -3362,14 +3364,15 @@
     const overlay = ensureLoadingOverlay2();
     overlay.classList.remove("hide2");
     stopLoadingCat2();
-    const cv = overlay.querySelector("canvas"), word = overlay.querySelector(".cat-word2"), dots = overlay.querySelector(".cat-dots2");
-    paintLoadingCat2(cv, 0); word.textContent = "분석 중"; dots.textContent = ".";
-    let n = 0;
-    const tick = () => { n++; dots.textContent = ".".repeat(1 + n % 3); if (n % 6 === 0) word.textContent = n % 12 ? "확인 중" : "분석 중"; loadingTimers2.push(setTimeout(tick, 400)); };
+    const cv = overlay.querySelector("canvas"), msg = overlay.querySelector(".cat-msg2");
+    paintLoadingCat2(cv, 0);
+    let n = 0; // "조금만 기다려 줘"를 영어 → 일본어 → 중국어로 번갈아(바뀔 때 살짝 튀어나옴)
+    const tick = () => { msg.innerHTML = ""; msg.appendChild(elText("span", "cat-pop2", LOADING_SAY2[n++ % LOADING_SAY2.length])); loadingTimers2.push(setTimeout(tick, 1800)); };
+    tick();
     const blink = () => { const seq = Math.random() < 0.25 ? [1, 2, 1, 0, 1, 2, 1, 0] : [1, 2, 2, 1, 0]; let i = 0;
       const step = () => { paintLoadingCat2(cv, seq[i]); loadingTimers2.push(setTimeout(++i < seq.length ? step : blink, i < seq.length ? 70 : 2800 + Math.random() * 1600)); };
       step(); };
-    loadingTimers2.push(setTimeout(tick, 400), setTimeout(blink, 1200));
+    loadingTimers2.push(setTimeout(blink, 1200));
   }
 
   // ---- 섹션·캘린더 불러오기: 고양이 발자국 4개가 왼발·오른발 번갈아 찍힘(글자색을 따라가서 어두운 카드에선 밝게) ----
@@ -3382,7 +3385,7 @@
     list.forEach(cv => { const x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height); x.fillStyle = getComputedStyle(cv).color;
       for (let k = 0; k < Math.min(pawStep2, 4); k++) PAW2.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "o") x.fillRect((k * 11 + i) * 2, ((k % 2 ? 5 : 0) + j) * 2, 2, 2); }); });
   }
-  function pawMsg(text) {
+  function pawMsg(text = "LOADING...") {
     const p = el("p", "state-msg2 paw-msg2"), cv = document.createElement("canvas"); cv.className = "paw2"; cv.width = 80; cv.height = 24;
     p.append(cv, elText("span", null, text));
     if (!pawTimer2) pawTimer2 = setInterval(drawPaws2, 320);
@@ -4664,7 +4667,7 @@
     section.appendChild(summary);
     const tableWrap = el("div", "data-table-wrap2");
     section.appendChild(tableWrap);
-    tableWrap.appendChild(pawMsg("불러오는 중"));
+    tableWrap.appendChild(pawMsg());
     let rows;
     try { rows = await loadRows(table, true); } catch (err) {
       tableWrap.innerHTML = ""; tableWrap.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + err.message)); return;
