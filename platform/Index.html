@@ -410,6 +410,11 @@
   @keyframes catSpin2 { to { transform: rotate(360deg); } }
   .cat-loader2 canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; width: 104px; height: auto; }
   .cat-msg2 { margin-top: 14px; font-size: 14px; font-weight: 700; color: #3d3d3d; letter-spacing: .02em; text-align: center; }
+  .paw-msg2 { display: flex; align-items: center; gap: 10px; }
+  .paw-msg2 canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 80px; height: 24px; flex: none; }
+  .think2 { display: flex; align-items: center; gap: 14px; padding: 4px 0; }
+  .think2 canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; width: 156px; height: auto; flex: none; }
+  .think-txt2 { font-size: 14px; font-weight: 700; color: #3d3d3d; } .think-sec2 { font-size: 12px; color: var(--soft); margin-left: 6px; font-variant-numeric: tabular-nums; }
   .cat-dots2 { display: inline-block; width: 1.4em; text-align: left; }
 
   /* ---- 자동 로그인 안내(저장된 비번으로 재검증하는 짧은 순간에만 보임) ---- */
@@ -1118,7 +1123,7 @@
     const body = el("div", "report-body2");
     card.appendChild(body);
     const reload = () => renderDataView("report");
-    body.appendChild(elText("p", "state-msg2", "불러오는 중…"));
+    body.appendChild(pawMsg("불러오는 중"));
     try {
       if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
       if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 사업 원장의 진행 단계가 여기에 프로젝트별로 표시됩니다.")); return; }
@@ -1165,7 +1170,7 @@
     card.appendChild(sectionHead(secNum("newdeals"), secTitle("newdeals"), false, null, null));
     const body = el("div", "report-body2");
     card.appendChild(body); slot.appendChild(card);
-    body.appendChild(elText("p", "state-msg2", "불러오는 중…"));
+    body.appendChild(pawMsg("불러오는 중"));
     try {
       if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
       if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 이번 주 새로 등록된 사업이 여기에 표시됩니다.")); return; }
@@ -2230,7 +2235,7 @@
   }
   function renderCalPlaceholder() {
     const card = calCard("예시");
-    card.appendChild(elText("p", "state-msg2", "사업 캘린더 불러오는 중…"));
+    card.appendChild(pawMsg("사업 캘린더 불러오는 중"));
     return card;
   }
 
@@ -3009,7 +3014,7 @@
     async function render() {
       label.textContent = `${year}년 ${month}월`;
       gridSlot.innerHTML = "";
-      gridSlot.appendChild(elText("p", "state-msg2", "불러오는 중…"));
+      gridSlot.appendChild(pawMsg("불러오는 중"));
       try {
         const [data] = await Promise.all([callBackend("teamCalendar", { year, month }), loadBizOverrides()]);
         if (!data.ok) throw new Error(data.message || data.error || "알 수 없는 오류");
@@ -3367,6 +3372,49 @@
     loadingTimers2.push(setTimeout(tick, 400), setTimeout(blink, 1200));
   }
 
+  // ---- 섹션·캘린더 불러오기: 고양이 발자국 4개가 왼발·오른발 번갈아 찍힘(글자색을 따라가서 어두운 카드에선 밝게) ----
+  const PAW2 = ["..o.o..", "o.o.o.o", "o.....o", "..ooo..", ".ooooo.", ".ooooo.", "..ooo.."];
+  let pawStep2 = 0, pawTimer2 = 0;
+  function drawPaws2() {
+    const list = document.querySelectorAll("canvas.paw2");
+    if (!list.length) { clearInterval(pawTimer2); pawTimer2 = 0; return; }
+    pawStep2 = (pawStep2 + 1) % 7;
+    list.forEach(cv => { const x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height); x.fillStyle = getComputedStyle(cv).color;
+      for (let k = 0; k < Math.min(pawStep2, 4); k++) PAW2.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "o") x.fillRect((k * 11 + i) * 2, ((k % 2 ? 5 : 0) + j) * 2, 2, 2); }); });
+  }
+  function pawMsg(text) {
+    const p = el("p", "state-msg2 paw-msg2"), cv = document.createElement("canvas"); cv.className = "paw2"; cv.width = 80; cv.height = 24;
+    p.append(cv, elText("span", null, text));
+    if (!pawTimer2) pawTimer2 = setInterval(drawPaws2, 320);
+    return p;
+  }
+
+  // ---- AI에게 묻기 대기: 고양이 얼굴이 눈동자를 굴리며 생각 + 말풍선 점 + 단계 문구·경과 초 ----
+  const THINK_BUB2 = ["..oooooooooooooo..", ".o..............o.", "o................o", "o................o", "o................o", ".o..............o.", "..ooooooooooooooo.", "..oo..............", "o................."];
+  function thinkingCat() {
+    const HEAD = LOADING_CAT2.slice(0, 27), S = 2, CW = HEAD[0].length + 20;
+    const box = el("div", "think2"), cv = document.createElement("canvas"); cv.width = CW * S; cv.height = HEAD.length * S;
+    const txt = elText("span", "think-txt2", "분석 중"), sec = elText("span", "think-sec2", "0초"), side = el("div", null); side.append(txt, sec); box.append(cv, side);
+    const x = cv.getContext("2d"), t0 = Date.now(); let f = 0, look = 0, blinkAt = 30;
+    const isEye = (r, c) => HEAD[r][c] === "." && r >= 16 && r <= 22 && c > 4 && c < 27 && !(r === 22 && c >= 15 && c <= 18);
+    const draw = () => {
+      f++; if (f % 14 === 0) look = [0, -1, 0, 1][(f / 14) % 4];
+      const blink = f >= blinkAt && f < blinkAt + 3; if (f >= blinkAt + 3) blinkAt = f + 25 + Math.floor(Math.random() * 20);
+      x.clearRect(0, 0, cv.width, cv.height); x.fillStyle = "#3d3d3d";
+      HEAD.forEach((r, j) => { for (let i = 0; i < r.length; i++) {
+        const eye = isEye(j, i) || (j >= 18 && j <= 20 && ((i >= 11 && i <= 12) || (i >= 20 && i <= 21)));
+        if ((r[i] === "#" && !eye) || (eye && blink && j < 22)) x.fillRect(i * S, j * S, S, S);
+      } });
+      if (!blink) [[10, 19], [11, 20], [12, 21]][look + 1].forEach(c => x.fillRect(c * S, 18 * S, 2 * S, 3 * S));
+      const bx = HEAD[0].length + 1;
+      THINK_BUB2.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "o") x.fillRect((bx + i) * S, (1 + j) * S, S, S); });
+      for (let k = 0; k < 1 + (f >> 2) % 3; k++) x.fillRect((bx + 4 + k * 4) * S, 4 * S, 2 * S, 2 * S);
+      const el2 = (Date.now() - t0) / 1000; txt.textContent = el2 < 6 ? "분석 중" : el2 < 13 ? "계산 중" : "정리 중"; sec.textContent = Math.floor(el2) + "초";
+    };
+    draw(); const timer = setInterval(draw, 110);
+    return { el: box, stop: () => { clearInterval(timer); box.remove(); } };
+  }
+
   function markSectionsDone2() {} // 예전 체크리스트용 — 지금 화면은 섹션별 진행을 보여 주지 않음
 
   function hideLoadingOverlay2() {
@@ -3659,10 +3707,12 @@
     const won = v => (typeof v === "number" ? (v / 1e8).toFixed(2) + "억" : "—");
     const run = async () => {
       const text = q.value.trim(); if (!text) { q.focus(); return; }
-      ask.disabled = true; ask.textContent = "분석 중… (10~20초)";
+      ask.disabled = true; ask.textContent = "분석 중…";
       const card = el("div", "ai-card2"); card.appendChild(elText("p", "ai-qtext2", "Q. " + text)); out.prepend(card);
+      const think = thinkingCat(); card.appendChild(think.el);
       try {
         const res = await callDb("aiAsk", { question: text });
+        think.stop();
         if (!res.ok) { card.appendChild(elText("p", "err2", res.message || res.error)); return; }
         card.appendChild(elText("div", "ai-answer2", res.answer));
         (res.results || []).forEach(r => {
@@ -3681,8 +3731,8 @@
           }
           card.appendChild(det);
         });
-      } catch (err) { card.appendChild(elText("p", "err2", "실패: " + err.message)); }
-      finally { ask.disabled = false; ask.textContent = "질문하기"; }
+      } catch (err) { think.stop(); card.appendChild(elText("p", "err2", "실패: " + err.message)); }
+      finally { think.stop(); ask.disabled = false; ask.textContent = "질문하기"; }
     };
     ask.addEventListener("click", run);
     q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); run(); } });
@@ -4614,7 +4664,7 @@
     section.appendChild(summary);
     const tableWrap = el("div", "data-table-wrap2");
     section.appendChild(tableWrap);
-    tableWrap.appendChild(elText("p", "state-msg2", "불러오는 중…"));
+    tableWrap.appendChild(pawMsg("불러오는 중"));
     let rows;
     try { rows = await loadRows(table, true); } catch (err) {
       tableWrap.innerHTML = ""; tableWrap.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + err.message)); return;
