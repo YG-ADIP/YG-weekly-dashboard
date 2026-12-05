@@ -405,6 +405,12 @@
   /* ---- 로딩 오버레이(진행률 체크리스트) ---- */
   #loadingOverlay { position: fixed; inset: 0; z-index: 500; background: rgba(245,244,241,0.88); display: flex; align-items: center; justify-content: center; transition: opacity .35s ease, visibility 0s linear .35s; }
   #loadingOverlay.hide2 { opacity: 0; visibility: hidden; pointer-events: none; }
+  .cat-loader2 { display: flex; flex-direction: column; align-items: center; }
+  .cat-spin2 { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #dcdad4; border-top-color: #3d3d3d; animation: catSpin2 .8s linear infinite; margin-bottom: 10px; }
+  @keyframes catSpin2 { to { transform: rotate(360deg); } }
+  .cat-loader2 canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; width: 104px; height: auto; }
+  .cat-msg2 { margin-top: 14px; font-size: 14px; font-weight: 700; color: #3d3d3d; letter-spacing: .02em; text-align: center; }
+  .cat-dots2 { display: inline-block; width: 1.4em; text-align: left; }
 
   /* ---- 자동 로그인 안내(저장된 비번으로 재검증하는 짧은 순간에만 보임) ---- */
   #autoLoginOverlay { position: fixed; inset: 0; z-index: 500; background: rgba(245,244,241,0.88); display: flex; align-items: center; justify-content: center; transition: opacity .35s ease, visibility 0s linear .35s; }
@@ -737,14 +743,6 @@
   .ai-answer2 { white-space: pre-wrap; line-height: 1.6; font-size: 14px; margin-bottom: 8px; }
   .ai-basis2 { margin-top: 6px; font-size: 12.5px; } .ai-basis2 summary { cursor: pointer; color: var(--soft); }
   .ai-table2 { font-size: 12px; }
-  .px-loader2 { margin: 4px 0 6px; }
-  .px-stage2 { border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, #2a2a2a 0%, #0b0b0b 70%); display: flex; align-items: center; justify-content: center; padding: 6px 0; }
-  .px-stage2 canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; max-width: 100%; height: auto; }
-  .px-status2 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; }
-  .px-lbl2, .px-dots2 { font-weight: 700; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
-  .px-dots2 { display: inline-block; width: 2.2em; }
-  .px-sec2 { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .px-steps2 { display: flex; gap: 6px; margin-top: 7px; } .px-steps2 i { flex: 1; height: 4px; border-radius: 2px; background: #e5e7eb; } .px-steps2 i.on { background: #111; }
   .multi-top2 { max-width: 360px; margin-bottom: 10px; }
   .multi-rows2 { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .multi-row2 { display: grid; grid-template-columns: 120px 120px 1fr 2fr 36px; gap: 8px; align-items: start; padding: 6px; border-radius: 8px; }
@@ -3323,74 +3321,56 @@
   }
 
   // ============================================================
-  // 로딩 진행률 오버레이 — 7개 섹션이 각자 다른 속도로 채워지는 동안 "뭘 기다리는지"
-  // 체크리스트로 보여줌(로딩이 오래 걸린다는 민원 대응, 시안 검토 후 "오버레이 체크리스트"
-  // 방향으로 확정됨). initGlobalWeeks() 하나가 KPI/팀 AGENDA/트렌드/인사이트 4개 카드를 한 번에
-  // 채우므로 그 작업 하나가 끝나면 체크리스트 4칸이 동시에 켜진다(실제로 그 넷이 같은 순간에
-  // 준비되는 게 맞아서 오해 소지 없음).
+  // 첫 데이터 로딩 화면 — 가운데 픽셀 고양이(눈 깜빡임) + 머리 위 원형 로딩 + "분석 중.. / 확인 중.."
+  // 섹션별 완료 여부는 화면에 보여 주지 않지만, 다른 코드가 부르는 markSectionsDone2는 그대로 둠
   // ============================================================
-  const LOADING_NAME_BY_KEY = { kpi: "KPI 실적", newdeals: "이번 주 신규 사업", agenda: "팀 AGENDA", bizcal: "사업 캘린더", trend: "트렌드 리포트", teamcal: "팀 일정 캘린더" };
-  const LOADING_SECTIONS2 = ["인사이트"].concat(VISIBLE_SECTIONS.map(sec => LOADING_NAME_BY_KEY[sec.key]));
-  const CHECK_SVG2 = '<svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg>';
-  let loadingOverlayEl2 = null;
-  let loadingDoneSet2 = new Set();
+  const LOADING_CAT2 = [".........#............#.........", "........###..........###........", ".......####.........#####.......", ".......#####........#####.......", "......######........#####.......", "......#######......#######......", ".....########......#######......", ".....########......#######......", ".....#########....########......", "....##########....#########.....", "....##########....#########.....", "....#######################.....", "....#######################.....", "....#######################.....", "....#######################.....", "....#######################.....", "....#####....#######...####.....", "....####......#####.....###.....", "....####...##.#####.##..###.....", "....####...##.#####.##..###.....", "....####...##.#####.##..###.....", "....####......#####.....###.....", "....######...###..##...####.....", ".##############################.", "....#######################.....", "....#########################...", ".###..####################......", ".....######################.....", "...##....##############....##...", "..#.......###########...........", ".........###########............", ".........############...........", ".........############...........", "........#############...........", "........#############...........", "........#############...........", ".......###############..........", ".......###############..........", "......################..........", "......################..........", ".....##################.........", ".....##################.........", "....###################.........", "....###################.........", "...#####################........", "...#####################........"];
+  let loadingOverlayEl2 = null, loadingTimers2 = [];
+
+  function paintLoadingCat2(cv, frame) { // 0 뜬 눈 · 1 반쯤 감음 · 2 감은 눈
+    const P = 4, x = cv.getContext("2d");
+    x.clearRect(0, 0, cv.width, cv.height); x.fillStyle = "#3d3d3d";
+    LOADING_CAT2.forEach((row, r) => { for (let c = 0; c < row.length; c++) {
+      const eye = row[c] === "." && r >= 16 && r <= 22 && c > 4 && c < 27 && !(r === 22 && c >= 15 && c <= 18);
+      if (row[c] === "#" || (eye && (frame === 1 ? r < 19 : frame === 2 ? r < 22 : false))) x.fillRect(c * P, r * P, P, P);
+    } });
+  }
 
   function ensureLoadingOverlay2() {
     if (loadingOverlayEl2) return loadingOverlayEl2;
     const overlay = el("div", null);
     overlay.id = "loadingOverlay";
-    const card = el("div", "loading-card2");
-    ["tl", "tr", "bl", "br"].forEach(pos => card.appendChild(el("i", "corner " + pos)));
-    card.appendChild(elText("p", "loading-eyebrow2", "잠시만 기다려 주십시오"));
-    card.appendChild(elText("h3", "loading-title2", "데이터 불러오는 중"));
-    const checklist = el("div", "loading-checklist2");
-    LOADING_SECTIONS2.forEach(name => {
-      const row = el("div", "loading-check-row2");
-      row.dataset.section = name;
-      row.appendChild(el("span", "loading-dot2", CHECK_SVG2));
-      row.appendChild(elText("span", null, name));
-      checklist.appendChild(row);
-    });
-    card.appendChild(checklist);
-    const track = el("div", "loading-track2");
-    const fill = el("div", "loading-fill2");
-    fill.id = "loadingFill2";
-    track.appendChild(fill);
-    card.appendChild(track);
-    const count = elText("div", "loading-count2", `0 / ${LOADING_SECTIONS2.length} 완료`);
-    count.id = "loadingCount2";
-    card.appendChild(count);
-    overlay.appendChild(card);
+    const box = el("div", "cat-loader2");
+    box.appendChild(el("span", "cat-spin2"));
+    const cv = document.createElement("canvas"); cv.width = LOADING_CAT2[0].length * 4; cv.height = LOADING_CAT2.length * 4; box.appendChild(cv);
+    const msg = el("div", "cat-msg2"); msg.append(elText("span", "cat-word2", "분석 중"), elText("span", "cat-dots2", "."));
+    box.appendChild(msg);
+    overlay.appendChild(box);
     document.body.appendChild(overlay);
     loadingOverlayEl2 = overlay;
     return overlay;
   }
 
+  function stopLoadingCat2() { loadingTimers2.forEach(t => clearTimeout(t)); loadingTimers2 = []; }
+
   function showLoadingOverlay2() {
-    loadingDoneSet2 = new Set();
     const overlay = ensureLoadingOverlay2();
     overlay.classList.remove("hide2");
-    overlay.querySelectorAll(".loading-check-row2").forEach(r => r.classList.remove("done2"));
-    document.getElementById("loadingFill2").style.width = "0%";
-    document.getElementById("loadingCount2").textContent = `0 / ${LOADING_SECTIONS2.length} 완료`;
+    stopLoadingCat2();
+    const cv = overlay.querySelector("canvas"), word = overlay.querySelector(".cat-word2"), dots = overlay.querySelector(".cat-dots2");
+    paintLoadingCat2(cv, 0); word.textContent = "분석 중"; dots.textContent = ".";
+    let n = 0;
+    const tick = () => { n++; dots.textContent = ".".repeat(1 + n % 3); if (n % 6 === 0) word.textContent = n % 12 ? "확인 중" : "분석 중"; loadingTimers2.push(setTimeout(tick, 400)); };
+    const blink = () => { const seq = Math.random() < 0.25 ? [1, 2, 1, 0, 1, 2, 1, 0] : [1, 2, 2, 1, 0]; let i = 0;
+      const step = () => { paintLoadingCat2(cv, seq[i]); loadingTimers2.push(setTimeout(++i < seq.length ? step : blink, i < seq.length ? 70 : 2800 + Math.random() * 1600)); };
+      step(); };
+    loadingTimers2.push(setTimeout(tick, 400), setTimeout(blink, 1200));
   }
 
-  function markSectionsDone2(names) {
-    names = names.filter(n => LOADING_SECTIONS2.includes(n)); // 숨긴 섹션은 진행률에서 제외
-    names.forEach(n => loadingDoneSet2.add(n));
-    const done = loadingDoneSet2.size;
-    const pct = Math.round((done / LOADING_SECTIONS2.length) * 100);
-    names.forEach(n => {
-      const row = loadingOverlayEl2 && loadingOverlayEl2.querySelector(`.loading-check-row2[data-section="${n}"]`);
-      if (row) row.classList.add("done2");
-    });
-    const fillEl = document.getElementById("loadingFill2");
-    const countEl = document.getElementById("loadingCount2");
-    if (fillEl) fillEl.style.width = pct + "%";
-    if (countEl) countEl.textContent = `${done} / ${LOADING_SECTIONS2.length} 완료`;
-  }
+  function markSectionsDone2() {} // 예전 체크리스트용 — 지금 화면은 섹션별 진행을 보여 주지 않음
 
   function hideLoadingOverlay2() {
+    stopLoadingCat2();
     if (loadingOverlayEl2) loadingOverlayEl2.classList.add("hide2");
   }
 
@@ -3663,89 +3643,6 @@
   }
   // ---- AI에게 묻기(관리자 모드 전용): 계산은 서버(사업 원장), 해석·답변 정리는 Gemini ----
   const AI_EXAMPLES = ["2027년 확정·미확정 건의 예상매출은 얼마야?", "올해 광고 파트 확정 건 합계와 건수는?", "TREASURE 진행 중 사업 예상매출은?", "올해 실적 반영된 인정 실적은 상반기·하반기 각각 얼마야?"];
-  // ---- AI 질문 대기 화면: 픽셀 애니메이션 3종(로봇 · 막대그래프 · 돋보기) 중 하나를 무작위로(직전과 다르게) ----
-  let PIXEL_LAST = -1;
-  function pixelLoader() {
-    const P = 5, W = 60, H = 32;
-    const C = { w: "#f5f5f5", l: "#bdbdbd", m: "#7a7a7a", d: "#3d3d3d", k: "#000" };
-    const MAP = { "#": C.w, "+": C.l, "-": C.m, "=": C.d, "o": C.k, ".": null };
-    const box = el("div", "px-loader2");
-    const stage = el("div", "px-stage2");
-    const cv = document.createElement("canvas"); cv.width = W * P; cv.height = H * P; stage.appendChild(cv); box.appendChild(stage);
-    const status = el("div", "px-status2"); const lbl = el("span", "px-lbl2"); const dots = el("span", "px-dots2"); const sec = el("span", "px-sec2");
-    const left = el("span", null); left.append(lbl, dots); status.append(left, sec); box.appendChild(status);
-    const steps = el("div", "px-steps2"); const bars = [0, 1, 2].map(() => { const i = el("i", null); steps.appendChild(i); return i; }); box.appendChild(steps);
-    const x = cv.getContext("2d");
-    const px = (cx, cy, col) => { if (!col) return; x.fillStyle = col; x.fillRect(cx * P, cy * P, P, P); };
-    const rect = (cx, cy, w, h, col) => { x.fillStyle = col; x.fillRect(cx * P, cy * P, w * P, h * P); };
-    const sprite = (rows, ox, oy) => rows.forEach((r, j) => [...r].forEach((ch, i) => px(ox + i, oy + j, MAP[ch])));
-    const clear = () => x.clearRect(0, 0, cv.width, cv.height);
-    const BLOCK = ["oooo", "o##o", "o##o", "oooo"];
-    // 시안 1: 계산하는 픽셀 로봇
-    const ROBOT = ["....oooooo....", "...o######o...", "..o########o..", "..o#oo##oo#o..", "..o#oo##oo#o..", "..o########o..", "..o##====##o..", "...o######o...", "....oo##oo....",
-      "..oo++++++oo..", ".o-o++oo++o-o.", ".o-o++++++o-o.", "...o++++++o...", "...o+o..o+o...", "...oo....oo..."];
-    const BLINK = "..o#--##--#o..";
-    const robot = f => {
-      const baseY = 27, chartX = 33, target = [3, 5, 2, 6, 4], total = 20;
-      rect(0, baseY + 1, W, 1, C.d);
-      const placed = Math.min(total, Math.floor((f % 64) / 2.6)); let n = 0;
-      for (let c = 0; c < 5; c++) for (let h = 0; h < target[c]; h++) { if (n++ >= placed) break; sprite(BLOCK, chartX + c * 5, baseY - 2 - h * 4); }
-      const walk = Math.sin(f / 3) > 0 ? 0 : 1, rx = 6 + Math.round(Math.sin(f / 9) * 4);
-      const rows = ROBOT.slice(); if (f % 24 < 2) { rows[3] = BLINK; rows[4] = BLINK; }
-      sprite(rows, rx, baseY - 14 + walk); sprite(BLOCK, rx + 5, baseY - 19 + walk);
-      if (placed >= total && f % 4 < 2) [[chartX + 24, 3], [chartX + 1, 6], [chartX + 13, 2]].forEach(([a, b]) => { px(a, b, C.w); px(a - 1, b, C.l); px(a + 1, b, C.l); px(a, b - 1, C.l); px(a, b + 1, C.l); });
-    };
-    // 시안 2: 8비트 막대그래프
-    const STAR = [".+.", "+#+", ".+."];
-    const chart = f => {
-      const n = 9, bw = 4, gap = 2, ox = Math.floor((W - (n * bw + (n - 1) * gap)) / 2), baseY = 28;
-      for (let y = 6; y < baseY; y += 6) for (let xx = 2; xx < W - 2; xx += 2) px(xx, y, "#2b2b2b");
-      rect(2, baseY, W - 4, 1, C.m);
-      for (let i = 0; i < n; i++) {
-        const hh = Math.round((4 + Math.round((Math.sin(f / 4 + i * 0.7) + 1) * 0.5 * 18)) / 2) * 2;
-        rect(ox + i * (bw + gap), baseY - hh, bw, hh, i % 2 ? C.l : C.w);
-        rect(ox + i * (bw + gap) + bw - 1, baseY - hh, 1, hh, C.m);
-        rect(ox + i * (bw + gap), baseY - hh, bw, 1, C.w);
-      }
-      const sx = Math.round((f * 1.5) % (W + 6) - 3), sy = 3 + Math.round(Math.sin(f / 5) * 2);
-      sprite(STAR, sx, sy); px(sx - 2, sy + 1, C.m); px(sx - 4, sy + 1, C.d);
-    };
-    // 시안 3: 픽셀 돋보기 탐색
-    const LENS = ["....ooooooo......", "...o+++++++o.....", "..o+.......+o....", ".o+.........+o...", ".o+.........+o...", ".o+.........+o...", ".o+.........+o...", ".o+.........+o...",
-      "..o+.......+o....", "...o+++++++o.....", "....ooooooo=o....", "...........o=o...", "............o=o..", ".............o=o.", "..............oo."];
-    const HITS = new Set(["1,1", "3,2", "0,3", "4,4", "2,5", "4,1", "1,4"]);
-    const lens = f => {
-      const tx = 4, ty = 4, cw = 9, ch = 4, cols = 5, rows = 6, path = f % 120;
-      const lx = tx + Math.round((Math.sin(path / 19) + 1) / 2 * (cols * cw - 14)) - 2, ly = ty - 2 + Math.round((Math.cos(path / 13) + 1) / 2 * (rows * ch - 10));
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const x0 = tx + c * cw, y0 = ty + r * ch, near = Math.abs(x0 + 4 - (lx + 7)) < 7 && Math.abs(y0 + 1 - (ly + 5)) < 5, hit = HITS.has(c + "," + r);
-        rect(x0, y0, cw - 1, ch - 1, r === 0 ? C.m : hit && near ? C.w : near ? "#5a5a5a" : "#262626");
-        if (hit && near) rect(x0 + 1, y0 + 1, cw - 3, 1, C.k);
-        else if (r > 0) rect(x0 + 1, y0 + 1, Math.max(2, (c * 3 + r) % (cw - 3)), 1, near ? C.l : "#3a3a3a");
-      }
-      sprite(LENS, lx, ly);
-      const found = [...HITS].filter(h => { const [c, r] = h.split(",").map(Number); return f % 120 > (c + r) * 6; }).length;
-      for (let i = 0; i < found; i++) rect(W - 9, ty + 21 - i * 3, 5, 2, C.w);
-      rect(W - 11, ty, 1, rows * ch - 1, C.d);
-    };
-    const kinds = [robot, chart, lens];
-    let k = Math.floor(Math.random() * kinds.length); if (k === PIXEL_LAST) k = (k + 1) % kinds.length; PIXEL_LAST = k;
-    box.dataset.kind = ["robot", "chart", "lens"][k];
-    const STEPS = ["질문 해석 중", "사업 원장 계산 중", "답변 정리 중"];
-    const t0 = performance.now(); let last = 0, f = 0, raf = 0, alive = true;
-    const loop = now => {
-      if (!alive) return;
-      if (now - last > 115) {
-        last = now; f++; clear(); kinds[k](f);
-        const el2 = (now - t0) / 1000, st = el2 < 4 ? 0 : el2 < 10 ? 1 : 2; // 서버가 단계를 따로 알려 주지 않으므로 대기 시간에 맞춰 넘김
-        lbl.textContent = STEPS[st]; dots.textContent = ".".repeat(1 + (f >> 2) % 3); sec.textContent = Math.floor(el2) + "초";
-        bars.forEach((b, i) => b.classList.toggle("on", i <= st));
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return { el: box, stop: () => { alive = false; cancelAnimationFrame(raf); box.remove(); } };
-  }
   function openAiAsk() {
     if (!isAdminMode()) { alert("관리자 모드에서만 쓸 수 있습니다."); return; }
     const m = openModal("AI에게 묻기 (관리자 · Gemini)", true, true);
@@ -3762,12 +3659,10 @@
     const won = v => (typeof v === "number" ? (v / 1e8).toFixed(2) + "억" : "—");
     const run = async () => {
       const text = q.value.trim(); if (!text) { q.focus(); return; }
-      ask.disabled = true; ask.textContent = "분석 중…";
+      ask.disabled = true; ask.textContent = "분석 중… (10~20초)";
       const card = el("div", "ai-card2"); card.appendChild(elText("p", "ai-qtext2", "Q. " + text)); out.prepend(card);
-      const loader = pixelLoader(); card.appendChild(loader.el);
       try {
         const res = await callDb("aiAsk", { question: text });
-        loader.stop();
         if (!res.ok) { card.appendChild(elText("p", "err2", res.message || res.error)); return; }
         card.appendChild(elText("div", "ai-answer2", res.answer));
         (res.results || []).forEach(r => {
@@ -3786,8 +3681,8 @@
           }
           card.appendChild(det);
         });
-      } catch (err) { loader.stop(); card.appendChild(elText("p", "err2", "실패: " + err.message)); }
-      finally { loader.stop(); ask.disabled = false; ask.textContent = "질문하기"; }
+      } catch (err) { card.appendChild(elText("p", "err2", "실패: " + err.message)); }
+      finally { ask.disabled = false; ask.textContent = "질문하기"; }
     };
     ask.addEventListener("click", run);
     q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); run(); } });
