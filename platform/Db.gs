@@ -2291,8 +2291,8 @@ function dbSetBisFolder_(input, user) {
 var MASTER_GROUP = { 'BM': 'BABYMONSTER', 'TR': 'TREASURE', 'WN': 'WINNER', 'BB': 'BIGBANG', 'YG': '기타', 'BP': '기타' };
 
 function dbApi(action, password, user, payloadJson) {
-  var pw = getPassword_();
-  if (!pw || password !== pw) return JSON.stringify({ ok: false, error: 'unauthorized' });
+  var pwDenied = checkTeamPassword_(password);
+  if (pwDenied) return JSON.stringify(pwDenied);
   var payload = {};
   try { payload = JSON.parse(payloadJson || '{}') || {}; } catch (e) { payload = {}; }
   user = cleanText_(user, 20, '(이름 없음)');
