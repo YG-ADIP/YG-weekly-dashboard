@@ -77,6 +77,8 @@ var DB_TABLES = {
       { key: 'newHide', label: '신규 라벨 숨김', type: 'auto' },
       // 관리자가 플랫폼에서 직접 고친 BIS 갱신 칸(쉼표 구분) — 다음 BIS 업로드가 덮어쓰지 않음
       { key: 'bisLock', label: 'BIS 고정 칸', type: 'auto' },
+      // 등록자(2026-12) — 처음 저장한 사람(화면 입력·엑셀·BIS 업로드). 예전 건은 변경로그의 첫 '추가' 기록으로 채움
+      { key: 'createdBy', label: '등록자', type: 'auto' },
     ],
   },
   kpiGoals: {
@@ -208,7 +210,7 @@ var DEFAULT_CODES = {
     WINNER: ['강승윤', '이승훈', '김진우', '송민호'],
     BIGBANG: ['지드래곤', '태양', '대성'],
   },
-  ctypes: ['신규계약', '재계약', '추가계약'],
+  ctypes: ['신규계약', '재계약', '추가계약', '권역확장', '소재연장'],
   ckinds: ['광고', '행사', '화보', 'SNS 시딩', 'PPL', 'MG', '로열티', '라이선스', '전시', '기타'],
   items: ['뷰티', '패션', '식품', '게임', '전자기기', '휴대기기', '건기식/제약', '금융', '기타'],
   currencies: ['KRW', 'USD', 'CNY', 'JPY', 'EUR', 'HKD', 'TWD'],
@@ -610,6 +612,7 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin, allowBlank) {
       rec.source = existing ? existing.source : (copyOf ? '화면 입력(복사: ' + copyOf + ')' : (input.source || '화면 입력'));
       rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, copyOf);
       rec.createdAt = existing ? (existing.createdAt || '') : nowStamp_();
+      rec.createdBy = existing ? (existing.createdBy || '') : (user || '(이름 없음)');
       if (!isAdmin) { // 실적 인정 기준·확정 금액은 관리자만
         rec.kpiBasis = existing ? (existing.kpiBasis || '') : '';
         rec.kpiFixedKrw = existing ? existing.kpiFixedKrw : '';
@@ -1102,7 +1105,7 @@ function dbImport_(key, rawRows, user, commit, opts) {
       if (status === 'new') {
         rec.id = nextId_(key, rec, seq);
         rec.source = srcNew || '엑셀 업로드 (' + nowStamp_().slice(0, 10) + ')';
-        if (key === 'deals') { rec.dupCheck = suspect; rec.createdAt = nowStamp_(); }
+        if (key === 'deals') { rec.dupCheck = suspect; rec.createdAt = nowStamp_(); rec.createdBy = user; }
         // 엑셀로 들어온 사업은 '오늘 단계가 바뀐 것'이 아니므로 엑셀의 확정/불발일을 단계 변경일로 씀(없으면 빈칸)
         if (key === 'deals') { rec.stageDate = rec.decidedDate || ''; applyFlag(rec); computeDeal_(rec, fxRows); }
         rec.updatedBy = user; rec.updatedAt = nowStamp_();
@@ -1938,6 +1941,46 @@ function startPlatform_(user) {
   return report; // 기존 시트 가져오기는 2026-11 삭제(모든 데이터는 플랫폼에서 직접 입력)
 }
 
+// 등록자(2026-12): 기존 사업은 변경로그에서 가장 이른 '추가' 기록의 작성자로 한 번 채움(기록이 없는 예전 건은 빈칸)
+function ensureCreatedByV1_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CREATED_BY_V1') === '1' || !dbReady_()) return;
+  withLock_(function () {
+    if (props.getProperty('CREATED_BY_V1') === '1') return;
+    var first = {};
+    readTable_('log').forEach(function (l) {
+      if ((l.table !== DB_TABLES.deals.sheet && l.table !== 'deals') || !/추가/.test(l.action || '')) return;
+      var at = String(l.at);
+      if (!first[l.recordId] || at < first[l.recordId].at) first[l.recordId] = { at: at, user: String(l.user || '') };
+    });
+    var sh = dbSpreadsheet_().getSheetByName(DB_TABLES.deals.sheet);
+    readTable_('deals').forEach(function (d) {
+      if (d.createdBy || !first[d.id] || !first[d.id].user) return;
+      d.createdBy = first[d.id].user;
+      var row = recordToRow_('deals', d);
+      sh.getRange(d._row, 1, 1, row.length).setValues([row]);
+    });
+    props.setProperty('CREATED_BY_V1', '1');
+  });
+}
+
+// 계약유형 기본 목록 확대(2026-12): 관리자가 저장해 둔 목록이 있으면 권역확장·소재연장을 한 번만 덧붙임(설정 변경 이력에 남음)
+function ensureCtypesV2_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CTYPES_V2') === '1') return;
+  var c = cfg_();
+  var saved = (c.codes || {}).ctypes;
+  if (saved && saved.length) {
+    var add = ['권역확장', '소재연장'].filter(function (x) { return saved.indexOf(x) < 0; });
+    if (add.length) {
+      var conf = JSON.parse(JSON.stringify(c));
+      conf.codes.ctypes = saved.concat(add);
+      saveConfig_(conf, '시스템', '계약유형 목록에 ' + add.join('·') + ' 추가(1회 자동)');
+    }
+  }
+  props.setProperty('CTYPES_V2', '1');
+}
+
 // 진행 단계 체계 변경(2026-11): 예전 단계 이름으로 저장된 사업을 새 단계로 한 번 변환
 function ensureCreatedAtV1_() {
   var props = PropertiesService.getScriptProperties();
@@ -2291,8 +2334,8 @@ function dbSetBisFolder_(input, user) {
 var MASTER_GROUP = { 'BM': 'BABYMONSTER', 'TR': 'TREASURE', 'WN': 'WINNER', 'BB': 'BIGBANG', 'YG': '기타', 'BP': '기타' };
 
 function dbApi(action, password, user, payloadJson) {
-  var pw = getPassword_();
-  if (!pw || password !== pw) return JSON.stringify({ ok: false, error: 'unauthorized' });
+  var pwDenied = checkTeamPassword_(password);
+  if (pwDenied) return JSON.stringify(pwDenied);
   var payload = {};
   try { payload = JSON.parse(payloadJson || '{}') || {}; } catch (e) { payload = {}; }
   user = cleanText_(user, 20, '(이름 없음)');
@@ -2301,6 +2344,8 @@ function dbApi(action, password, user, payloadJson) {
   var isAdmin = !adminDenied;
   try { ensureStagesV2_(); } catch (e) {} // 진행 단계 체계 변경 — 한 번만
   try { ensureCreatedAtV1_(); } catch (e) {} // 기존 건 등록일시 채우기 — 한 번만
+  try { ensureCreatedByV1_(); } catch (e) {} // 기존 건 등록자 채우기 — 한 번만
+  try { ensureCtypesV2_(); } catch (e) {} // 계약유형 목록에 권역확장·소재연장 추가 — 한 번만
   var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
   var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };

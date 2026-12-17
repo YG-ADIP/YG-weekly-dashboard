@@ -584,6 +584,16 @@
   .err2 { color: var(--bad); }
   .form-actions2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline); }
   .form-meta2 { margin-left: auto; font-size: 11px; color: var(--faint); }
+  /* 플랫폼 가운데 팝업(확인·사유 입력) — 브라우저 기본 팝업 대체 */
+  .modal-box2.ui-dialog2 { max-width: 440px; }
+  .modal-back2.ui-back2 { align-items: center; z-index: 700; }
+  .ui-msg2 { white-space: pre-line; line-height: 1.6; }
+  .ui-reason2 { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  .ui-reason2 textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+  .ui-reason2 textarea.err-input2 { border-color: var(--bad); }
+  .ui-err2 { min-height: 1em; margin: 4px 0 0; font-size: 12px; }
+  .data-table2 td.stage-cell2 { min-width: 150px; }
+  .stage-cell2 .stage-sel2 { width: 100%; min-width: 140px; max-width: 180px; }
   .import-sum2 { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   .import-pill2 { font-size: 12px; padding: 4px 12px; border: 1px solid var(--hairline); }
   .import-pill2.new2 { border-color: var(--good); color: var(--good); }
@@ -962,6 +972,8 @@
     /* 입력·수정 창: 화면 전체 + [저장] 버튼 아래 고정, 글자 16px(아이폰 자동 확대 방지) */
     .modal-back2 { padding: 0 !important; align-items: stretch; }
     .modal-box2, .modal-box2.wide2 { max-width: none !important; min-height: 100%; border-radius: 0 !important; border: none; }
+    .modal-back2.ui-back2 { align-items: center; padding: 16px !important; }
+    .modal-back2 .modal-box2.ui-dialog2 { min-height: 0; max-width: calc(100% - 32px) !important; border-radius: 14px !important; margin: auto; }
     .modal-head2 { position: sticky; top: 0; z-index: 6; background: #fff; }
     .modal-body2 { padding: 14px 14px 0; }
     .form-grid2 { grid-template-columns: minmax(0, 1fr) !important; }
@@ -1246,39 +1258,92 @@
     return w;
   }
   // 보고 진행 현황: 진행 단계를 표에서 바로 변경(즉시 저장 = 사업 원장과 같은 데이터)
-  function stageSelectCell(r, onSaved) {
-    const sel = document.createElement("select"); sel.className = "stage-sel2"; sel.title = "진행 단계 — 고르면 바로 저장";
+  function stageSelectCell(r, onSaved, opts) {
+    const confirmAll = !!(opts && opts.confirmAll); // 사업 원장 표: 어떤 단계로 바꾸든 적용 전 확인
+    const sel = document.createElement("select"); sel.className = "stage-sel2"; sel.title = confirmAll ? "진행 단계 — 고른 뒤 확인 창에서 [적용]" : "진행 단계 — 고르면 바로 저장";
     codeNames("stages").forEach(n => sel.appendChild(new Option(n, n)));
     if (r.stage && !codeNames("stages").includes(r.stage)) sel.appendChild(new Option(r.stage + " (목록에 없음)", r.stage));
     sel.value = r.stage || "";
     sel.addEventListener("click", e => e.stopPropagation());
     sel.addEventListener("change", async e => {
       e.stopPropagation();
-      if (!COLLAB.user) { sel.value = r.stage || ""; openUserPicker(false); return; }
+      const undo = () => { sel.value = r.stage || ""; };
+      if (!COLLAB.user) { undo(); openUserPicker(false); return; }
       const v = sel.value, kind = stageKind(v), patch = { stage: v };
-      if (kind === "확정" && !confirm(`'${v}'(확정)로 바꾸시겠습니까?\n확정 건은 보고 진행 현황에서 빠지고, 사업 원장·대시보드 KPI에서 관리됩니다(실적 반영은 관리자 승인 대기중으로 시작).`)) { sel.value = r.stage || ""; return; }
-      if (kind === "종료") {
+      const who = r.brand || r.id || "이 사업";
+      const from = r.stage ? `'${r.stage}' → ` : "";
+      if (kind === "확정") {
+        const ok = await uiConfirm("진행 단계 변경", `${who}: ${from}'${v}'(확정)로 바꾸시겠습니까?\n확정 건은 보고 진행 현황에서 빠지고, 사업 원장·대시보드 KPI에서 관리됩니다(실적 반영은 관리자 승인 대기중으로 시작).`, "적용");
+        if (!ok) { undo(); return; }
+      } else if (kind === "종료") {
         const must = /불발/.test(v); // 불발은 사유 필수(사업 원장 규칙과 동일), 보류는 선택
-        let why = r.reason || "";
-        for (;;) {
-          const ans = prompt(must ? `'${v}'(으)로 바꿉니다. 불발 사유를 입력하십시오(필수).` : `'${v}'(으)로 바꿉니다. 사유를 입력하십시오(비워 두어도 저장됩니다).`, why);
-          if (ans === null) { sel.value = r.stage || ""; return; }
-          why = ans.trim();
-          if (!must || why) break;
-          alert("진행 불발은 사유를 입력해야 저장됩니다.");
-        }
+        const why = await uiReason({
+          title: `진행 단계 변경 — ${v}`,
+          message: `${who}: ${from}'${v}'(으)로 바꿉니다.`,
+          label: must ? "불발 사유 (필수)" : "사유 (선택 — 비워 두어도 저장됩니다)",
+          required: must, value: r.reason || "",
+        });
+        if (why === null) { undo(); return; }
         patch.reason = why;
+      } else if (confirmAll) {
+        const ok = await uiConfirm("진행 단계 변경", `${who}: ${from}'${v}'(으)로 바꾸시겠습니까?`, "적용");
+        if (!ok) { undo(); return; }
       }
       sel.disabled = true;
       const rec = Object.assign({}, r, patch); delete rec._row;
       const res = await callDb("save", { table: "deals", record: rec, baseUpdatedAt: r.updatedAt });
       sel.disabled = false;
-      if (!res.ok) { alert("저장하지 못했습니다: " + (res.message || (res.errors || []).join(", ") || res.error)); sel.value = r.stage || ""; return; }
+      if (!res.ok) { undo(); await uiAlert("저장하지 못했습니다", res.message || (res.errors || []).join(", ") || res.error); return; }
       Object.assign(r, res.record); COLLAB.dashDirty = true;
-      if (res.approvalReset) alert("KPI 관련 내용이 바뀌어 실적 반영이 꺼졌습니다(OFF). 관리자가 다시 켜야 실적에 집계됩니다.");
+      if (res.approvalReset) await uiAlert("실적 반영 해제", "KPI 관련 내용이 바뀌어 실적 반영이 꺼졌습니다(OFF). 관리자가 다시 켜야 실적에 집계됩니다.");
       if (onSaved) onSaved(r);
     });
     return sel;
+  }
+  // 플랫폼 가운데 팝업(브라우저 기본 confirm/prompt/alert 대신) — 결과는 Promise로
+  function uiDialog(title, message, build) {
+    return new Promise(resolve => {
+      let done = false;
+      const finish = v => { if (done) return; done = true; m.close(); resolve(v); };
+      const m = openModal(title, true, false, () => { if (!done) { done = true; resolve(null); } });
+      m.box.classList.add("ui-dialog2"); m.back.classList.add("ui-back2");
+      if (message) m.body.appendChild(elText("p", "modal-desc2 ui-msg2", message));
+      build(m, finish);
+    });
+  }
+  function uiButtons(m, defs) {
+    const row = el("div", "form-actions2");
+    defs.forEach(([label, cls, fn]) => { const b = elText("button", cls, label); b.type = "button"; b.addEventListener("click", fn); row.appendChild(b); });
+    m.body.appendChild(row);
+    return row;
+  }
+  function uiConfirm(title, message, okLabel) {
+    return uiDialog(title, message, (m, finish) => {
+      const row = uiButtons(m, [[okLabel || "확인", "btn-primary2", () => finish(true)], ["취소", "btn-line2", () => finish(false)]]);
+      row.querySelector(".btn-primary2").focus();
+    }).then(v => v === true);
+  }
+  function uiAlert(title, message) {
+    return uiDialog(title, message, (m, finish) => { uiButtons(m, [["확인", "btn-primary2", () => finish(true)]]); m.body.querySelector(".btn-primary2").focus(); });
+  }
+  // 사유 입력 팝업: 저장 → 입력값(공백 정리), 취소·× → null. required면 빈칸 저장 불가(팝업 안에서 안내)
+  function uiReason({ title, message, label, required, value }) {
+    return uiDialog(title, message, (m, finish) => {
+      const wrap = el("label", "form-field2 ui-reason2");
+      wrap.appendChild(elText("span", "form-label2", label || "사유"));
+      const ta = document.createElement("textarea"); ta.rows = 3; ta.value = value || ""; ta.maxLength = 300;
+      wrap.appendChild(ta);
+      const err = elText("p", "err2 ui-err2", "");
+      m.body.append(wrap, err);
+      const save = () => {
+        const v = ta.value.trim();
+        if (required && !v) { err.textContent = "진행 불발은 사유를 입력해야 저장됩니다."; ta.classList.add("err-input2"); ta.focus(); return; }
+        finish(v);
+      };
+      uiButtons(m, [["저장", "btn-primary2", save], ["취소", "btn-line2", () => finish(null)]]);
+      ta.addEventListener("input", () => { err.textContent = ""; ta.classList.remove("err-input2"); });
+      setTimeout(() => ta.focus(), 0);
+    });
   }
   function renderReport(body, rows, slot, past) {
     body.innerHTML = "";
@@ -3531,18 +3596,22 @@
     log: ["at", "user", "table", "recordId", "action", "field", "before", "after"],
   };
   // 수정일시는 관리자 모드에서만 보임(2026-12) — 팀원 화면에서는 열을 뺌
-  function listCols(table) { return LIST_COLS[table].filter(k => k !== "updatedAt" || isAdminMode()); }
+  function listCols(table) {
+    const cols = LIST_COLS[table].filter(k => k !== "updatedAt" || isAdminMode());
+    if (table === "deals" && isAdminMode()) cols.splice(cols.indexOf("kpiWhen"), 0, "createdBy", "updatedBy"); // 관리자 모드: 등록자·최종 수정자(2026-12)
+    return cols;
+  }
   // 사업 원장 입력 양식 묶음
   // 사업 원장 입력 양식: 꼭 필요한 칸만 먼저 보이고, 나머지는 [추가 정보]에 접어 둠. 자동 계산 칸은 맨 위 한 줄 요약.
   const DEAL_CORE_GROUPS = [
-    ["어떤 사업입니까?", ["part", "group", "artist", "brand", "ckind", "name"]],
+    ["어떤 사업입니까?", ["part", "group", "artist", "brand", "ctype", "ckind", "name"]], // 계약유형(신규·재계약·권역확장·소재연장 등)은 기본 입력(2026-12)
     ["진행 단계", ["stage", "reason"]], // '다음 할 일' 선택 칸은 2026-12 삭제(데이터는 DB에 그대로)
     ["금액 · 계약 기간", ["cur", "amount", "startDate", "endDate"]],
     ["입금 (회계 확인 후 입력)", ["paidKrw", "paidDate"]],
     ["비고", ["note"]],
   ];
   // 사업명은 필수가 아니므로 [추가 정보]로. KPI 기준연도·인정 반기는 'KPI 인정 시기' 칸(관리자·작성자)에서.
-  const DEAL_EXTRA_KEYS = ["ctype", "item", "country", "cond", "shortDate", "decidedDate", "startStatus", "endStatus", "months", "owner"];
+  const DEAL_EXTRA_KEYS = ["item", "country", "cond", "shortDate", "decidedDate", "startStatus", "endStatus", "months", "owner"];
   // 진행 단계 구분(가중치 아님): 진행 중 / 확정 / 종료(불발·보류)
   function stageKind(name) { const w = stageWeight(name); return w >= 100 ? "확정" : w <= 0 ? "종료" : "진행 중"; }
   // 통화·금액 입력 요청: '총괄님 승인 완료'(예전 최종 압축) 이후 단계와 확정 단계 — 저장은 막지 않고 '확인 필요'로 안내
@@ -4873,7 +4942,10 @@
     if (table === "log" || (table === "members" && isAdminMode())) hr.appendChild(elText("th", null, ""));
     thead.appendChild(hr); t.appendChild(thead);
     const tbody = el("tbody", null);
-    const sorted = list.slice().sort((a, b) => String(b.updatedAt || b.at || b.recordedAt || "").localeCompare(String(a.updatedAt || a.at || a.recordedAt || "")));
+    const byTime = (a, b) => String(b.updatedAt || b.at || b.recordedAt || "").localeCompare(String(a.updatedAt || a.at || a.recordedAt || ""));
+    // 사업 원장: 진행 중(확정·불발·보류 전) 건을 항상 맨 위로, 그 안과 나머지는 최근 업데이트 순(2026-12)
+    const activeFirst = (a, b) => (stageKind(b.stage) === "진행 중") - (stageKind(a.stage) === "진행 중");
+    const sorted = list.slice().sort(table === "deals" ? (a, b) => activeFirst(a, b) || byTime(a, b) : byTime);
     sorted.slice(0, 500).forEach(r => {
       const tr = el("tr", canEdit(table) ? "clickable2" : null);
       if (r.id) tr.title = "ID " + r.id;
@@ -4895,6 +4967,13 @@
       listCols(table).forEach(k => {
         if (k === "todo") { const td = el("td", "todo-cell2"); todoChips(td, dealTodos(r)); tr.appendChild(td); return; }
         if (table === "deals" && k === "approval") { const td = el("td", "count-cell2"); countCell(td, r); tr.appendChild(td); return; }
+        if (table === "deals" && k === "stage" && canEdit(table)) { // 사업 원장에서도 진행 단계를 바로 변경(적용 전 확인 창)
+          const td = el("td", "stage-cell2");
+          if (r.stage) td.dataset.weight = String(((COLLAB.meta.codes.stages.find(s => s.name === r.stage) || {}).weight) || 0);
+          td.addEventListener("click", e => e.stopPropagation());
+          td.appendChild(stageSelectCell(r, () => renderDataView(COLLAB.view), { confirmAll: true }));
+          tr.appendChild(td); return;
+        }
         if (table === "deals" && VIRTUAL_COLS[k]) { const td = el("td", "v-" + k + "2"); if (k === "kpiWhen" && COLLAB.user) td.dataset.editable = "1"; if (k === "counted" && pendOf(r)) td.classList.add("stale2"); dealVirtualCell(td, k, r); tr.appendChild(td); return; }
         const td = elText("td", ["content", "before", "after", "name"].includes(k) ? "long2" : null, cellText(table, k, r[k]));
         if (table === "deals" && k === "brand" && isNewDeal(r)) td.prepend(newBadge(r));
@@ -4942,10 +5021,18 @@
   }
 
   // ---------------- 입력 양식 ----------------
+  // 새 사업의 파트 기본값: 팀원 명단에 등록된 내 파트(광고/IP 목록에 있을 때), 없으면 '광고' — 양식에서 직접 바꿀 수 있음
+  function myDefaultPart() {
+    const me = ((COLLAB.meta && COLLAB.meta.members) || []).find(m => m.name === COLLAB.user);
+    const parts = codeNames("parts");
+    const mine = me && String(me.part || "").trim();
+    if (mine) { const hit = parts.find(p => p === mine) || parts.find(p => mine.toUpperCase().includes(String(p).toUpperCase())); if (hit) return hit; }
+    return parts.includes("광고") ? "광고" : (parts[0] || "광고");
+  }
   function newRecordDefaults(table) {
     const f = defaultFilters(table);
     const year = COLLAB.meta.operatingYear || COLLAB.meta.year;
-    if (table === "deals") return { part: "광고", year, stage: codeNames("stages")[0], cur: "KRW", ctype: "신규계약" };
+    if (table === "deals") return { part: myDefaultPart(), year, stage: codeNames("stages")[0], cur: "KRW", ctype: "신규계약" };
     const ww = currentWriteWeek();
     if (table === "agenda") return { year: ww ? ww.year : year, week: ww ? ww.key : (f.week || COLLAB.meta.currentWeek), kind: "WIN" };
     if (table === "trend") return { year: ww ? ww.year : year, week: ww ? ww.key : (f.week || COLLAB.meta.currentWeek), kind: "외부" };
@@ -5504,7 +5591,7 @@
       });
       actions.appendChild(del);
     }
-    if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", isAdminMode() ? `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "") : `최종 수정: ${rec.updatedBy || "-"}`)); // 수정일시는 관리자만
+    if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", isAdminMode() ? (table === "deals" ? `등록: ${rec.createdBy || "-"}` + (rec.createdAt ? ` · ${rec.createdAt}` : "") + " / " : "") + `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "") : `최종 수정: ${rec.updatedBy || "-"}`)); // 수정일시는 관리자만
     m.body.appendChild(actions);
     save.addEventListener("click", async () => {
       if (!COLLAB.user) { openUserPicker(false); return; }

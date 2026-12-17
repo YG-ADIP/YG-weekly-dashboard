@@ -58,6 +58,8 @@ var CONFIG_HISTORY_INDEX_PROP = 'PLATFORM_CONFIG_HISTORY'; // [{key, at, by, mem
 var CONFIG_HISTORY_MAX = 20;
 var ADMIN_MAX_FAILS = 5;     // 관리자 비밀번호 연속 실패 허용 횟수
 var ADMIN_LOCK_MINUTES = 30; // 초과 시 잠금 시간(분)
+var TEAM_MAX_FAILS = 10;      // 팀 공통 비밀번호: 10분 안에 이 횟수만큼 틀리면
+var TEAM_LOCK_MINUTES = 10;   // 이 시간(분) 동안 대시보드 입장·데이터 조회 차단
 
 var CFG_CACHE_ = null;    // 한 번 실행 안에서 설정을 여러 번 읽지 않게 보관
 var CFG_OVERRIDE_ = null; // 연결 테스트 때 "저장 전 입력값"으로 잠시 바꿔 끼우는 용도
@@ -230,11 +232,13 @@ function jsonOutput_(obj) {
 // ============================================================
 // 진입점
 // ============================================================
-// section 파라미터가 있으면 기존 JSON API(구 GitHub 화면용), 없으면 HTML 화면(대시보드 / ?page=admin 설정).
+// HTML 화면(대시보드 / ?page=admin 설정)만 제공.
+// 보안: 예전 GitHub 화면용 JSON API(?section=...&password=...)는 비밀번호가 주소(URL)에 실려
+// 방문 기록·네트워크 기록에 남을 수 있어 막았다. 지금 화면은 google.script.run(api/apiBatch/dbApi)만 쓴다.
 function doGet(e) {
   var params = (e && e.parameter) || {};
-  if (!params.section) return renderPage_(params);
-  return jsonOutput_(handleApi_(params));
+  if (params.section) return jsonOutput_({ ok: false, error: 'gone', message: '이 주소 방식(?section=)은 보안상 더 이상 지원하지 않습니다. 대시보드 화면으로 접속해 주십시오.' });
+  return renderPage_(params);
 }
 
 function renderPage_(params) {
@@ -266,12 +270,14 @@ var BATCHABLE_SECTIONS = { kpi: 1, insight: 1, agenda: 1, trend: 1, businessCale
 function apiBatch(password, requestsJson) {
   var reqs = [];
   try { reqs = JSON.parse(requestsJson || '[]') || []; } catch (e) { reqs = []; }
+  // 비밀번호는 묶음당 한 번만 확인(틀린 묶음 하나가 실패 횟수를 여러 번 올리지 않게) — 거절이면 요청 수만큼 같은 오류
+  var denied = checkTeamPassword_(password);
+  if (denied) return JSON.stringify(reqs.slice(0, 30).map(function () { return denied; }));
   var out = reqs.slice(0, 30).map(function (r) {
     var params = (r && r.params) || {};
     params.section = r && r.section;
-    params.password = password;
     if (!BATCHABLE_SECTIONS[params.section]) return { ok: false, error: 'not_batchable' };
-    try { return handleApi_(params); } catch (err) { return { ok: false, error: 'server_error', message: String(err && err.message || err) }; }
+    try { return handleApiChecked_(params); } catch (err) { return { ok: false, error: 'server_error', message: String(err && err.message || err) }; }
   });
   return JSON.stringify(out);
 }
@@ -284,8 +290,13 @@ function waitLockOrBusy_(lock, ms) {
 
 var FRESH_DONE_ = false;
 function handleApi_(params) {
-  var pw = getPassword_();
-  if (!pw || params.password !== pw) return { ok: false, error: 'unauthorized' };
+  var denied = checkTeamPassword_(params.password);
+  if (denied) return denied;
+  return handleApiChecked_(params);
+}
+
+// 비밀번호 확인을 마친 뒤의 처리(apiBatch는 묶음 앞에서 한 번 확인하고 바로 여기로)
+function handleApiChecked_(params) {
   if (params.fresh && !FRESH_DONE_) { FRESH_DONE_ = true; try { if (dbReady_()) bumpDbVer_(); } catch (e) {} } // [새로고침] — 표 캐시 비우고 최신 값
   var viewYear = parseInt(params.viewYear, 10);
   if (viewYear >= 2000 && viewYear <= 2100 && viewYear !== cfg_().general.year) {
@@ -326,6 +337,28 @@ function handleApiInner_(params) {
     if (err && err.busy) return { ok: false, error: 'busy', message: String(err.message).replace(/^BUSY:\s*/, '') };
     return { ok: false, error: 'server_error', message: String(err) };
   }
+}
+
+// 팀 공통 비밀번호 확인(api·apiBatch·dbApi 공용). 통과하면 null, 아니면 오류 객체.
+// 무작위 대입 방지: 10분 안에 10회 틀리면 10분 동안 입장 차단(잠긴 동안은 맞는 비밀번호도 거절).
+// 맞게 입력해도 실패 횟수는 지우지 않는다 — 접속 중인 팀원의 정상 요청이 공격 시도 횟수를 매번 초기화하지 않도록.
+function checkTeamPassword_(password) {
+  var pw = getPassword_();
+  if (!pw) return { ok: false, error: 'unauthorized' };
+  var cache = CacheService.getScriptCache();
+  var lockedUntil = Number(cache.get('teamLockUntil') || 0);
+  if (lockedUntil > new Date().getTime()) {
+    return { ok: false, error: 'locked', message: '비밀번호를 연속으로 틀린 시도가 많아 대시보드가 잠시 잠겼습니다. ' + Math.ceil((lockedUntil - new Date().getTime()) / 60000) + '분 뒤 다시 시도해 주십시오.' };
+  }
+  if (password === pw) return null;
+  var fails = Number(cache.get('teamFail') || 0) + 1;
+  if (fails >= TEAM_MAX_FAILS) {
+    cache.put('teamLockUntil', String(new Date().getTime() + TEAM_LOCK_MINUTES * 60000), TEAM_LOCK_MINUTES * 60);
+    cache.remove('teamFail');
+    return { ok: false, error: 'locked', message: '비밀번호를 ' + TEAM_MAX_FAILS + '회 틀려 ' + TEAM_LOCK_MINUTES + '분 동안 대시보드가 잠겼습니다.' };
+  }
+  cache.put('teamFail', String(fails), TEAM_LOCK_MINUTES * 60);
+  return { ok: false, error: 'unauthorized' };
 }
 
 // ============================================================
