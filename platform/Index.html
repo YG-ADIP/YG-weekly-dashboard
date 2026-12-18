@@ -754,6 +754,20 @@
   .strat-detail2:not(:empty) { margin-top: 14px; border-top: 1px solid #e3e8f0; padding-top: 12px; }
   .strat-dhead2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; } .strat-dhead2 .btn-primary2 { margin-left: auto; }
   .strat-sub2 { font-size: 13px; margin: 12px 0 6px; color: var(--ink); }
+  .strat-guide2 { border: 1px solid #e3e8f0; background: #fafbfd; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+  .strat-guide-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 8px; }
+  .strat-guide-item2 { background: #fff; border: 1px solid #e8ecf3; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; }
+  .strat-guide-name2 { display: block; font-size: 13.5px; margin-bottom: 4px; }
+  .strat-guide-h2 { font-size: 11.5px; font-weight: 800; color: var(--soft); margin-top: 6px; }
+  .strat-guide-txt2 { margin: 2px 0 0; white-space: pre-line; line-height: 1.5; color: var(--ink); } .strat-guide-txt2.empty2 { color: #9aa4b2; }
+  .strat-more2 { font-size: 12px; margin-top: 4px; align-self: flex-start; } .strat-guide-inline2 { margin-top: 6px; }
+  .strat-edit-list2 { display: flex; flex-direction: column; gap: 12px; margin: 10px 0; }
+  .strat-edit2 { border: 1px solid #e3e8f0; border-radius: 14px; padding: 12px 14px; background: #fff; } .strat-edit2.removed2 { opacity: .5; background: #f6f7f9; }
+  .strat-edit-head2 { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .strat-edit-head2 .btn-danger2 { margin-left: auto; }
+  .strat-removed-tag2 { margin-left: auto; color: #b4351c; font-size: 12px; font-weight: 700; }
+  .strat-checks2 { display: flex; flex-wrap: wrap; gap: 4px 12px; } .strat-check2 { font-size: 12.5px; white-space: nowrap; }
+  .strat-grades2 { display: flex; gap: 10px; flex-wrap: wrap; } .strat-grades2 label { display: flex; align-items: center; gap: 4px; font-size: 12.5px; } .strat-grades2 input { width: 60px; }
+  .strat-dealbox2 { grid-column: 1 / -1; border-top: 1px dashed #e3e8f0; padding-top: 8px; }
   .strat-badge2 { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin: 1px 4px 1px 0; white-space: nowrap; }
   .strat-badge2.s-hit { background: #e3f4ea; color: #1f7a4a; } .strat-badge2.s-excluded { background: #eef1f6; color: #6b7280; }
   .strat-badge2.s-undecided { background: #fde8e4; color: #b4351c; } .strat-badge2.s-active { background: #e6efff; color: #2453b8; }
@@ -1216,9 +1230,9 @@
   }
   // 예/아니오 같은 두 값 토글 — 값은 숨은 입력칸(data-key)에 담겨 양식 저장 때 함께 저장. 누른 버튼을 다시 누르면 선택 해제(빈칸)
   function ynToggle(key, label, value, options, hint) {
-    const wrap = el("div", "form-field2 yn-field2"); wrap.dataset.field = key;
+    const wrap = el("div", "form-field2 yn-field2"); if (key) wrap.dataset.field = key;
     wrap.appendChild(elText("span", "form-label2", label));
-    const hidden = document.createElement("input"); hidden.type = "hidden"; hidden.dataset.key = key; hidden.value = value || "";
+    const hidden = document.createElement("input"); hidden.type = "hidden"; if (key) hidden.dataset.key = key; hidden.value = value || "";
     const row = el("div", "yn2");
     const draw = () => row.querySelectorAll("button").forEach(b => { const on = b.dataset.v === hidden.value; b.classList.toggle("on2", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
     options.forEach(([v, text]) => {
@@ -1238,30 +1252,71 @@
   // - 신규 파트너 본계약: 진행 확정 + 계약구분이 본계약 + 담당자가 '신규 파트너 여부 = 예'로 고른 건
   // - 그 밖(데이터 기반 전략 등): 전략 실적 등록 건
   // ============================================================
-  let strategyYearPick = null, strategyOpen = null;
+  let strategyYearPick = null, strategyOpen = null, strategyGuideOpen = false;
   const STRAT_GRADES = ["탁월", "우수", "보통", "미흡"];
   // 사업 1건이 전략목표에 어떻게 반영되는지(대시보드 집계·사업 원장 열·필터·관리자 알림이 모두 이 규칙 하나를 씀)
   // hit = 집계 / excluded = 제외 / undecided = 신규 여부 선택 필요 / active = 진행 중(확정되면 집계) / null = 대상 아님
   const STRAT_STATE = { hit: "집계", excluded: "제외", undecided: "선택 필요", active: "진행 중" };
-  const STRAT_SHORT = { addon: "부가사업", newPartner: "신규 파트너" };
+  // 전략목표는 관리자가 추가·편집(기준 정보). source: deals(사업 원장 자동) / manual(실적 등록)
+  // toggle.mode: optIn = '예'를 골라야 집계 / optOut = 기본 집계·'아니오'면 제외 / none = 조건만으로 집계
+  function goalShort(g) { return g.short || g.name; }
+  // 담당자 토글 값: 전략목표 토글 칸("키=예;키=아니오")이 우선, 기본 목표는 예전 칸(신규 파트너 여부·부가사업 실적 인정)도 읽음
+  function parseFlags(v) { const o = {}; String(v || "").split(";").forEach(p => { const i = p.indexOf("="); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); }); return o; }
+  const LEGACY_FLAG_COL = { newPartner: "newPartner", addon: "addonCount" };
+  function flagOf(d, key) { const f = parseFlags(d.stratFlags); if (f[key] !== undefined) return f[key]; return LEGACY_FLAG_COL[key] ? (d[LEGACY_FLAG_COL[key]] || "") : ""; }
+  function goalMatches(goal, d) { return goal.source === "deals" && (!(goal.kinds || []).length || goal.kinds.includes(d.ckind)) && (!(goal.ctypes || []).length || goal.ctypes.includes(d.ctype)); }
   function strategyStateOf(goal, d) {
-    const c = (COLLAB.meta && COLLAB.meta.codes) || {}, k = stageKind(d.stage);
-    if (goal.rule === "addon") {
-      if (!(c.addonKinds || []).includes(d.ckind)) return null;
-      return k === "확정" ? (d.addonCount === "아니오" ? "excluded" : "hit") : k === "진행 중" ? "active" : null;
+    if (!goalMatches(goal, d)) return null;
+    const k = stageKind(d.stage), mode = (goal.toggle && goal.toggle.mode) || "none", v = flagOf(d, goal.key);
+    if (mode === "optIn") {
+      if (k === "확정") return v === "예" ? "hit" : v === "아니오" ? "excluded" : "undecided";
+      return k === "진행 중" && v === "예" ? "active" : null;
     }
-    if (goal.rule === "newPartner") {
-      if (!(c.mainKinds || []).includes(d.ckind)) return null;
-      if (k === "확정") return d.newPartner === "예" ? "hit" : d.newPartner === "아니오" ? "excluded" : "undecided";
-      return k === "진행 중" && d.newPartner === "예" ? "active" : null;
-    }
-    return null;
+    if (k === "확정") return mode === "optOut" && v === "아니오" ? "excluded" : "hit";
+    return k === "진행 중" ? "active" : null;
   }
-  function dealGoals() { return ((COLLAB.meta && COLLAB.meta.codes && COLLAB.meta.codes.strategyGoals) || []).filter(g => g.rule !== "manual"); }
+  // 플랫폼 집계 규칙(설정에서 자동 생성) — 가이드·상세 화면에 표시
+  function goalRuleText(g) {
+    if (g.source !== "deals") return "대시보드에서 [＋ 실적 등록]으로 등록한 건을 연도별로 집계합니다.";
+    const parts = ["진행 확정(계약 체결 완료 포함) 건"];
+    parts.push((g.kinds || []).length ? `계약구분: ${g.kinds.join(", ")}` : "계약구분: 전체");
+    if ((g.ctypes || []).length) parts.push(`계약유형: ${g.ctypes.join(", ")}`);
+    const t = g.toggle || {};
+    if (t.mode === "optIn") parts.push(`담당자가 '${t.label}'을(를) '예'로 고른 건만 집계 — 빈칸이면 '선택 필요'로 표시`);
+    else if (t.mode === "optOut") parts.push(`기본 집계, 담당자가 '${t.label}'을(를) '제외'로 고르면 빠짐`);
+    parts.push("KPI 기준연도 기준");
+    return parts.join(" · ");
+  }
+  // 토글 값 저장용 변경분: 전략목표 토글 칸 갱신 + 기본 목표는 예전 칸도 같은 값으로
+  function flagPatch(d, key, v) {
+    const f = parseFlags(d.stratFlags); if (v) f[key] = v; else delete f[key];
+    const patch = { stratFlags: Object.keys(f).map(k => k + "=" + f[k]).join(";") };
+    if (LEGACY_FLAG_COL[key]) patch[LEGACY_FLAG_COL[key]] = v;
+    return patch;
+  }
+  function dealGoals() { return ((COLLAB.meta && COLLAB.meta.codes && COLLAB.meta.codes.strategyGoals) || []).filter(g => g.source === "deals"); }
+  // 공식 평가 기준(관리자 입력, 전략목표_기준 탭) — 한 번 불러와 둠
+  async function loadStratGuides(force) {
+    if (COLLAB.stratGuides && !force) return COLLAB.stratGuides;
+    const map = {};
+    try { const r = await callDb("list", { table: "strategyGuide" }); if (r.ok) r.rows.forEach(x => { map[x.goalKey] = x; }); } catch (e) {}
+    COLLAB.stratGuides = map;
+    return map;
+  }
+  function guideBox(goal, guides, compact) {
+    const box = el("div", "strat-guide-item2");
+    if (!compact) box.appendChild(elText("b", "strat-guide-name2", goal.name));
+    box.appendChild(elText("div", "strat-guide-h2", "플랫폼 집계 규칙"));
+    box.appendChild(elText("p", "strat-guide-txt2", goalRuleText(goal)));
+    box.appendChild(elText("div", "strat-guide-h2", "공식 평가 기준"));
+    const g = guides && guides[goal.key];
+    box.appendChild(elText("p", "strat-guide-txt2" + (g && g.guide ? "" : " empty2"), g && g.guide ? g.guide : "관리자가 아직 입력하지 않았습니다(관리자 모드 → 기준 정보 → 전략목표)."));
+    return box;
+  }
   function strategyStatesOf(d) { return dealGoals().map(g => ({ goal: g, state: strategyStateOf(g, d) })).filter(x => x.state); }
   function strategyYears() { const sy = Number(((COLLAB.meta && COLLAB.meta.codes) || {}).strategyYear) || CFG_YEAR; return [sy, sy - 1]; }
   function strategyCalc(goal, deals, logs, year) {
-    if (goal.rule !== "manual") {
+    if (goal.source === "deals") {
       const out = { hit: [], excluded: [], undecided: [], active: [] };
       deals.forEach(d => { if (Number(d.year) !== Number(year)) return; const st = strategyStateOf(goal, d); if (st) out[st].push(d); });
       return out;
@@ -1283,7 +1338,7 @@
     try {
       if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
       if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 전략목표 현황이 여기에 표시됩니다.")); return; }
-      const [dr, lr] = await Promise.all([dealsOnce(), callDb("list", { table: "strategyLog" })]);
+      const [dr, lr] = await Promise.all([dealsOnce(), callDb("list", { table: "strategyLog" }), loadStratGuides(true)]);
       if (!dr.ok) throw new Error(dr.message || dr.error);
       renderStrategy(slot, card, body, dr.rows, lr.ok ? lr.rows : []);
     } catch (e) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + e.message)); }
@@ -1301,10 +1356,20 @@
       b.addEventListener("click", () => { strategyYearPick = y; renderStrategy(slot, card, body, deals, logs); });
       chips.appendChild(b);
     });
+    const gBtn = elText("button", "agenda-chip2 strat-guide-btn2" + (strategyGuideOpen ? " active2" : ""), strategyGuideOpen ? "집계 기준 가이드 ▴" : "집계 기준 가이드 ▾"); gBtn.type = "button";
+    gBtn.addEventListener("click", () => { strategyGuideOpen = !strategyGuideOpen; renderStrategy(slot, card, body, deals, logs); });
+    chips.prepend(gBtn);
     const oldHead = card.querySelector(".dashsec-head");
     const head = sectionHead(secNum("strategy"), secTitle("strategy"), false, null, chips);
     oldHead.replaceWith(head);
     body.innerHTML = "";
+    if (strategyGuideOpen && goals.length) {
+      const gp = el("div", "strat-guide2");
+      gp.appendChild(elText("p", "form-hint2", "플랫폼 집계 규칙은 관리자 설정에서 자동으로 만들어지고, 공식 평가 기준은 관리자 모드 → 기준 정보 → 전략목표에서 입력합니다."));
+      const gg = el("div", "strat-guide-grid2");
+      goals.forEach(g => gg.appendChild(guideBox(g, COLLAB.stratGuides || {}, false)));
+      gp.appendChild(gg); body.appendChild(gp);
+    }
     if (!goals.length) { body.appendChild(elText("p", "state-msg2", "전략목표가 없습니다. 관리자 모드 → 기준 정보 → 전략목표에서 입력하십시오.")); return; }
     const isGoalYear = year === sy;
     if (isGoalYear && !goals.some(g => g.target !== "" && g.target != null)) body.appendChild(elText("p", "form-hint2 strat-note2", "목표 수치가 아직 입력되지 않았습니다. 관리자 모드 → 기준 정보 → 전략목표에서 목표·등급 기준을 입력하면 달성률·예상 등급이 표시됩니다."));
@@ -1335,11 +1400,11 @@
         box.appendChild(elText("div", "strat-rate2", `달성률 ${Math.round(n / target * 100)}%` + (n < target ? ` · 목표까지 ${target - n}건` : " · 목표 달성")));
       }
       const meta = [];
-      if (r.active.length) meta.push(goal.rule === "newPartner" ? `진행 중(신규 예) ${r.active.length}건` : `진행 중 ${r.active.length}건`);
+      if (r.active.length) meta.push(`진행 중 ${r.active.length}건`);
       if (r.excluded.length) meta.push(`제외 ${r.excluded.length}건`);
       if (!isGoalYear && year === sy - 1 && goal.prev !== "" && goal.prev != null) meta.push(`공식 전년 수준 ${goal.prev}건`);
       if (meta.length) box.appendChild(elText("div", "strat-meta2", meta.join(" · ")));
-      if (r.undecided.length) box.appendChild(elText("div", "strat-warn2", `신규 여부 선택 필요 ${r.undecided.length}건`));
+      if (r.undecided.length) box.appendChild(elText("div", "strat-warn2", `${goal.toggle.label} 선택 필요 ${r.undecided.length}건`));
       box.addEventListener("click", () => { strategyOpen = strategyOpen === goal.key ? null : goal.key; renderStrategy(slot, card, body, deals, logs); });
       grid.appendChild(box);
       if (strategyOpen === goal.key) strategyDetail(detail, goal, r, year, reload);
@@ -1351,8 +1416,7 @@
     box.innerHTML = "";
     const head = el("div", "strat-dhead2");
     head.appendChild(elText("b", null, `${goal.name} — ${year}년 집계 ${r.hit.length}건`));
-    const rules = { addon: "진행 확정 · 계약구분이 부가사업(기준 정보) · '부가사업 실적 인정'이 제외가 아닌 건 · KPI 기준연도 기준", newPartner: "진행 확정 · 계약구분이 본계약(기준 정보) · 담당자가 '신규 파트너 여부 = 예'로 고른 건 · KPI 기준연도 기준", manual: "전략 실적으로 등록한 건 · 연도 기준" };
-    head.appendChild(elText("span", "form-hint2", " " + (rules[goal.rule] || "")));
+    head.appendChild(elText("span", "form-hint2", " " + goalRuleText(goal)));
     if (!r.manual) {
       const go = elText("button", "btn-line2 small2 strat-go2", "사업 원장에서 보기"); go.type = "button";
       go.addEventListener("click", () => { const f = defaultFilters("deals"); Object.assign(f, { q: "", year: String(year), part: "", stage: "", approval: "", todo: "", newOnly: false, strat: goal.key + ":all" }); switchView("deals"); });
@@ -1387,7 +1451,7 @@
       if (!rows.length) return;
       box.appendChild(elText("h4", "strat-sub2", `${title} ${rows.length}건`));
       const t = el("table", "data-table2 strat-table2"), th = el("tr", null);
-      ["아티스트", "브랜드/파트너", "계약구분", "계약유형", "진행 단계", "담당자"].concat(withToggle ? ["신규 파트너 여부"] : []).forEach(h => th.appendChild(elText("th", null, h)));
+      ["아티스트", "브랜드/파트너", "계약구분", "계약유형", "진행 단계", "담당자"].concat(withToggle ? [goal.toggle.label] : []).forEach(h => th.appendChild(elText("th", null, h)));
       const thead = el("thead", null); thead.appendChild(th); t.appendChild(thead);
       const tb = el("tbody", null);
       rows.forEach(d => {
@@ -1401,7 +1465,7 @@
               e.stopPropagation();
               if (!COLLAB.user) { openUserPicker(false); return; }
               td.querySelectorAll("button").forEach(x => { x.disabled = true; });
-              const rec = Object.assign({}, d, { newPartner: v }); delete rec._row;
+              const rec = Object.assign({}, d, flagPatch(d, goal.key, v)); delete rec._row;
               const res = await callDb("save", { table: "deals", record: rec, baseUpdatedAt: d.updatedAt });
               if (!res.ok) { td.querySelectorAll("button").forEach(x => { x.disabled = false; }); uiAlert("저장하지 못했습니다", res.message || (res.errors || []).join("\n") || res.error); return; }
               reload();
@@ -1416,9 +1480,9 @@
       t.appendChild(tb);
       const w = el("div", "data-table-wrap2"); w.appendChild(t); box.appendChild(w);
     };
-    table("신규 여부 선택 필요 — 담당자가 예/아니오를 골라 주십시오", r.undecided, true);
+    table(`${(goal.toggle || {}).label || ""} 선택 필요 — 담당자가 예/아니오를 골라 주십시오`, r.undecided, true);
     table("집계", r.hit, false);
-    table(goal.rule === "newPartner" ? "진행 중(신규 예, 확정되면 집계)" : "진행 중(확정되면 집계)", r.active, false);
+    table("진행 중(확정되면 집계)", r.active, false);
     table("제외", r.excluded, false);
     if (!r.hit.length && !r.undecided.length && !r.active.length && !r.excluded.length) box.appendChild(elText("p", "state-msg2", "해당하는 사업이 없습니다."));
   }
@@ -1770,8 +1834,8 @@
     if (pending.length && !pendHidden) parts.push(`실적 반영 대기(확정 건) ${pending.length}건`);
     bar.appendChild(elText("span", null, parts.join(" · ")));
     if (sUnd.length) { // 전략목표: 확정 본계약 중 신규 파트너 여부를 아직 안 고른 건
-      const sg = elText("button", "link-btn2 strat-alert2", `${parts.length ? " · " : ""}전략목표 신규 여부 선택 필요 ${sUnd.length}건 →`); sg.type = "button";
-      sg.title = `${sYears.join("·")}년 확정 본계약 중 '신규 파트너 여부'가 빈칸인 건`;
+      const sg = elText("button", "link-btn2 strat-alert2", `${parts.length ? " · " : ""}전략목표 토글 선택 필요 ${sUnd.length}건 →`); sg.type = "button";
+      sg.title = `${sYears.join("·")}년 확정 건 중 '예'를 골라야 집계되는 전략목표 토글이 빈칸인 건`;
       sg.addEventListener("click", () => { const f = defaultFilters("deals"); Object.assign(f, { q: "", year: "", part: "", stage: "", approval: "", todo: "", newOnly: false, strat: "any:undecided" }); switchView("deals"); });
       bar.appendChild(sg);
     }
@@ -5037,57 +5101,118 @@
     wrap.appendChild(strategySettingsBlock(admin, codes));
     return wrap;
   }
-  // 기준 정보 → 전략목표: 목표 적용 연도 · 목표별 가중치·목표·등급 기준·전년 수준 · 본계약/부가사업 계약구분
+  // 기준 정보 → 전략목표(2026-12): 목표 추가·편집·삭제 · 집계 방식·조건·담당자 토글 · 수치 · 공식 평가 기준(전략목표_기준 탭)
   function strategySettingsBlock(admin, codes) {
     const box = el("div", "settings-block2 strat-set2");
     box.appendChild(elText("h3", "data-table-title2", "전략목표"));
-    box.appendChild(elText("p", "data-desc2", "대시보드 '전략목표 현황'의 목표 수치와 등급 기준입니다. 부가사업·신규 파트너 본계약은 사업 원장에서 자동 집계되고, 그 밖의 목표는 대시보드에서 실적을 등록합니다."));
+    box.appendChild(elText("p", "data-desc2", "대시보드 '전략목표 현황'에 나오는 목표입니다. '사업 원장 자동 집계'는 진행 확정 건 중 조건(계약구분·계약유형)과 담당자 토글로 집계하고, '실적 등록'은 대시보드에서 실적을 직접 등록합니다."));
     const yRow = el("label", "form-field2");
     yRow.appendChild(elText("span", "form-label2", "목표 적용 연도"));
-    const yIn = document.createElement("input"); yIn.type = "number"; yIn.value = codes.strategyYear || ""; yIn.disabled = !admin; yIn.dataset.sk = "year";
+    const yIn = document.createElement("input"); yIn.type = "number"; yIn.value = codes.strategyYear || ""; yIn.disabled = !admin;
     yRow.appendChild(yIn);
     yRow.appendChild(elText("span", "form-hint2", "이 연도의 사업(KPI 기준연도)을 목표와 비교합니다. 바로 전 연도는 실적만 표시(집계 기준 점검용)."));
     box.appendChild(yRow);
-    const RULE = { addon: "부가사업 (사업 원장 자동)", newPartner: "신규 파트너 본계약 (담당자 토글)", manual: "실적 등록" };
-    const t = el("table", "data-table2 strat-set-table2"), hr = el("tr", null);
-    ["목표명", "집계 방식", "가중치(%)", "목표(건)", "탁월", "우수", "보통", "미흡", "전년 수준"].forEach(h => hr.appendChild(elText("th", null, h)));
-    const thead = el("thead", null); thead.appendChild(hr); t.appendChild(thead);
-    const tb = el("tbody", null), rowsIn = [];
-    (codes.strategyGoals || []).forEach(g => {
-      const tr = el("tr", null), ins = {};
-      const inp = (k, v, wide) => { const i = document.createElement("input"); i.type = "text"; i.value = v == null ? "" : String(v); i.disabled = !admin; i.className = wide ? "strat-in-wide2" : "strat-in2"; i.dataset.sk = k; ins[k] = i; const td = el("td", null); td.appendChild(i); tr.appendChild(td); };
-      inp("name", g.name, true);
-      tr.appendChild(elText("td", null, RULE[g.rule] || g.rule));
-      inp("weight", g.weight); inp("target", g.target);
-      [0, 1, 2, 3].forEach(i => inp("g" + i, (g.grades || [])[i]));
-      inp("prev", g.prev);
-      rowsIn.push({ g, ins }); tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    const tw = el("div", "data-table-wrap2"); tw.appendChild(t); box.appendChild(tw);
-    const grid = el("div", "form-grid2"), kinds = {};
-    [["mainKinds", "본계약 계약구분", "광고모델·앰버서더·라이선싱 등 — '신규 파트너 여부' 토글이 보이는 계약구분"], ["addonKinds", "부가사업 계약구분", "SNS 시딩·행사·화보 등 — '부가사업 실적 인정' 토글이 보이는 계약구분"]].forEach(([k, label, hint]) => {
-      const f = el("label", "form-field2");
-      f.appendChild(elText("span", "form-label2", label));
-      const ta = document.createElement("textarea"); ta.rows = 2; ta.disabled = !admin; ta.value = (codes[k] || []).join(", "); ta.dataset.sk = k;
-      kinds[k] = ta; f.appendChild(ta); f.appendChild(elText("span", "form-hint2", hint + " (계약구분 목록과 같은 이름, 쉼표로 구분)")); grid.appendChild(f);
-    });
-    box.appendChild(grid);
+    const list = el("div", "strat-edit-list2");
+    box.appendChild(list);
+    const editors = [];
+    const guidesP = loadStratGuides(true);
+    const ckinds = codeNames("ckinds"), ctypes = codeNames("ctypes");
+    const addEditor = (g, isNew) => {
+      const card = el("div", "strat-edit2");
+      const ed = { g, card, removed: false, isNew };
+      const field = (label, input, hint, cls) => { const f = el(input.tagName === "DIV" ? "div" : "label", "form-field2" + (cls ? " " + cls : "")); f.appendChild(elText("span", "form-label2", label)); f.appendChild(input); if (hint) f.appendChild(elText("span", "form-hint2", hint)); return f; };
+      const txt = (v, ph) => { const i = document.createElement("input"); i.type = "text"; i.value = v == null ? "" : String(v); i.disabled = !admin; if (ph) i.placeholder = ph; return i; };
+      const sel = (opts, v) => { const x = document.createElement("select"); opts.forEach(([val, t]) => x.appendChild(new Option(t, val))); x.value = v; x.disabled = !admin; return x; };
+      const checks = (names, picked) => { const w = el("div", "strat-checks2"); names.forEach(n => { const l = el("label", "strat-check2"); const c = document.createElement("input"); c.type = "checkbox"; c.value = n; c.checked = (picked || []).includes(n); c.disabled = !admin; l.append(c, document.createTextNode(" " + n)); w.appendChild(l); }); return w; };
+      const head = el("div", "strat-edit-head2");
+      head.appendChild(elText("b", null, isNew ? "새 목표" : g.name));
+      if (admin) {
+        const del = elText("button", "btn-danger2 small2", "삭제"); del.type = "button";
+        del.addEventListener("click", async () => {
+          const okDel = await uiConfirm("전략목표 삭제", `'${ed.inputs.name.value || g.name}' 목표를 삭제하시겠습니까?\n[전략목표 저장]을 눌러야 반영됩니다. 이미 등록된 실적·토글 값은 시트에 그대로 남습니다.`, "삭제");
+          if (!okDel) return;
+          ed.removed = true; card.classList.add("removed2"); card.querySelectorAll("input,select,textarea").forEach(x => { x.disabled = true; }); del.remove();
+          head.appendChild(elText("span", "strat-removed-tag2", "삭제 예정 — 저장하면 반영"));
+        });
+        head.appendChild(del);
+      }
+      card.appendChild(head);
+      const grid = el("div", "form-grid2");
+      const inputs = {
+        name: txt(g.name, "예: 대중 브랜드 본계약 확보"), short: txt(g.short, "예: 대중 브랜드"),
+        source: sel([["deals", "사업 원장 자동 집계"], ["manual", "실적 등록"]], g.source || "deals"),
+        weight: txt(g.weight), target: txt(g.target), prev: txt(g.prev),
+        grades: [0, 1, 2, 3].map(i => txt((g.grades || [])[i])),
+        kinds: checks(ckinds, g.kinds), ctypes: checks(ctypes, g.ctypes),
+        tMode: sel([["optIn", "'예'를 골라야 집계 (예: 신규 파트너 여부)"], ["optOut", "기본 집계, '제외' 가능 (예: 부가사업 실적 인정)"], ["none", "토글 없음 (조건만으로 집계)"]], (g.toggle && g.toggle.mode) || "none"),
+        tLabel: txt(g.toggle && g.toggle.label, "예: 대중 브랜드 여부"), tHint: txt(g.toggle && g.toggle.hint, "담당자가 판단할 때 참고할 한 줄"),
+      };
+      ed.inputs = inputs;
+      grid.append(field("목표명 *", inputs.name, null, "full2"), field("짧은 이름(배지·필터)", inputs.short, "비우면 목표명"), field("집계 방식", inputs.source));
+      grid.append(field("가중치(%)", inputs.weight), field("목표(건)", inputs.target), field("전년 수준(건)", inputs.prev));
+      const gw = el("div", "strat-grades2"); ["탁월", "우수", "보통", "미흡"].forEach((t, i) => { const l = el("label", null); l.append(elText("span", null, t), inputs.grades[i]); gw.appendChild(l); });
+      grid.append(field("등급 기준(건 이상)", gw, "탁월·우수·보통·미흡이 되는 최소 건수", "full2"));
+      const dealBox = el("div", "strat-dealbox2 full2");
+      const dg = el("div", "form-grid2");
+      dg.append(field("집계 대상 계약구분", inputs.kinds, "하나도 안 고르면 전체", "full2"), field("집계 대상 계약유형", inputs.ctypes, "하나도 안 고르면 전체(예: 신규계약만 고르면 재계약 제외)", "full2"));
+      dg.append(field("담당자 토글 방식", inputs.tMode, null, "full2"), field("토글 이름", inputs.tLabel), field("토글 도움말", inputs.tHint));
+      dealBox.appendChild(dg);
+      grid.appendChild(dealBox);
+      const gta = document.createElement("textarea"); gta.rows = 6; gta.disabled = !admin; gta.placeholder = "정의 · 인정 범위 · 집계 기준 · 제외 항목 등 (대시보드 '집계 기준 가이드'와 사업 원장 '기준 보기'에 그대로 표시)";
+      inputs.guide = gta;
+      guidesP.then(gd => { const x = gd[g.key]; gta.value = x ? x.guide || "" : ""; ed.guideBefore = gta.value; ed.guideRow = x || null; });
+      grid.append(field("공식 평가 기준", gta, "줄바꿈 그대로 표시됩니다", "full2"));
+      card.appendChild(grid);
+      const syncSrc = () => { dealBox.hidden = inputs.source.value !== "deals"; inputs.tLabel.disabled = inputs.tHint.disabled = !admin || inputs.tMode.value === "none"; };
+      inputs.source.addEventListener("change", syncSrc); inputs.tMode.addEventListener("change", syncSrc); syncSrc();
+      list.appendChild(card);
+      editors.push(ed);
+      return ed;
+    };
+    (codes.strategyGoals || []).forEach(g => addEditor(g, false));
     if (!admin) { box.appendChild(elText("p", "data-desc2", "수정은 관리자 모드에서 할 수 있습니다.")); return box; }
-    const save = elText("button", "btn-primary2", "전략목표 저장"); save.type = "button";
-    save.addEventListener("click", async () => {
-      const goals = rowsIn.map(({ g, ins }) => ({ key: g.key, rule: g.rule, name: ins.name.value.trim() || g.name, weight: ins.weight.value, target: ins.target.value, grades: [0, 1, 2, 3].map(i => ins["g" + i].value), prev: ins.prev.value }));
-      const payload = { strategyGoals: goals, mainKinds: kinds.mainKinds.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean), addonKinds: kinds.addonKinds.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean) };
-      if (yIn.value.trim()) payload.strategyYear = yIn.value.trim();
-      save.disabled = true;
-      const res = await callDb("saveCodes", { codes: payload });
-      save.disabled = false;
-      if (!res.ok) { uiAlert("저장하지 못했습니다", res.message || res.error); return; }
-      COLLAB.meta.codes = res.codes; COLLAB.dashDirty = true;
-      await uiAlert("전략목표", "저장했습니다. 대시보드에 바로 반영됩니다.");
-      renderDataView("settings");
+    const add = elText("button", "btn-line2", "＋ 목표 추가"); add.type = "button";
+    add.addEventListener("click", () => {
+      if (editors.filter(e => !e.removed).length >= 8) { uiAlert("전략목표", "목표는 8개까지 둘 수 있습니다."); return; }
+      const ed = addEditor({ key: "g" + Date.now().toString(36), name: "", source: "deals", kinds: [], ctypes: [], toggle: { mode: "optIn", label: "", hint: "" }, grades: [] }, true);
+      ed.inputs.name.focus();
     });
-    const actions = el("div", "form-actions2"); actions.appendChild(save); box.appendChild(actions);
+    const save = elText("button", "btn-primary2", "전략목표 저장"); save.type = "button";
+    const msg = elText("span", "form-hint2", "");
+    save.addEventListener("click", async () => {
+      const live = editors.filter(e => !e.removed);
+      const blank = live.find(e => !e.inputs.name.value.trim());
+      if (blank) { uiAlert("전략목표", "목표명을 입력해 주십시오."); blank.inputs.name.focus(); return; }
+      const bad = live.find(e => e.inputs.source.value === "deals" && e.inputs.tMode.value !== "none" && !e.inputs.tLabel.value.trim());
+      if (bad) { uiAlert("전략목표", `'${bad.inputs.name.value}': 담당자 토글 이름을 입력해 주십시오.`); bad.inputs.tLabel.focus(); return; }
+      const removed = editors.filter(e => e.removed && !e.isNew);
+      if (removed.length && !(await uiConfirm("전략목표 저장", `삭제 예정 ${removed.length}개(${removed.map(e => e.g.name).join(", ")})를 포함해 저장하시겠습니까?`, "저장"))) return;
+      const picked = w => Array.from(w.querySelectorAll("input:checked")).map(c => c.value);
+      const goals = live.map(({ g, inputs: i }) => ({ key: g.key, name: i.name.value.trim(), short: i.short.value.trim(), source: i.source.value, kinds: picked(i.kinds), ctypes: picked(i.ctypes), toggle: { mode: i.tMode.value, label: i.tLabel.value.trim(), hint: i.tHint.value.trim() }, weight: i.weight.value, target: i.target.value, grades: i.grades.map(x => x.value), prev: i.prev.value }));
+      const payload = { strategyGoals: goals };
+      if (yIn.value.trim()) payload.strategyYear = yIn.value.trim();
+      save.disabled = true; msg.textContent = "저장 중…";
+      try {
+        const res = await callDb("saveCodes", { codes: payload });
+        if (!res.ok) throw new Error(res.message || res.error);
+        COLLAB.meta.codes = res.codes; COLLAB.dashDirty = true;
+        // 공식 평가 기준: 바뀐 목표만 전략목표_기준 탭에 저장(없으면 추가)
+        for (const e of live) {
+          const v = e.inputs.guide.value.trim();
+          if (v === (e.guideBefore || "").trim() && e.inputs.name.value.trim() === (e.guideRow ? e.guideRow.goalName : e.g.name)) continue;
+          if (!v && !e.guideRow) continue;
+          const rec = Object.assign({}, e.guideRow || {}, { goalKey: e.g.key, goalName: e.inputs.name.value.trim(), guide: v }); delete rec._row;
+          const r2 = await callDb("save", { table: "strategyGuide", record: rec, baseUpdatedAt: e.guideRow ? e.guideRow.updatedAt : undefined });
+          if (!r2.ok) throw new Error(`'${rec.goalName}' 공식 평가 기준: ` + (r2.message || (r2.errors || []).join(", ") || r2.error));
+        }
+        COLLAB.stratGuides = null;
+        msg.textContent = "";
+        await uiAlert("전략목표", "저장했습니다. 대시보드·사업 원장에 바로 반영됩니다.");
+        renderDataView("settings");
+      } catch (err) { msg.textContent = ""; uiAlert("저장하지 못했습니다", err.message); }
+      finally { save.disabled = false; }
+    });
+    const actions = el("div", "form-actions2"); actions.append(add, save, msg); box.appendChild(actions);
     return box;
   }
 
@@ -5175,8 +5300,8 @@
       addSelect("파트", codeNames("parts"), f.part, v => { f.part = v; });
       addSelect("단계", codeNames("stages"), f.stage, v => { f.stage = v; });
       addSelect("실적 반영", [{ value: "승인 대기", label: "관리자 승인 대기중" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
-      const sOpts = [{ value: "any:undecided", label: "신규 여부 선택 필요" }];
-      dealGoals().forEach(g => { const nm = STRAT_SHORT[g.rule] || g.name; sOpts.push({ value: g.key + ":all", label: `${nm} · 전체` }); ["hit", "excluded", "active"].forEach(st => sOpts.push({ value: g.key + ":" + st, label: `${nm} · ${STRAT_STATE[st]}${st === "active" ? "(확정되면 집계)" : ""}` })); });
+      const sOpts = [{ value: "any:undecided", label: "토글 선택 필요(전체 목표)" }];
+      dealGoals().forEach(g => { const nm = goalShort(g); sOpts.push({ value: g.key + ":all", label: `${nm} · 전체` }); ["hit", "excluded", "active"].forEach(st => sOpts.push({ value: g.key + ":" + st, label: `${nm} · ${STRAT_STATE[st]}${st === "active" ? "(확정되면 집계)" : ""}` })); });
       sOpts.push({ value: "none", label: "전략목표 대상 아님" });
       addSelect("전략목표", sOpts, f.strat || "", v => { f.strat = v; });
       addSelect("확인 필요", [{ value: "확인 필요", label: "확인 필요(작성자)" }].concat(isAdminUser() ? [{ value: "관리자 확인", label: "관리자 확인 필요" }] : []).concat([{ value: "없음", label: "없음" }]), f.todo || "", v => { f.todo = v; });
@@ -5529,7 +5654,7 @@
   }
   function dealVirtualCell(td, k, r) {
     if (k === "strat") {
-      strategyStatesOf(r).forEach(({ goal, state }) => td.appendChild(elText("span", "strat-badge2 s-" + state, `${STRAT_SHORT[goal.rule] || goal.name} ${STRAT_STATE[state]}`)));
+      strategyStatesOf(r).forEach(({ goal, state }) => td.appendChild(elText("span", "strat-badge2 s-" + state, `${goalShort(goal)} ${STRAT_STATE[state]}`)));
       if (!td.childNodes.length) td.appendChild(elText("span", "strat-none2", "—"));
       return;
     }
@@ -5808,27 +5933,53 @@
       if (!isAdminMode() && rec.approval === "승인") kpiSec.appendChild(elText("p", "form-hint2", "실적 반영 ON인 건이라 시기를 바꾸면 '승인 대기'로 돌아가 관리자가 다시 확인합니다."));
       form.appendChild(kpiSec);
     }
-    // 전략목표 집계(2026-12): 계약구분이 본계약이면 '신규 파트너 여부', 부가사업이면 '부가사업 실적 인정' 토글
+    // 전략목표 집계(2026-12): 관리자가 정한 목표마다 담당자 토글 — '진행 단계' 바로 아래. 계약구분·계약유형이 맞는 목표만 보임
     {
+      const goals = dealGoals().filter(g => g.toggle && g.toggle.mode !== "none");
       const sSec = el("div", "form-sec2 strat-form2");
       sSec.appendChild(elText("h4", "form-group-title2", "전략목표 집계"));
       const sg = el("div", "form-grid2");
-      const np = ynToggle("newPartner", "신규 파트너 여부", rec.newPartner, [["예", "예"], ["아니오", "아니오"]],
-        "같은 아티스트 기준 신규 브랜드·파트너사와의 본계약이면 '예' → 전략목표 '신규 브랜드·파트너 본계약'에 집계(진행 확정 시)");
-      const ad = ynToggle("addonCount", "부가사업 실적 인정", rec.addonCount, [["", "인정"], ["아니오", "제외"]],
-        "SNS 시딩·행사·화보 등 부가사업은 기본 집계. 본계약에 포함된 활동(예: 광고 계약 내 행사)이면 '제외'");
-      sg.append(np, ad); sSec.appendChild(sg);
+      const flags = parseFlags(rec.stratFlags);
+      const all = el("input"); all.type = "hidden"; all.dataset.key = "stratFlags"; sSec.appendChild(all);
+      const legacy = {};
+      Object.keys(LEGACY_FLAG_COL).forEach(k => { if (goals.some(g => g.key === k)) { const h = el("input"); h.type = "hidden"; h.dataset.key = LEGACY_FLAG_COL[k]; legacy[k] = h; sSec.appendChild(h); } });
+      const write = () => { // 화면에 없는 목표(삭제된 목표 등)의 값은 그대로 두고, 보이는 토글 값만 덮어씀
+        const f = Object.assign({}, flags);
+        sg.querySelectorAll("[data-sflag]").forEach(i => { if (i.value) f[i.dataset.sflag] = i.value; else delete f[i.dataset.sflag]; });
+        all.value = Object.keys(f).map(k => k + "=" + f[k]).join(";");
+        Object.keys(legacy).forEach(k => { legacy[k].value = f[k] || ""; });
+      };
+      const items = goals.map(g => {
+        const opts = g.toggle.mode === "optIn" ? [["예", "예"], ["아니오", "아니오"]] : [["", "인정"], ["아니오", "제외"]];
+        const f = ynToggle(null, g.toggle.label, flagOf(rec, g.key), opts, (g.toggle.hint ? g.toggle.hint + " — " : "") + `전략목표 '${g.name}'`);
+        f.querySelector("input[type=hidden]").dataset.sflag = g.key;
+        f.querySelector("input[type=hidden]").addEventListener("input", write);
+        const more = elText("button", "link-btn2 strat-more2", "기준 보기 ▾"); more.type = "button";
+        const gbox = el("div", "strat-guide-inline2"); gbox.hidden = true;
+        more.addEventListener("click", async () => {
+          gbox.hidden = !gbox.hidden; more.textContent = gbox.hidden ? "기준 보기 ▾" : "기준 닫기 ▴";
+          if (!gbox.hidden) { gbox.innerHTML = ""; gbox.appendChild(pawMsg()); const gd = await loadStratGuides(false); gbox.innerHTML = ""; gbox.appendChild(guideBox(g, gd, true)); }
+        });
+        f.append(more, gbox);
+        sg.appendChild(f);
+        return { g, f };
+      });
+      write();
+      sSec.appendChild(sg);
       const none = elText("p", "form-hint2", "");
       sSec.appendChild(none);
-      form.appendChild(sSec);
-      const kindSel = form.querySelector('[data-key="ckind"]');
+      const stageSec = (sections.find(x => x.keys.includes("stage")) || {}).sec;
+      if (stageSec) stageSec.after(sSec); else form.appendChild(sSec);
+      const kindSel = form.querySelector('[data-key="ckind"]'), typeSel = form.querySelector('[data-key="ctype"]');
       const sync = () => {
-        const k = kindSel ? kindSel.value : rec.ckind, c = COLLAB.meta.codes || {};
-        const isMain = (c.mainKinds || []).includes(k), isAddon = (c.addonKinds || []).includes(k);
-        np.hidden = !isMain; ad.hidden = !isAddon;
-        none.textContent = isMain || isAddon ? "" : `계약구분 '${k || "-"}'은(는) 전략목표 집계 대상이 아닙니다(본계약·부가사업 구분은 기준 정보에서 관리).`;
+        const probe = { ckind: kindSel ? kindSel.value : rec.ckind, ctype: typeSel ? typeSel.value : rec.ctype };
+        let shown = 0;
+        items.forEach(({ g, f }) => { const on = goalMatches(g, probe); f.hidden = !on; if (on) shown++; });
+        const auto = dealGoals().filter(g => (!g.toggle || g.toggle.mode === "none") && goalMatches(g, probe)).map(g => g.name);
+        none.textContent = shown ? (auto.length ? `토글 없이 자동 집계: ${auto.join(", ")}` : "") : (auto.length ? `토글 없이 자동 집계(진행 확정 시): ${auto.join(", ")}` : `계약구분 '${probe.ckind || "-"}'은(는) 전략목표 집계 대상이 아닙니다(대상은 관리자 모드 → 기준 정보 → 전략목표에서 관리).`);
+        sSec.hidden = !goals.length && !auto.length && !dealGoals().length;
       };
-      if (kindSel) kindSel.addEventListener("change", sync);
+      [kindSel, typeSel].forEach(x => { if (x) x.addEventListener("change", sync); });
       sync();
     }
     // 관리자 전용: 실적 인정 기준 · 실적 반영(진행 확정 건)
@@ -5986,7 +6137,7 @@
   }
   // 복사해서 새로 만들 때 비우는 항목(사업 내용만 가져오고, 진행 기록·실적·입금은 새로 시작)
   const COPY_SKIP = ["id", "createdAt", "updatedAt", "updatedBy", "approval", "approvedBy", "approvedAt", "stageDate", "decidedDate", "reason",
-    "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate", "newPartner", "addonCount"];
+    "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate", "newPartner", "addonCount", "stratFlags"];
   function openRecordForm(table, record, onDone, opts) {
     const def = tableDef(table);
     const copyFrom = opts && opts.copyFrom ? opts.copyFrom : null;

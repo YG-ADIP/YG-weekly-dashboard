@@ -84,6 +84,8 @@ var DB_TABLES = {
       { key: 'newPartner', label: '신규 파트너 여부', type: 'select', codes: 'yesNo' },
       // 부가사업 실적 인정: SNS 시딩·행사·화보 등은 기본 집계, 본계약에 포함된 활동(예: 광고 계약 내 행사)은 '아니오'
       { key: 'addonCount', label: '부가사업 실적 인정', type: 'select', codes: 'yesNo' },
+      // 관리자가 추가한 전략목표의 담당자 토글 값 — "목표키=예;목표키=아니오" (위 두 칸은 기본 목표용, 이 칸 값이 있으면 우선)
+      { key: 'stratFlags', label: '전략목표 토글', type: 'text' },
     ],
   },
   kpiGoals: {
@@ -159,6 +161,18 @@ var DB_TABLES = {
       { key: 'updatedAt', label: '수정일시', type: 'auto' },
     ],
   },
+  // 전략목표별 공식 평가 기준(가이드) — 관리자 입력. 글이 길어 설정(스크립트 속성, 9KB 한도) 대신 시트에 보관
+  strategyGuide: {
+    sheet: '전략목표_기준', idPrefix: 'SG', editable: true, adminOnly: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'goalKey', label: '목표 키', type: 'text', required: true },
+      { key: 'goalName', label: '목표명', type: 'text' },
+      { key: 'guide', label: '공식 평가 기준', type: 'longtext' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
   members: {
     sheet: '팀원', idPrefix: 'MB', editable: true, adminOnly: true,
     cols: [
@@ -206,7 +220,7 @@ var DB_TABLES = {
     ],
   },
 };
-var DB_TABLE_ORDER = ['deals', 'kpiGoals', 'fx', 'agenda', 'trend', 'strategyLog', 'members', 'snapshots', 'log'];
+var DB_TABLE_ORDER = ['deals', 'kpiGoals', 'fx', 'agenda', 'trend', 'strategyLog', 'strategyGuide', 'members', 'snapshots', 'log'];
 
 // 코드(드롭다운) 기본값 — 진행 단계·아티스트 그룹 등은 관리자 설정에서 바꿀 수 있음(cfg_().codes).
 var DEFAULT_CODES = {
@@ -238,17 +252,30 @@ var DEFAULT_CODES = {
   // 사유 입력 팝업의 '자주 쓰는 사유' 버튼(2026-12) — 관리자 모드 기준 정보에서 편집
   failReasons: ['내부 경영진 피드백 → 브랜드 소통 → 협의 불발', '브랜드측 계획 변경 → 사업 불발', '금액·조건 불일치 → 협의 불발', '아티스트 일정 불가 → 진행 불발', '아티스트 측 진행 사양 → 진행 불발', '브랜드 예산 미확보 → 사업 불발', '경쟁 아티스트 선정 → 사업 불발'],
   holdReasons: ['브랜드 내부 검토 지연 → 보류', '일정 재조율 필요 → 보류', '예산 집행 시기 미정 → 보류'],
-  // 전략목표 집계(2026-12): 본계약 / 부가사업으로 보는 계약구분 — 기준 정보에서 편집
-  mainKinds: ['광고', 'MG', '라이선스', '전시'],
-  addonKinds: ['행사', '화보', 'SNS 시딩', 'PPL'],
-  // 전략목표 — 목표 수치·등급 기준은 관리자 모드 → 기준 정보에서 입력(코드에 두지 않음)
-  // rule: addon = 부가사업(사업 원장 자동 집계) / newPartner = 신규 파트너 본계약(담당자 토글) / manual = 전략 실적 등록
-  strategyGoals: [
-    { key: 'addon', name: '부가사업 확대', rule: 'addon', weight: '', target: '', grades: ['', '', '', ''], prev: '' },
-    { key: 'newPartner', name: '신규 브랜드·파트너 본계약', rule: 'newPartner', weight: '', target: '', grades: ['', '', '', ''], prev: '' },
-    { key: 'data', name: '데이터 기반 전략 고도화', rule: 'manual', weight: '', target: '', grades: ['', '', '', ''], prev: '' },
-  ],
+  // 전략목표(2026-12) — 관리자 모드 → 기준 정보에서 추가·편집·삭제. 목표 수치·등급 기준·공식 평가 기준은 코드에 두지 않음
+  // source: deals = 사업 원장 자동 집계(진행 확정 + 계약구분/계약유형 조건 + 담당자 토글) / manual = 실적 등록
+  // toggle.mode: optIn = '예'를 골라야 집계 / optOut = 기본 집계·'제외' 가능 / none = 토글 없이 조건만으로 집계
+  strategyGoals: STRATEGY_GOAL_DEFAULTS_(),
 };
+// 기본 전략목표(처음 설치·예전 설정 변환용) — 이름·조건만. 수치·가이드는 관리자가 입력
+function STRATEGY_GOAL_DEFAULTS_() {
+  return [
+    { key: 'addon', name: '부가사업 확대', short: '부가사업', source: 'deals', kinds: ['행사', '화보', 'SNS 시딩', 'PPL'], ctypes: [], toggle: { label: '부가사업 실적 인정', mode: 'optOut', hint: '본계약에 포함된 활동(예: 광고 계약 내 행사)이면 제외' }, weight: '', target: '', grades: ['', '', '', ''], prev: '' },
+    { key: 'newPartner', name: '신규 브랜드·파트너 본계약', short: '신규 파트너', source: 'deals', kinds: ['광고', 'MG', '라이선스', '전시'], ctypes: [], toggle: { label: '신규 파트너 여부', mode: 'optIn', hint: '같은 아티스트 기준 신규 브랜드·파트너사와의 본계약이면 예' }, weight: '', target: '', grades: ['', '', '', ''], prev: '' },
+    { key: 'data', name: '데이터 기반 전략 고도화', short: '데이터 전략', source: 'manual', kinds: [], ctypes: [], toggle: { label: '', mode: 'none', hint: '' }, weight: '', target: '', grades: ['', '', '', ''], prev: '' },
+  ];
+}
+// "목표키=예;목표키=아니오" — 키는 영문·숫자·_ , 값은 예/아니오만
+function cleanStratFlags_(v) {
+  var out = [];
+  String(v || '').split(';').forEach(function (p) {
+    var i = p.indexOf('='); if (i <= 0) return;
+    var k = p.slice(0, i).replace(/[^A-Za-z0-9_]/g, '').slice(0, 30), val = p.slice(i + 1).trim();
+    if (k && (val === '예' || val === '아니오') && !out.some(function (x) { return x[0] === k; })) out.push([k, val]);
+  });
+  return out.slice(0, 20).map(function (x) { return x[0] + '=' + x[1]; }).join(';');
+}
+
 var FIXED_CODES = {
   parts: ['광고', 'IP'], goalParts: ['전체', '광고', 'IP'], periods: ['연간', '상반기', '하반기'],
   dateStatus: ['확정', '예정', '미정'], halves: ['상반기', '하반기'],
@@ -270,6 +297,7 @@ function dbCodes_() {
   var c = cfg_().codes || {};
   var out = {};
   Object.keys(DEFAULT_CODES).forEach(function (k) { out[k] = c[k] && c[k].length ? c[k] : DEFAULT_CODES[k]; });
+  if (Array.isArray(c.strategyGoals)) out.strategyGoals = c.strategyGoals; // 전략목표는 모두 지운 상태(빈 목록)도 그대로
   out.members = c.members && typeof c.members === 'object' && Object.keys(c.members).length ? c.members : DEFAULT_CODES.members;
   if (out.stages !== DEFAULT_CODES.stages && out.stages.some(function (x) { return OLD_STAGE_NAMES.indexOf(x.name || x) >= 0; })) out.stages = DEFAULT_CODES.stages; // 예전 단계 체계 → 새 보고 진행 체계
   Object.keys(FIXED_CODES).forEach(function (k) { out[k] = FIXED_CODES[k]; });
@@ -277,7 +305,7 @@ function dbCodes_() {
   out.nextActions = out.stages.map(function (x) { return x.name; });
   out.weeks = weekKeysOfYear_();
   out.strategyYear = Number(c.strategyYear) || cfg_().general.year; // 전략목표 목표 수치가 적용되는 연도
-  out.strategyManualGoals = out.strategyGoals.filter(function (g) { return g.rule === 'manual'; }).map(function (g) { return g.name; });
+  out.strategyManualGoals = out.strategyGoals.filter(function (g) { return g.source === 'manual'; }).map(function (g) { return g.name; });
   return out;
 }
 
@@ -645,9 +673,10 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin, allowBlank) {
     var approvalLog = null;
     if (key === 'deals') {
       if (existing && !Object.prototype.hasOwnProperty.call(input, 'nextAction')) rec.nextAction = existing.nextAction || '';
-      ['newPartner', 'addonCount'].forEach(function (k) { // 전략목표 토글을 보내지 않는 저장(엑셀·예전 화면 등)은 기존 값 유지
+      ['newPartner', 'addonCount', 'stratFlags'].forEach(function (k) { // 전략목표 토글을 보내지 않는 저장(엑셀·예전 화면 등)은 기존 값 유지
         if (existing && !Object.prototype.hasOwnProperty.call(input, k)) rec[k] = existing[k] || '';
-      }); // '다음 할 일' 칸은 화면에서 삭제(2026-12) — 저장해도 기존 값 유지
+      });
+      rec.stratFlags = cleanStratFlags_(rec.stratFlags); // '다음 할 일' 칸은 화면에서 삭제(2026-12) — 저장해도 기존 값 유지
       var copyOf = existing ? '' : String(input.copyOf || '').trim(); // [복사해서 새로 만들기]의 원본 ID
       rec.source = existing ? existing.source : (copyOf ? '화면 입력(복사: ' + copyOf + ')' : (input.source || '화면 입력'));
       rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, copyOf);
