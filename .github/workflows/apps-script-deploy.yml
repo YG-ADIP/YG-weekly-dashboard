@@ -1,0 +1,127 @@
+# Apps Script 자동 배포 (clasp)
+# - main에 platform/ 변경이 머지되면: 코드를 Apps Script 프로젝트에 올리고 기존 웹앱 배포를 새 버전으로 교체(웹앱 주소 그대로)
+# - 그 밖의 브랜치에 push되거나 수동 실행(mode=check)하면: 아무것도 바꾸지 않고 현재 프로젝트 파일만 내려받아 저장소와 비교
+# - 로그인 정보는 저장소 비밀값 CLASPRC_JSON(관리자 계정 clasp login 결과)에서만 읽음
+name: Apps Script 배포
+
+on:
+  push:
+    paths:
+      - "platform/**"
+      - ".github/workflows/apps-script-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = 점검만(변경 없음) / deploy = 반영·배포 (main에서만)"
+        required: true
+        default: check
+        type: choice
+        options: [check, deploy]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
+
+env:
+  SCRIPT_ID: 1ufISn1LMgCyAsu9Fm2bLJ83B4JftD9J4oeGxS8x20snfLs4eCcOXo4pT
+  DEPLOYMENT_ID: AKfycbyi4VI7LlWxZrW5wUIwcJGQcF4D1tSZ0f4zUlcvyC7IJwJ8uQlRNHKF2Vb87gvPXrXd
+  CLASP_VERSION: 3.4.1
+
+jobs:
+  apps-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 실행 방식 결정
+        id: mode
+        run: |
+          MODE=check
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then MODE=deploy; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "deploy" ]; then
+            if [ "${{ github.ref }}" != "refs/heads/main" ]; then echo "::error::배포(deploy)는 main에서만 실행할 수 있습니다."; exit 1; fi
+            MODE=deploy
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "실행 방식: $MODE"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: clasp 설치·로그인 정보
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then echo "::error::저장소 비밀값 CLASPRC_JSON이 없습니다."; exit 1; fi
+          npm install -g "@google/clasp@${CLASP_VERSION}" >/dev/null
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+
+      - name: 현재 Apps Script 프로젝트 내려받기(읽기 전용)
+        run: |
+          mkdir -p remote/src
+          printf '{"scriptId":"%s","rootDir":"src","scriptExtensions":[".gs"],"htmlExtensions":[".html"]}' "$SCRIPT_ID" > remote/.clasp.json
+          (cd remote && clasp pull)
+          echo "프로젝트 파일:"; ls -1 remote/src
+
+      - name: 저장소와 비교
+        run: |
+          {
+            echo "## Apps Script 프로젝트 점검"
+            echo ""
+            echo "| 프로젝트 파일 | 저장소(platform/) | 내용 |"
+            echo "|---|---|---|"
+            for f in remote/src/*; do
+              n=$(basename "$f")
+              if [ -f "platform/$n" ]; then
+                if cmp -s "$f" "platform/$n"; then st="같음"; else st="다름 ($(diff "$f" "platform/$n" | grep -c '^[<>]')줄 차이)"; fi
+                echo "| $n | 있음 | $st |"
+              else
+                echo "| $n | **없음** | — |"
+              fi
+            done
+            for f in platform/*.gs platform/*.html platform/appsscript.json; do
+              [ -f "$f" ] || continue
+              n=$(basename "$f")
+              [ -f "remote/src/$n" ] || echo "| (없음) | $n | 저장소에만 있음 |"
+            done
+            echo ""
+            echo "### 프로젝트 설정 파일(appsscript.json)"
+            echo '```json'
+            cat remote/src/appsscript.json
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # 프로젝트에만 있는 파일: 내용은 출력하지 않고(비밀값이 있을 수 있음) 줄 수·함수 이름만
+          for f in remote/src/*; do
+            n=$(basename "$f")
+            [ -f "platform/$n" ] && continue
+            echo "[프로젝트에만 있음] $n — $(wc -l < "$f")줄, 함수: $(grep -oE '^[[:space:]]*function[[:space:]]+[A-Za-z0-9_$]+' "$f" | awk '{print $2}' | paste -sd, -)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: 반영 전 안전 확인
+        if: steps.mode.outputs.mode == 'deploy'
+        run: |
+          [ -f platform/appsscript.json ] || { echo "::error::platform/appsscript.json이 저장소에 없습니다."; exit 1; }
+          missing=""
+          for f in remote/src/*; do n=$(basename "$f"); [ -f "platform/$n" ] || missing="$missing $n"; done
+          if [ -n "$missing" ]; then echo "::error::프로젝트에만 있는 파일이 있어 배포를 멈춥니다(지워질 수 있음):$missing"; exit 1; fi
+
+      - name: 코드 반영(push) · 배포 교체
+        if: steps.mode.outputs.mode == 'deploy'
+        run: |
+          mkdir -p build/src
+          cp platform/*.gs platform/*.html platform/appsscript.json build/src/
+          printf '{"scriptId":"%s","rootDir":"src","scriptExtensions":[".gs"],"htmlExtensions":[".html"]}' "$SCRIPT_ID" > build/.clasp.json
+          cd build
+          clasp push --force
+          DESC="GitHub ${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)"
+          clasp update-deployment "$DEPLOYMENT_ID" --description "$DESC"
+          echo "### 배포 완료: $DESC" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 로그인 정보 삭제
+        if: always()
+        run: rm -f ~/.clasprc.json

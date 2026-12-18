@@ -593,6 +593,17 @@
   .ui-reason2 textarea.err-input2 { border-color: var(--bad); }
   .ui-err2 { min-height: 1em; margin: 4px 0 0; font-size: 12px; }
   .data-table2 td.stage-cell2 { min-width: 150px; }
+  /* 사유 간편 입력 버튼 */
+  .rq-wrap2 { margin: 2px 0 10px; }
+  .form-field2 .rq-wrap2 { margin: 8px 0 0; }
+  .rq-h2 { font-size: 12px; font-weight: 700; color: #5b6475; margin: 10px 0 6px; }
+  .rq-list2 { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rq-chip2 { font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(37,99,235,.28); background: #f3f7ff; color: #1d3f99; cursor: pointer; text-align: left; line-height: 1.35; }
+  .rq-chip2:hover, .rq-chip2.on2 { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .rq-chip2.recent2 { background: #fff; border-color: rgba(20,32,66,.18); color: #33415c; }
+  .rq-chip2.recent2:hover, .rq-chip2.recent2.on2 { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .rq-cnt2 { font-size: 11px; opacity: .6; margin-left: 4px; }
+  .rq-tip2 { margin-top: 6px; }
   .stage-cell2 .stage-sel2 { width: 100%; min-width: 140px; max-width: 180px; }
   .import-sum2 { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   .import-pill2 { font-size: 12px; padding: 4px 12px; border: 1px solid var(--hairline); }
@@ -1281,7 +1292,7 @@
           title: `진행 단계 변경 — ${v}`,
           message: `${who}: ${from}'${v}'(으)로 바꿉니다.`,
           label: must ? "불발 사유 (필수)" : "사유 (선택 — 비워 두어도 저장됩니다)",
-          required: must, value: r.reason || "",
+          required: must, value: r.reason || "", stage: v,
         });
         if (why === null) { undo(); return; }
         patch.reason = why;
@@ -1327,14 +1338,17 @@
     return uiDialog(title, message, (m, finish) => { uiButtons(m, [["확인", "btn-primary2", () => finish(true)]]); m.body.querySelector(".btn-primary2").focus(); });
   }
   // 사유 입력 팝업: 저장 → 입력값(공백 정리), 취소·× → null. required면 빈칸 저장 불가(팝업 안에서 안내)
-  function uiReason({ title, message, label, required, value }) {
+  function uiReason({ title, message, label, required, value, stage }) {
     return uiDialog(title, message, (m, finish) => {
       const wrap = el("label", "form-field2 ui-reason2");
       wrap.appendChild(elText("span", "form-label2", label || "사유"));
       const ta = document.createElement("textarea"); ta.rows = 3; ta.value = value || ""; ta.maxLength = 300;
       wrap.appendChild(ta);
       const err = elText("p", "err2 ui-err2", "");
+      const quick = reasonQuickBox(stage, ta);
+      if (quick) m.body.appendChild(quick);
       m.body.append(wrap, err);
+      if (quick) wrap.appendChild(elText("span", "form-hint2 rq-tip2", "자주 쓰는 사유 목록은 관리자 모드 → 기준 정보 → 선택 목록에서 추가·수정할 수 있습니다."));
       const save = () => {
         const v = ta.value.trim();
         if (required && !v) { err.textContent = "진행 불발은 사유를 입력해야 저장됩니다."; ta.classList.add("err-input2"); ta.focus(); return; }
@@ -1344,6 +1358,50 @@
       ta.addEventListener("input", () => { err.textContent = ""; ta.classList.remove("err-input2"); });
       setTimeout(() => ta.focus(), 0);
     });
+  }
+  // 사유 간편 입력(2026-12): 단계가 불발이면 불발용, 보류 등 그 밖의 종료면 보류용 목록 + 팀에서 최근 많이 쓴 사유
+  function reasonKind(stage) { return /불발/.test(stage || "") ? "fail" : "hold"; }
+  function reasonSuggestions(stage) {
+    const kind = reasonKind(stage);
+    const codes = (COLLAB.meta && COLLAB.meta.codes) || {};
+    const presets = (kind === "fail" ? codes.failReasons : codes.holdReasons) || [];
+    const cnt = {};
+    ((COLLAB.rows && COLLAB.rows.deals) || []).forEach(d => {
+      const t = String(d.reason || "").trim();
+      if (!t || stageKind(d.stage) !== "종료" || reasonKind(d.stage) !== kind || presets.includes(t)) return;
+      cnt[t] = (cnt[t] || 0) + 1;
+    });
+    const recent = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4).map(t => [t, cnt[t]]);
+    return { presets, recent };
+  }
+  // 누르면 입력칸(input/textarea)에 그 문장을 채움 — 채운 뒤 직접 고칠 수 있음
+  function reasonQuickBox(stage, input, below) {
+    const { presets, recent } = reasonSuggestions(stage);
+    if (!presets.length && !recent.length) return null;
+    const box = el("div", "rq-wrap2");
+    const group = (title, list, cls) => {
+      if (!list.length) return;
+      box.appendChild(elText("div", "rq-h2", title));
+      const row = el("div", "rq-list2");
+      list.forEach(([text, n]) => {
+        const b = elText("button", "rq-chip2" + (cls ? " " + cls : ""), "");
+        b.type = "button"; b.textContent = text;
+        if (n) b.appendChild(elText("span", "rq-cnt2", n + "회"));
+        b.addEventListener("click", e => {
+          e.preventDefault(); e.stopPropagation();
+          input.value = text;
+          box.querySelectorAll(".rq-chip2").forEach(x => x.classList.remove("on2"));
+          b.classList.add("on2");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+        });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    };
+    group(`자주 쓰는 사유 — 누르면 ${below ? "위" : "아래"} 칸에 채워집니다(채운 뒤 고칠 수 있음)`, presets.map(t => [t]));
+    group("최근 팀에서 쓴 사유", recent, "recent2");
+    return box;
   }
   function renderReport(body, rows, slot, past) {
     body.innerHTML = "";
@@ -4652,6 +4710,7 @@
     wrap.appendChild(stageBox);
     // 드롭다운 목록
     const lists = [["groups", "아티스트 그룹"], ["ctypes", "계약유형"], ["ckinds", "계약구분"], ["items", "품목"], ["currencies", "계약통화"]];
+    const sentenceLists = [["failReasons", "자주 쓰는 불발 사유", "진행 불발로 바꿀 때 사유 입력 창에 버튼으로 보이는 문장. 한 줄에 하나(최대 20개·80자)."], ["holdReasons", "자주 쓰는 보류 사유", "보류로 바꿀 때 사유 입력 창에 버튼으로 보이는 문장. 한 줄에 하나(최대 20개·80자)."]];
     const listBox = el("div", "settings-block2");
     listBox.appendChild(elText("h3", "data-table-title2", "선택 목록"));
     const grid = el("div", "form-grid2");
@@ -4661,6 +4720,14 @@
       f.appendChild(elText("span", "form-label2", label));
       const ta = document.createElement("textarea"); ta.rows = 3; ta.disabled = !admin;
       ta.value = (codes[k] || []).join(", ");
+      inputs[k] = ta; f.appendChild(ta); grid.appendChild(f);
+    });
+    sentenceLists.forEach(([k, label, hint]) => {
+      const f = el("label", "form-field2 full2");
+      f.appendChild(elText("span", "form-label2", label));
+      f.appendChild(elText("span", "form-hint2", hint));
+      const ta = document.createElement("textarea"); ta.rows = 5; ta.disabled = !admin; ta.dataset.list = k;
+      ta.value = (codes[k] || []).join("\n");
       inputs[k] = ta; f.appendChild(ta); grid.appendChild(f);
     });
     // 그룹별 멤버(사업 원장 아티스트 토글): 한 줄에 "그룹: 멤버, 멤버"
@@ -4678,6 +4745,7 @@
         if (!confirm("선택 목록을 저장하시겠습니까?")) return;
         const payload = {};
         lists.forEach(([k]) => { payload[k] = inputs[k].value.split(/[,\n]/).map(x => x.trim()).filter(Boolean); });
+        sentenceLists.forEach(([k]) => { payload[k] = inputs[k].value.split("\n").map(x => x.trim()).filter(Boolean); }); // 문장은 줄 단위(쉼표 허용)
         payload.members = memTa.value;
         const res = await callDb("saveCodes", { codes: payload });
         if (!res.ok) { alert("실패: " + (res.message || res.error)); return; }
@@ -5457,7 +5525,7 @@
     }
     const more = document.createElement("details");
     more.className = "form-more2";
-    more.appendChild(elText("summary", null, "추가 정보 (선택 — 계약유형·품목·국가·조건·담당자·등)"));
+    more.appendChild(elText("summary", null, "추가 정보 (선택 — 품목·국가·조건·담당자 등)"));
     addGrid(more, DEAL_EXTRA_KEYS);
     form.appendChild(more);
     const val = k => { const i = form.querySelector(`[data-key="${k}"]`); return i ? i.value : rec[k]; };
@@ -5476,6 +5544,13 @@
         fields[k].classList.toggle("need2", need && !val(k));
       });
       if (fields.reason) { fields.reason.querySelector(".req2").textContent = w === 0 ? " *" : ""; fields.reason.classList.toggle("need2", w === 0 && !val("reason")); }
+      if (fields.reason && w === 0 && fields.reason.dataset.rqStage !== stage) { // 불발·보류 사유 간편 입력(단계가 바뀌면 목록도 바뀜)
+        fields.reason.dataset.rqStage = stage;
+        const old = fields.reason.querySelector(".rq-wrap2"); if (old) old.remove();
+        const inp = fields.reason.querySelector('[data-key="reason"]');
+        const q = inp && reasonQuickBox(stage, inp, true);
+        if (q) fields.reason.appendChild(q);
+      }
       if (fields.kpiFixedKrw) fields.kpiFixedKrw.hidden = val("kpiBasis") !== "확정 금액";
       if (fields.ckind) {
         let h = fields.ckind.querySelector(".ip-hint2");

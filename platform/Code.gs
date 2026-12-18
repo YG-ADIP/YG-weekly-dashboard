@@ -94,12 +94,12 @@ function extractId_(input) {
   return s;
 }
 
-function cleanList_(v, maxLen) {
-  var arr = Array.isArray(v) ? v : String(v || '').split(/[,\n]/);
+function cleanList_(v, maxLen, itemLen) {
+  var arr = Array.isArray(v) ? v : String(v || '').split(itemLen ? /\n/ : /[,\n]/); // 문장 목록(itemLen 지정)은 줄 단위로만 나눔
   var seen = {}, out = [];
   arr.forEach(function (x) {
     var t = String(x || '').trim();
-    if (t && !seen[t] && out.length < maxLen) { seen[t] = true; out.push(t.slice(0, 30)); }
+    if (t && !seen[t] && out.length < maxLen) { seen[t] = true; out.push(t.slice(0, itemLen || 30)); }
   });
   return out;
 }
@@ -200,6 +200,12 @@ function sanitizeCodes_(codes) {
   ['groups', 'ctypes', 'ckinds', 'items', 'currencies', 'nextActions'].forEach(function (k) {
     if (c[k] === undefined) return;
     var list = cleanList_(c[k], 40);
+    if (list.length) out[k] = list;
+  });
+  // 불발·보류 사유 자주 쓰는 문장(사유 입력 팝업의 간편 입력 버튼) — 문장이라 길이 80자까지, 줄 단위
+  ['failReasons', 'holdReasons'].forEach(function (k) {
+    if (c[k] === undefined) return;
+    var list = cleanList_(c[k], 20, 80);
     if (list.length) out[k] = list;
   });
   return out;
