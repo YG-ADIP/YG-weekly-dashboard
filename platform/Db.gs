@@ -79,6 +79,11 @@ var DB_TABLES = {
       { key: 'bisLock', label: 'BIS 고정 칸', type: 'auto' },
       // 등록자(2026-12) — 처음 저장한 사람(화면 입력·엑셀·BIS 업로드). 예전 건은 변경로그의 첫 '추가' 기록으로 채움
       { key: 'createdBy', label: '등록자', type: 'auto' },
+      // 전략목표 집계(2026-12) — 담당자가 사업마다 토글로 선택. 빈칸 = 아직 판단 안 함
+      // 신규 파트너 여부: 본계약(광고·앰버서더·라이선싱 등) 중 같은 아티스트 기준 신규 브랜드/파트너면 '예' → 신규 파트너 본계약 목표에 집계
+      { key: 'newPartner', label: '신규 파트너 여부', type: 'select', codes: 'yesNo' },
+      // 부가사업 실적 인정: SNS 시딩·행사·화보 등은 기본 집계, 본계약에 포함된 활동(예: 광고 계약 내 행사)은 '아니오'
+      { key: 'addonCount', label: '부가사업 실적 인정', type: 'select', codes: 'yesNo' },
     ],
   },
   kpiGoals: {
@@ -138,6 +143,22 @@ var DB_TABLES = {
       { key: 'updatedAt', label: '수정일시', type: 'auto' },
     ],
   },
+  // 전략목표 중 사업 원장으로 집계되지 않는 목표(예: 데이터 기반 전략)의 실적 — 팀원 누구나 등록
+  strategyLog: {
+    sheet: '전략_실적', idPrefix: 'SR', editable: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'year', label: '연도', type: 'number', required: true },
+      { key: 'goal', label: '전략목표', type: 'select', codes: 'strategyManualGoals', required: true, loose: true },
+      { key: 'date', label: '일자', type: 'flexdate', required: true },
+      { key: 'title', label: '실적 내용', type: 'text', required: true },
+      { key: 'owner', label: '담당자', type: 'text' },
+      { key: 'link', label: '증빙 링크', type: 'text' },
+      { key: 'note', label: '비고', type: 'longtext' },
+      { key: 'updatedBy', label: '작성자', type: 'auto' },
+      { key: 'updatedAt', label: '수정일시', type: 'auto' },
+    ],
+  },
   members: {
     sheet: '팀원', idPrefix: 'MB', editable: true, adminOnly: true,
     cols: [
@@ -185,7 +206,7 @@ var DB_TABLES = {
     ],
   },
 };
-var DB_TABLE_ORDER = ['deals', 'kpiGoals', 'fx', 'agenda', 'trend', 'members', 'snapshots', 'log'];
+var DB_TABLE_ORDER = ['deals', 'kpiGoals', 'fx', 'agenda', 'trend', 'strategyLog', 'members', 'snapshots', 'log'];
 
 // 코드(드롭다운) 기본값 — 진행 단계·아티스트 그룹 등은 관리자 설정에서 바꿀 수 있음(cfg_().codes).
 var DEFAULT_CODES = {
@@ -217,6 +238,16 @@ var DEFAULT_CODES = {
   // 사유 입력 팝업의 '자주 쓰는 사유' 버튼(2026-12) — 관리자 모드 기준 정보에서 편집
   failReasons: ['내부 경영진 피드백 → 브랜드 소통 → 협의 불발', '브랜드측 계획 변경 → 사업 불발', '금액·조건 불일치 → 협의 불발', '아티스트 일정 불가 → 진행 불발', '아티스트 측 진행 사양 → 진행 불발', '브랜드 예산 미확보 → 사업 불발', '경쟁 아티스트 선정 → 사업 불발'],
   holdReasons: ['브랜드 내부 검토 지연 → 보류', '일정 재조율 필요 → 보류', '예산 집행 시기 미정 → 보류'],
+  // 전략목표 집계(2026-12): 본계약 / 부가사업으로 보는 계약구분 — 기준 정보에서 편집
+  mainKinds: ['광고', 'MG', '라이선스', '전시'],
+  addonKinds: ['행사', '화보', 'SNS 시딩', 'PPL'],
+  // 전략목표 — 목표 수치·등급 기준은 관리자 모드 → 기준 정보에서 입력(코드에 두지 않음)
+  // rule: addon = 부가사업(사업 원장 자동 집계) / newPartner = 신규 파트너 본계약(담당자 토글) / manual = 전략 실적 등록
+  strategyGoals: [
+    { key: 'addon', name: '부가사업 확대', rule: 'addon', weight: '', target: '', grades: ['', '', '', ''], prev: '' },
+    { key: 'newPartner', name: '신규 브랜드·파트너 본계약', rule: 'newPartner', weight: '', target: '', grades: ['', '', '', ''], prev: '' },
+    { key: 'data', name: '데이터 기반 전략 고도화', rule: 'manual', weight: '', target: '', grades: ['', '', '', ''], prev: '' },
+  ],
 };
 var FIXED_CODES = {
   parts: ['광고', 'IP'], goalParts: ['전체', '광고', 'IP'], periods: ['연간', '상반기', '하반기'],
@@ -224,6 +255,7 @@ var FIXED_CODES = {
   agendaKinds: ['WIN', 'SHARE', 'CHALLENGE'], agendaTeams: ['광고', 'IP', '공통'], trendKinds: ['내부', '외부'],
   roles: ['팀원', '관리자'], activeFlags: ['사용', '중지'],
   kpiBases: ['KPI 고정환율', '실입금액', '확정 금액'],
+  yesNo: ['예', '아니오'],
 };
 // 이 사업의 실적 인정금액: 실입금액 기준 = 실입금액, 확정 금액 기준 = 확정 KPI 금액, 그 외 = KPI 추산금액(계약금액×KPI 고정환율)
 function basisOf_(d) { return d.kpiBasis === '실입금액' || d.kpiBasis === '확정 금액' ? d.kpiBasis : 'KPI 고정환율'; }
@@ -244,6 +276,8 @@ function dbCodes_() {
   // 다음 할 일 목록 = 진행 단계 목록(같은 항목·같은 순서, 2026-11). 고르는 건 진행 단계와 따로(자동 연동 없음)
   out.nextActions = out.stages.map(function (x) { return x.name; });
   out.weeks = weekKeysOfYear_();
+  out.strategyYear = Number(c.strategyYear) || cfg_().general.year; // 전략목표 목표 수치가 적용되는 연도
+  out.strategyManualGoals = out.strategyGoals.filter(function (g) { return g.rule === 'manual'; }).map(function (g) { return g.name; });
   return out;
 }
 
@@ -610,7 +644,10 @@ function dbSave_(key, input, user, baseUpdatedAt, isAdmin, allowBlank) {
     rec.id = existing ? existing.id : nextId_(key, rec, rows);
     var approvalLog = null;
     if (key === 'deals') {
-      if (existing && !Object.prototype.hasOwnProperty.call(input, 'nextAction')) rec.nextAction = existing.nextAction || ''; // '다음 할 일' 칸은 화면에서 삭제(2026-12) — 저장해도 기존 값 유지
+      if (existing && !Object.prototype.hasOwnProperty.call(input, 'nextAction')) rec.nextAction = existing.nextAction || '';
+      ['newPartner', 'addonCount'].forEach(function (k) { // 전략목표 토글을 보내지 않는 저장(엑셀·예전 화면 등)은 기존 값 유지
+        if (existing && !Object.prototype.hasOwnProperty.call(input, k)) rec[k] = existing[k] || '';
+      }); // '다음 할 일' 칸은 화면에서 삭제(2026-12) — 저장해도 기존 값 유지
       var copyOf = existing ? '' : String(input.copyOf || '').trim(); // [복사해서 새로 만들기]의 원본 ID
       rec.source = existing ? existing.source : (copyOf ? '화면 입력(복사: ' + copyOf + ')' : (input.source || '화면 입력'));
       rec.dupCheck = existing ? (existing.dupCheck || '') : dupSuspect_(rec, rows, copyOf);

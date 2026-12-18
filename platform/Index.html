@@ -735,6 +735,30 @@
   .write-week-btn2 span { font-size: 11px; color: var(--faint); } .write-week-btn2.on2 { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,107,255,.15); background: #eef3ff; }
   .new-badge2 { display: inline-block; margin-right: 5px; padding: 1px 6px; border-radius: 999px; background: #ff5a36; color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; vertical-align: 1px; }
   .stage-chip2.new2 b { color: #e0431f; } .stage-chip2.new2.on2 { border-color: #ff5a36; background: #fff1ec; }
+  /* 전략목표 현황(2026-12) */
+  .strat-note2 { margin: 0 0 10px; }
+  .strat-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .strat-card2 { text-align: left; font-family: inherit; background: #fff; border: 1px solid #e3e8f0; border-radius: 14px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
+  .strat-card2:hover { border-color: #b9c7e3; } .strat-card2.open2 { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+  .strat-top2 { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .strat-name2 { font-size: 13.5px; color: var(--ink); line-height: 1.35; } .strat-w2 { font-size: 11.5px; color: var(--soft); white-space: nowrap; }
+  .strat-num2 { display: flex; align-items: baseline; gap: 2px; }
+  .strat-n2 { font-size: 30px; font-weight: 800; color: var(--ink); line-height: 1.1; } .strat-of2 { font-size: 14px; color: var(--soft); font-weight: 700; }
+  .strat-grade2 { margin-left: auto; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #eef1f6; color: #4a5568; }
+  .strat-grade2.g-1 { background: #e3f4ea; color: #1f7a4a; } .strat-grade2.g-2 { background: #e6efff; color: #2453b8; } .strat-grade2.g-3 { background: #fff4dc; color: #8a6420; } .strat-grade2.g-4, .strat-grade2.g-0 { background: #fde8e4; color: #b4351c; }
+  .strat-bar2 { position: relative; height: 8px; background: #eef1f6; border-radius: 999px; margin: 4px 0 2px; }
+  .strat-fill2 { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; } .strat-fill2.done2 { background: #1f9d5b; }
+  .strat-tick2 { position: absolute; top: -3px; width: 2px; height: 14px; background: #9aa7bd; border-radius: 1px; }
+  .strat-rate2 { font-size: 12.5px; color: var(--ink); font-weight: 700; } .strat-meta2 { font-size: 12px; color: var(--soft); }
+  .strat-warn2 { font-size: 12px; font-weight: 700; color: #b4351c; }
+  .strat-detail2:not(:empty) { margin-top: 14px; border-top: 1px solid #e3e8f0; padding-top: 12px; }
+  .strat-dhead2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; } .strat-dhead2 .btn-primary2 { margin-left: auto; }
+  .strat-sub2 { font-size: 13px; margin: 12px 0 6px; color: var(--ink); }
+  .yn2 { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .yn-btn2 { font-family: inherit; font-size: 13px; font-weight: 700; padding: 7px 16px; border-radius: 999px; border: 1px solid #c9d3e3; background: #fff; color: #4a5568; cursor: pointer; }
+  .yn-btn2.on2 { background: var(--accent); border-color: var(--accent); color: #fff; } .yn-btn2.small2 { padding: 4px 11px; font-size: 12px; margin-right: 4px; }
+  .yn-cell2 { white-space: nowrap; } .strat-table2 tr.click-row2 { cursor: pointer; } .strat-table2 tr.click-row2:hover td { background: #f6f8fc; }
+  .strat-in2 { width: 64px; } .strat-in-wide2 { width: 100%; min-width: 180px; }
   .new-sum2 { font-size: 13px; margin: 2px 0 10px; } .new-sum2 b { color: #e0431f; }
   .next-sel2 { font: inherit; font-size: 12px; padding: 4px 6px; border: 1px solid rgba(20,32,66,0.18); border-radius: 8px; background: #fff; max-width: 190px; }
   .next-sel2.saved2 { border-color: var(--good); box-shadow: 0 0 0 2px rgba(47,107,82,.2); }
@@ -1049,6 +1073,7 @@
   <!-- 섹션 순서·표시 여부·이름은 관리자 설정값대로 applySectionLayout()이 다시 배치 -->
   <div id="sectionsRoot">
     <div id="kpiSlot"></div>
+    <div id="strategySlot"></div>
     <div id="newDealsSlot"></div>
     <div id="agendaSlot"></div>
     <div id="calSlot"></div>
@@ -1068,7 +1093,7 @@
   let CFG_YEAR = PLATFORM_UI.general.year; // 보고 있는 연도(상단 연도 선택). 운영 연도 전환은 관리자 모드 → 기준 정보
 
   // 섹션 구성 — 설정의 순서대로 번호(01, 02…)를 매기고, 숨긴 섹션은 번호에서 빠짐.
-  const SECTION_SLOT = { kpi: "kpiSlot", newdeals: "newDealsSlot", agenda: "agendaSlot", bizcal: "calSlot", trend: "trendSlot", teamcal: "teamCalSlot" };
+  const SECTION_SLOT = { kpi: "kpiSlot", strategy: "strategySlot", newdeals: "newDealsSlot", agenda: "agendaSlot", bizcal: "calSlot", trend: "trendSlot", teamcal: "teamCalSlot" };
   const VISIBLE_SECTIONS = PLATFORM_UI.sections.filter(sec => sec.visible);
   function secVisible(key) { return VISIBLE_SECTIONS.some(sec => sec.key === key); }
   function secNum(key) { return String(VISIBLE_SECTIONS.findIndex(sec => sec.key === key) + 1).padStart(2, "0"); }
@@ -1184,6 +1209,194 @@
       b.appendChild(x); b.classList.add("has-x2");
     }
     return b;
+  }
+  // 예/아니오 같은 두 값 토글 — 값은 숨은 입력칸(data-key)에 담겨 양식 저장 때 함께 저장. 누른 버튼을 다시 누르면 선택 해제(빈칸)
+  function ynToggle(key, label, value, options, hint) {
+    const wrap = el("div", "form-field2 yn-field2"); wrap.dataset.field = key;
+    wrap.appendChild(elText("span", "form-label2", label));
+    const hidden = document.createElement("input"); hidden.type = "hidden"; hidden.dataset.key = key; hidden.value = value || "";
+    const row = el("div", "yn2");
+    const draw = () => row.querySelectorAll("button").forEach(b => { const on = b.dataset.v === hidden.value; b.classList.toggle("on2", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    options.forEach(([v, text]) => {
+      const b = elText("button", "yn-btn2", text); b.type = "button"; b.dataset.v = v;
+      b.addEventListener("click", () => { hidden.value = hidden.value === v && v !== "" ? "" : v; draw(); hidden.dispatchEvent(new Event("input", { bubbles: true })); });
+      row.appendChild(b);
+    });
+    wrap.append(row, hidden);
+    if (hint) wrap.appendChild(elText("span", "form-hint2", hint));
+    draw();
+    return wrap;
+  }
+
+  // ============================================================
+  // 전략목표 현황(2026-12): 사업 원장·전략 실적으로 실시간 집계. 목표 수치·등급 기준은 기준 정보(관리자)에서 입력
+  // - 부가사업: 진행 확정 + 계약구분이 부가사업 + '부가사업 실적 인정'이 제외가 아닌 건 (KPI 기준연도 기준)
+  // - 신규 파트너 본계약: 진행 확정 + 계약구분이 본계약 + 담당자가 '신규 파트너 여부 = 예'로 고른 건
+  // - 그 밖(데이터 기반 전략 등): 전략 실적 등록 건
+  // ============================================================
+  let strategyYearPick = null, strategyOpen = null;
+  const STRAT_GRADES = ["탁월", "우수", "보통", "미흡"];
+  function strategyCalc(goal, deals, logs, year) {
+    const c = COLLAB.meta.codes || {};
+    const inYear = d => Number(d.year) === Number(year), conf = d => stageKind(d.stage) === "확정", act = d => stageKind(d.stage) === "진행 중";
+    if (goal.rule === "addon") {
+      const pool = deals.filter(d => inYear(d) && (c.addonKinds || []).includes(d.ckind));
+      return { hit: pool.filter(d => conf(d) && d.addonCount !== "아니오"), excluded: pool.filter(d => conf(d) && d.addonCount === "아니오"), active: pool.filter(act), undecided: [] };
+    }
+    if (goal.rule === "newPartner") {
+      const pool = deals.filter(d => inYear(d) && (c.mainKinds || []).includes(d.ckind));
+      return { hit: pool.filter(d => conf(d) && d.newPartner === "예"), excluded: pool.filter(d => conf(d) && d.newPartner === "아니오"), active: pool.filter(d => act(d) && d.newPartner === "예"), undecided: pool.filter(d => conf(d) && !d.newPartner) };
+    }
+    return { hit: logs.filter(l => Number(l.year) === Number(year) && (l.goal === goal.name || l.goal === goal.key)).sort((a, b) => String(b.date).localeCompare(String(a.date))), excluded: [], active: [], undecided: [], manual: true };
+  }
+  function strategyGrade(goal, n) {
+    const g = goal.grades || [];
+    if (!g.some(x => x !== "" && x != null)) return "";
+    for (let i = 0; i < 4; i++) if (g[i] !== "" && g[i] != null && n >= Number(g[i])) return STRAT_GRADES[i];
+    return "미흡 미만";
+  }
+  async function loadStrategySection(slot) {
+    slot.innerHTML = "";
+    const card = sectionShell(false, "strat-sec2");
+    card.appendChild(sectionHead(secNum("strategy"), secTitle("strategy"), false, null, null));
+    const body = el("div", "strat-body2"); card.appendChild(body); slot.appendChild(card);
+    body.appendChild(pawMsg());
+    try {
+      if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
+      if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 전략목표 현황이 여기에 표시됩니다.")); return; }
+      const [dr, lr] = await Promise.all([dealsOnce(), callDb("list", { table: "strategyLog" })]);
+      if (!dr.ok) throw new Error(dr.message || dr.error);
+      renderStrategy(slot, card, body, dr.rows, lr.ok ? lr.rows : []);
+    } catch (e) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + e.message)); }
+  }
+  function renderStrategy(slot, card, body, deals, logs) {
+    const codes = COLLAB.meta.codes, goals = codes.strategyGoals || [];
+    const sy = Number(codes.strategyYear) || CFG_YEAR;
+    const years = Array.from(new Set([sy, sy - 1])).sort((a, b) => b - a);
+    const year = years.includes(strategyYearPick) ? strategyYearPick : sy;
+    const reload = () => { COLLAB.dealsOnce = null; COLLAB.dashDirty = true; loadStrategySection(slot); };
+    // 머리: 연도 선택
+    const chips = el("div", "agenda-chips2");
+    years.forEach(y => {
+      const b = elText("button", "agenda-chip2" + (y === year ? " active2" : ""), y === sy ? `${y}년 목표` : `${y}년 실적`); b.type = "button";
+      b.addEventListener("click", () => { strategyYearPick = y; renderStrategy(slot, card, body, deals, logs); });
+      chips.appendChild(b);
+    });
+    const oldHead = card.querySelector(".dashsec-head");
+    const head = sectionHead(secNum("strategy"), secTitle("strategy"), false, null, chips);
+    oldHead.replaceWith(head);
+    body.innerHTML = "";
+    if (!goals.length) { body.appendChild(elText("p", "state-msg2", "전략목표가 없습니다. 관리자 모드 → 기준 정보 → 전략목표에서 입력하십시오.")); return; }
+    const isGoalYear = year === sy;
+    if (isGoalYear && !goals.some(g => g.target !== "" && g.target != null)) body.appendChild(elText("p", "form-hint2 strat-note2", "목표 수치가 아직 입력되지 않았습니다. 관리자 모드 → 기준 정보 → 전략목표에서 목표·등급 기준을 입력하면 달성률·예상 등급이 표시됩니다."));
+    if (!isGoalYear) body.appendChild(elText("p", "form-hint2 strat-note2", `${year}년은 목표가 설정된 연도가 아니어서 실적만 표시합니다(같은 규칙으로 집계 — 집계 기준 점검용).`));
+    const grid = el("div", "strat-grid2");
+    const detail = el("div", "strat-detail2");
+    goals.forEach(goal => {
+      const r = strategyCalc(goal, deals, logs, year), n = r.hit.length;
+      const target = isGoalYear && goal.target !== "" && goal.target != null ? Number(goal.target) : null;
+      const box = elText("button", "strat-card2" + (strategyOpen === goal.key ? " open2" : ""), ""); box.type = "button";
+      const top = el("div", "strat-top2");
+      top.appendChild(elText("b", "strat-name2", goal.name));
+      if (goal.weight !== "" && goal.weight != null) top.appendChild(elText("span", "strat-w2", `가중치 ${goal.weight}%`));
+      box.appendChild(top);
+      const num = el("div", "strat-num2");
+      num.appendChild(elText("span", "strat-n2", String(n)));
+      num.appendChild(elText("span", "strat-of2", target != null ? ` / ${target}건` : "건"));
+      const grade = isGoalYear ? strategyGrade(goal, n) : "";
+      if (grade) num.appendChild(elText("span", "strat-grade2 g-" + (STRAT_GRADES.indexOf(grade) + 1), grade));
+      box.appendChild(num);
+      if (target) {
+        const g = (goal.grades || []).filter(x => x !== "" && x != null).map(Number);
+        const max = Math.max(target, n, ...g) * 1.05;
+        const bar = el("div", "strat-bar2");
+        const fill = el("i", "strat-fill2" + (n >= target ? " done2" : "")); fill.style.width = Math.min(100, n / max * 100) + "%"; bar.appendChild(fill);
+        (goal.grades || []).forEach((v, i) => { if (v === "" || v == null) return; const t = el("span", "strat-tick2"); t.style.left = (Number(v) / max * 100) + "%"; t.title = `${STRAT_GRADES[i]} ${v}건`; bar.appendChild(t); });
+        box.appendChild(bar);
+        box.appendChild(elText("div", "strat-rate2", `달성률 ${Math.round(n / target * 100)}%` + (n < target ? ` · 목표까지 ${target - n}건` : " · 목표 달성")));
+      }
+      const meta = [];
+      if (r.active.length) meta.push(goal.rule === "newPartner" ? `진행 중(신규 예) ${r.active.length}건` : `진행 중 ${r.active.length}건`);
+      if (r.excluded.length) meta.push(`제외 ${r.excluded.length}건`);
+      if (!isGoalYear && year === sy - 1 && goal.prev !== "" && goal.prev != null) meta.push(`공식 전년 수준 ${goal.prev}건`);
+      if (meta.length) box.appendChild(elText("div", "strat-meta2", meta.join(" · ")));
+      if (r.undecided.length) box.appendChild(elText("div", "strat-warn2", `신규 여부 선택 필요 ${r.undecided.length}건`));
+      box.addEventListener("click", () => { strategyOpen = strategyOpen === goal.key ? null : goal.key; renderStrategy(slot, card, body, deals, logs); });
+      grid.appendChild(box);
+      if (strategyOpen === goal.key) strategyDetail(detail, goal, r, year, reload);
+    });
+    body.appendChild(grid);
+    body.appendChild(detail);
+  }
+  function strategyDetail(box, goal, r, year, reload) {
+    box.innerHTML = "";
+    const head = el("div", "strat-dhead2");
+    head.appendChild(elText("b", null, `${goal.name} — ${year}년 집계 ${r.hit.length}건`));
+    const rules = { addon: "진행 확정 · 계약구분이 부가사업(기준 정보) · '부가사업 실적 인정'이 제외가 아닌 건 · KPI 기준연도 기준", newPartner: "진행 확정 · 계약구분이 본계약(기준 정보) · 담당자가 '신규 파트너 여부 = 예'로 고른 건 · KPI 기준연도 기준", manual: "전략 실적으로 등록한 건 · 연도 기준" };
+    head.appendChild(elText("span", "form-hint2", " " + (rules[goal.rule] || "")));
+    box.appendChild(head);
+    if (r.manual) {
+      if (canEdit("strategyLog")) {
+        const add = elText("button", "btn-primary2 small2", "＋ 실적 등록"); add.type = "button";
+        add.addEventListener("click", () => { if (!COLLAB.user) { openUserPicker(false); return; } openRecordForm("strategyLog", null, reload, { defaults: { year, goal: goal.name, owner: COLLAB.user } }); });
+        head.appendChild(add);
+      }
+      if (!r.hit.length) { box.appendChild(elText("p", "state-msg2", "등록된 실적이 없습니다.")); return; }
+      const t = el("table", "data-table2 strat-table2"), th = el("tr", null);
+      ["일자", "실적 내용", "담당자", "증빙"].forEach(h => th.appendChild(elText("th", null, h)));
+      const thead = el("thead", null); thead.appendChild(th); t.appendChild(thead);
+      const tb = el("tbody", null);
+      r.hit.forEach(l => {
+        const tr = el("tr", "click-row2");
+        tr.append(elText("td", null, l.date || ""), elText("td", "long2", l.title || ""), elText("td", null, l.owner || ""));
+        const td = el("td", null);
+        if (/^https?:\/\//.test(l.link || "")) { const a = elText("a", null, "열기 ↗"); a.href = l.link; a.target = "_blank"; a.rel = "noopener"; a.addEventListener("click", e => e.stopPropagation()); td.appendChild(a); } else td.textContent = l.link || "";
+        tr.appendChild(td);
+        tr.addEventListener("click", () => openRecordForm("strategyLog", l, reload));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      const w = el("div", "data-table-wrap2"); w.appendChild(t); box.appendChild(w);
+      return;
+    }
+    const table = (title, rows, withToggle) => {
+      if (!rows.length) return;
+      box.appendChild(elText("h4", "strat-sub2", `${title} ${rows.length}건`));
+      const t = el("table", "data-table2 strat-table2"), th = el("tr", null);
+      ["아티스트", "브랜드/파트너", "계약구분", "계약유형", "진행 단계", "담당자"].concat(withToggle ? ["신규 파트너 여부"] : []).forEach(h => th.appendChild(elText("th", null, h)));
+      const thead = el("thead", null); thead.appendChild(th); t.appendChild(thead);
+      const tb = el("tbody", null);
+      rows.forEach(d => {
+        const tr = el("tr", "click-row2");
+        tr.append(elText("td", null, d.artist && d.artist !== d.group ? `${d.group} · ${d.artist}` : (d.group || d.artist || "")), elText("td", null, d.brand || ""), elText("td", null, d.ckind || ""), elText("td", null, d.ctype || ""), elText("td", null, d.stage || ""), elText("td", null, d.owner || ""));
+        if (withToggle) {
+          const td = el("td", "yn-cell2");
+          [["예", "예"], ["아니오", "아니오"]].forEach(([v, text]) => {
+            const b = elText("button", "yn-btn2 small2", text); b.type = "button";
+            b.addEventListener("click", async e => {
+              e.stopPropagation();
+              if (!COLLAB.user) { openUserPicker(false); return; }
+              td.querySelectorAll("button").forEach(x => { x.disabled = true; });
+              const rec = Object.assign({}, d, { newPartner: v }); delete rec._row;
+              const res = await callDb("save", { table: "deals", record: rec, baseUpdatedAt: d.updatedAt });
+              if (!res.ok) { td.querySelectorAll("button").forEach(x => { x.disabled = false; }); uiAlert("저장하지 못했습니다", res.message || (res.errors || []).join("\n") || res.error); return; }
+              reload();
+            });
+            td.appendChild(b);
+          });
+          tr.appendChild(td);
+        }
+        tr.addEventListener("click", () => openRecordForm("deals", d, reload));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      const w = el("div", "data-table-wrap2"); w.appendChild(t); box.appendChild(w);
+    };
+    table("신규 여부 선택 필요 — 담당자가 예/아니오를 골라 주십시오", r.undecided, true);
+    table("집계", r.hit, false);
+    table(goal.rule === "newPartner" ? "진행 중(신규 예, 확정되면 집계)" : "진행 중(확정되면 집계)", r.active, false);
+    table("제외", r.excluded, false);
+    if (!r.hit.length && !r.undecided.length && !r.active.length && !r.excluded.length) box.appendChild(elText("p", "state-msg2", "해당하는 사업이 없습니다."));
   }
   function dealsOnce() {
     if (!COLLAB.dealsOnce) COLLAB.dealsOnce = callDb("list", { table: "deals" }).catch(e => { COLLAB.dealsOnce = null; throw e; });
@@ -3606,6 +3819,7 @@
     })());
     if (secVisible("bizcal")) tasks.push(loadCalSection(document.getElementById("calSlot")).then(() => markSectionsDone2(["사업 캘린더"])));
     COLLAB.dealsOnce = null; // 이번 불러오기에서 사업 원장은 한 번만 요청
+    if (secVisible("strategy")) tasks.push(loadStrategySection(document.getElementById("strategySlot")));
     if (secVisible("newdeals")) tasks.push(loadNewDealsSection(document.getElementById("newDealsSlot")).then(() => markSectionsDone2(["이번 주 신규 사업"])));
     tasks.push(loadAdminAlerts());
     if (secVisible("teamcal")) tasks.push(loadTeamCalSection(document.getElementById("teamCalSlot")).then(() => markSectionsDone2(["팀 일정 캘린더"])));
@@ -4222,7 +4436,7 @@
       { path: "teamCal.upcomingDays", label: "'차주엔~' 미리보기 기간(일)", num: true, help: "무엇: 오늘부터 며칠 뒤 일정까지 배지에 보여줄지(1~31)\n예: 10" },
     ] },
   ];
-  const ADMIN_SECTION_LABEL = { kpi: "KPI 현황", newdeals: "이번 주 신규 사업", agenda: "팀 AGENDA", bizcal: "사업 캘린더", trend: "트렌드 리포트", teamcal: "팀 일정 캘린더" };
+  const ADMIN_SECTION_LABEL = { kpi: "KPI 현황", strategy: "전략목표 현황", newdeals: "이번 주 신규 사업", agenda: "팀 AGENDA", bizcal: "사업 캘린더", trend: "트렌드 리포트", teamcal: "팀 일정 캘린더" };
   function getPath2(o, path) { return path.split(".").reduce((x, k) => (x == null ? x : x[k]), o); }
   function setPath2(o, path, v) { const ks = path.split("."); let x = o; ks.slice(0, -1).forEach(k => { x = x[k] = x[k] || {}; }); x[ks[ks.length - 1]] = v; }
 
@@ -4789,7 +5003,61 @@
       listBox.appendChild(elText("p", "data-desc2", "수정은 관리자 모드에서 할 수 있습니다."));
     }
     wrap.appendChild(listBox);
+    wrap.appendChild(strategySettingsBlock(admin, codes));
     return wrap;
+  }
+  // 기준 정보 → 전략목표: 목표 적용 연도 · 목표별 가중치·목표·등급 기준·전년 수준 · 본계약/부가사업 계약구분
+  function strategySettingsBlock(admin, codes) {
+    const box = el("div", "settings-block2 strat-set2");
+    box.appendChild(elText("h3", "data-table-title2", "전략목표"));
+    box.appendChild(elText("p", "data-desc2", "대시보드 '전략목표 현황'의 목표 수치와 등급 기준입니다. 부가사업·신규 파트너 본계약은 사업 원장에서 자동 집계되고, 그 밖의 목표는 대시보드에서 실적을 등록합니다."));
+    const yRow = el("label", "form-field2");
+    yRow.appendChild(elText("span", "form-label2", "목표 적용 연도"));
+    const yIn = document.createElement("input"); yIn.type = "number"; yIn.value = codes.strategyYear || ""; yIn.disabled = !admin; yIn.dataset.sk = "year";
+    yRow.appendChild(yIn);
+    yRow.appendChild(elText("span", "form-hint2", "이 연도의 사업(KPI 기준연도)을 목표와 비교합니다. 바로 전 연도는 실적만 표시(집계 기준 점검용)."));
+    box.appendChild(yRow);
+    const RULE = { addon: "부가사업 (사업 원장 자동)", newPartner: "신규 파트너 본계약 (담당자 토글)", manual: "실적 등록" };
+    const t = el("table", "data-table2 strat-set-table2"), hr = el("tr", null);
+    ["목표명", "집계 방식", "가중치(%)", "목표(건)", "탁월", "우수", "보통", "미흡", "전년 수준"].forEach(h => hr.appendChild(elText("th", null, h)));
+    const thead = el("thead", null); thead.appendChild(hr); t.appendChild(thead);
+    const tb = el("tbody", null), rowsIn = [];
+    (codes.strategyGoals || []).forEach(g => {
+      const tr = el("tr", null), ins = {};
+      const inp = (k, v, wide) => { const i = document.createElement("input"); i.type = "text"; i.value = v == null ? "" : String(v); i.disabled = !admin; i.className = wide ? "strat-in-wide2" : "strat-in2"; i.dataset.sk = k; ins[k] = i; const td = el("td", null); td.appendChild(i); tr.appendChild(td); };
+      inp("name", g.name, true);
+      tr.appendChild(elText("td", null, RULE[g.rule] || g.rule));
+      inp("weight", g.weight); inp("target", g.target);
+      [0, 1, 2, 3].forEach(i => inp("g" + i, (g.grades || [])[i]));
+      inp("prev", g.prev);
+      rowsIn.push({ g, ins }); tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    const tw = el("div", "data-table-wrap2"); tw.appendChild(t); box.appendChild(tw);
+    const grid = el("div", "form-grid2"), kinds = {};
+    [["mainKinds", "본계약 계약구분", "광고모델·앰버서더·라이선싱 등 — '신규 파트너 여부' 토글이 보이는 계약구분"], ["addonKinds", "부가사업 계약구분", "SNS 시딩·행사·화보 등 — '부가사업 실적 인정' 토글이 보이는 계약구분"]].forEach(([k, label, hint]) => {
+      const f = el("label", "form-field2");
+      f.appendChild(elText("span", "form-label2", label));
+      const ta = document.createElement("textarea"); ta.rows = 2; ta.disabled = !admin; ta.value = (codes[k] || []).join(", "); ta.dataset.sk = k;
+      kinds[k] = ta; f.appendChild(ta); f.appendChild(elText("span", "form-hint2", hint + " (계약구분 목록과 같은 이름, 쉼표로 구분)")); grid.appendChild(f);
+    });
+    box.appendChild(grid);
+    if (!admin) { box.appendChild(elText("p", "data-desc2", "수정은 관리자 모드에서 할 수 있습니다.")); return box; }
+    const save = elText("button", "btn-primary2", "전략목표 저장"); save.type = "button";
+    save.addEventListener("click", async () => {
+      const goals = rowsIn.map(({ g, ins }) => ({ key: g.key, rule: g.rule, name: ins.name.value.trim() || g.name, weight: ins.weight.value, target: ins.target.value, grades: [0, 1, 2, 3].map(i => ins["g" + i].value), prev: ins.prev.value }));
+      const payload = { strategyGoals: goals, mainKinds: kinds.mainKinds.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean), addonKinds: kinds.addonKinds.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean) };
+      if (yIn.value.trim()) payload.strategyYear = yIn.value.trim();
+      save.disabled = true;
+      const res = await callDb("saveCodes", { codes: payload });
+      save.disabled = false;
+      if (!res.ok) { uiAlert("저장하지 못했습니다", res.message || res.error); return; }
+      COLLAB.meta.codes = res.codes; COLLAB.dashDirty = true;
+      await uiAlert("전략목표", "저장했습니다. 대시보드에 바로 반영됩니다.");
+      renderDataView("settings");
+    });
+    const actions = el("div", "form-actions2"); actions.appendChild(save); box.appendChild(actions);
+    return box;
   }
 
   async function loadRows(table, force) {
@@ -5495,6 +5763,29 @@
       if (!isAdminMode() && rec.approval === "승인") kpiSec.appendChild(elText("p", "form-hint2", "실적 반영 ON인 건이라 시기를 바꾸면 '승인 대기'로 돌아가 관리자가 다시 확인합니다."));
       form.appendChild(kpiSec);
     }
+    // 전략목표 집계(2026-12): 계약구분이 본계약이면 '신규 파트너 여부', 부가사업이면 '부가사업 실적 인정' 토글
+    {
+      const sSec = el("div", "form-sec2 strat-form2");
+      sSec.appendChild(elText("h4", "form-group-title2", "전략목표 집계"));
+      const sg = el("div", "form-grid2");
+      const np = ynToggle("newPartner", "신규 파트너 여부", rec.newPartner, [["예", "예"], ["아니오", "아니오"]],
+        "같은 아티스트 기준 신규 브랜드·파트너사와의 본계약이면 '예' → 전략목표 '신규 브랜드·파트너 본계약'에 집계(진행 확정 시)");
+      const ad = ynToggle("addonCount", "부가사업 실적 인정", rec.addonCount, [["", "인정"], ["아니오", "제외"]],
+        "SNS 시딩·행사·화보 등 부가사업은 기본 집계. 본계약에 포함된 활동(예: 광고 계약 내 행사)이면 '제외'");
+      sg.append(np, ad); sSec.appendChild(sg);
+      const none = elText("p", "form-hint2", "");
+      sSec.appendChild(none);
+      form.appendChild(sSec);
+      const kindSel = form.querySelector('[data-key="ckind"]');
+      const sync = () => {
+        const k = kindSel ? kindSel.value : rec.ckind, c = COLLAB.meta.codes || {};
+        const isMain = (c.mainKinds || []).includes(k), isAddon = (c.addonKinds || []).includes(k);
+        np.hidden = !isMain; ad.hidden = !isAddon;
+        none.textContent = isMain || isAddon ? "" : `계약구분 '${k || "-"}'은(는) 전략목표 집계 대상이 아닙니다(본계약·부가사업 구분은 기준 정보에서 관리).`;
+      };
+      if (kindSel) kindSel.addEventListener("change", sync);
+      sync();
+    }
     // 관리자 전용: 실적 인정 기준 · 실적 반영(진행 확정 건)
     let adminSec = null;
     if (isAdminMode()) {
@@ -5650,12 +5941,13 @@
   }
   // 복사해서 새로 만들 때 비우는 항목(사업 내용만 가져오고, 진행 기록·실적·입금은 새로 시작)
   const COPY_SKIP = ["id", "createdAt", "updatedAt", "updatedBy", "approval", "approvedBy", "approvedAt", "stageDate", "decidedDate", "reason",
-    "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate"];
+    "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate", "newPartner", "addonCount"];
   function openRecordForm(table, record, onDone, opts) {
     const def = tableDef(table);
     const copyFrom = opts && opts.copyFrom ? opts.copyFrom : null;
     const isNew = !record;
     const rec = Object.assign({}, isNew ? newRecordDefaults(table) : record);
+    if (isNew && opts && opts.defaults) Object.assign(rec, opts.defaults);
     if (copyFrom) { Object.keys(copyFrom).forEach(k => { if (!COPY_SKIP.includes(k) && k !== "_row" && copyFrom[k] !== "" && copyFrom[k] != null) rec[k] = copyFrom[k]; }); }
     const m = openModal((copyFrom ? `복사해서 새로 추가 — 원본 ${copyFrom.id} · ` : isNew ? "새로 추가 — " : "수정 — ") + def.sheet.replace(/_/g, " "), true, table === "deals");
     const form = el("div", "record-form2");

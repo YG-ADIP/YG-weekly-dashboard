@@ -46,6 +46,7 @@ var DEFAULT_CONFIG = {
   teamCal: { upcomingKeywords: ['출장', '촬영', '업로드'], upcomingDays: 10 }, // "차주엔~" 배지
   sections: [
     { key: 'kpi', title: '{year} KPI 현황', visible: true },
+    { key: 'strategy', title: '전략목표 현황', visible: true },
     { key: 'newdeals', title: '이번 주 신규 사업', visible: true },
     { key: 'agenda', title: '팀 AGENDA', visible: true },
     { key: 'bizcal', title: '사업 캘린더', visible: true },
@@ -197,7 +198,7 @@ function sanitizeCodes_(codes) {
     });
     if (Object.keys(mem).length) out.members = mem;
   }
-  ['groups', 'ctypes', 'ckinds', 'items', 'currencies', 'nextActions'].forEach(function (k) {
+  ['groups', 'ctypes', 'ckinds', 'items', 'currencies', 'nextActions', 'mainKinds', 'addonKinds'].forEach(function (k) {
     if (c[k] === undefined) return;
     var list = cleanList_(c[k], 40);
     if (list.length) out[k] = list;
@@ -208,6 +209,22 @@ function sanitizeCodes_(codes) {
     var list = cleanList_(c[k], 20, 80);
     if (list.length) out[k] = list;
   });
+  // 전략목표(2026-12): 이름·집계 방식·가중치·목표·등급 기준(탁월/우수/보통/미흡)·전년 수준 — 숫자는 빈칸 허용
+  if (Array.isArray(c.strategyGoals)) {
+    var num = function (v) { var n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/[^0-9.]/g, '')); return isNaN(n) ? '' : n; };
+    var goals = [];
+    c.strategyGoals.slice(0, 10).forEach(function (g, i) {
+      if (!g || typeof g !== 'object') return;
+      var rule = ['addon', 'newPartner', 'manual'].indexOf(g.rule) >= 0 ? g.rule : 'manual';
+      var name = String(g.name || '').trim().slice(0, 60);
+      if (!name) return;
+      var key = String(g.key || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 30) || ('g' + (i + 1));
+      var gr = Array.isArray(g.grades) ? g.grades : [];
+      goals.push({ key: key, name: name, rule: rule, weight: num(g.weight), target: num(g.target), grades: [0, 1, 2, 3].map(function (j) { return num(gr[j]); }), prev: num(g.prev) });
+    });
+    if (goals.length) out.strategyGoals = goals;
+  }
+  if (c.strategyYear !== undefined) { var sy = parseInt(c.strategyYear, 10); if (sy >= 2000 && sy <= 2100) out.strategyYear = sy; }
   return out;
 }
 
