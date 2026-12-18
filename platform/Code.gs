@@ -209,20 +209,31 @@ function sanitizeCodes_(codes) {
     var list = cleanList_(c[k], 20, 80);
     if (list.length) out[k] = list;
   });
-  // 전략목표(2026-12): 이름·집계 방식·가중치·목표·등급 기준(탁월/우수/보통/미흡)·전년 수준 — 숫자는 빈칸 허용
+  // 전략목표(2026-12): 관리자가 추가·편집·삭제. 예전 형식(rule: addon/newPartner/manual + 공통 계약구분 목록)도 새 형식으로 변환
   if (Array.isArray(c.strategyGoals)) {
     var num = function (v) { var n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/[^0-9.]/g, '')); return isNaN(n) ? '' : n; };
+    var defs = STRATEGY_GOAL_DEFAULTS_();
     var goals = [];
-    c.strategyGoals.slice(0, 10).forEach(function (g, i) {
+    c.strategyGoals.slice(0, 8).forEach(function (g, i) {
       if (!g || typeof g !== 'object') return;
-      var rule = ['addon', 'newPartner', 'manual'].indexOf(g.rule) >= 0 ? g.rule : 'manual';
       var name = String(g.name || '').trim().slice(0, 60);
       if (!name) return;
       var key = String(g.key || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 30) || ('g' + (i + 1));
+      if (goals.some(function (x) { return x.key === key; })) key = key + '_' + (i + 1);
+      var legacy = g.rule && !g.source ? (defs.filter(function (d) { return d.key === g.rule; })[0] || defs[2]) : null; // 예전 형식
+      var source = g.source === 'deals' || g.source === 'manual' ? g.source : (legacy ? legacy.source : 'manual');
+      var kinds = Array.isArray(g.kinds) ? g.kinds : (legacy && legacy.key === 'addon' && c.addonKinds ? c.addonKinds : legacy && legacy.key === 'newPartner' && c.mainKinds ? c.mainKinds : (legacy ? legacy.kinds : []));
+      var t = g.toggle && typeof g.toggle === 'object' ? g.toggle : (legacy ? legacy.toggle : {});
+      var mode = ['optIn', 'optOut', 'none'].indexOf(t.mode) >= 0 ? t.mode : 'none';
       var gr = Array.isArray(g.grades) ? g.grades : [];
-      goals.push({ key: key, name: name, rule: rule, weight: num(g.weight), target: num(g.target), grades: [0, 1, 2, 3].map(function (j) { return num(gr[j]); }), prev: num(g.prev) });
+      goals.push({
+        key: key, name: name, short: String(g.short || (legacy ? legacy.short : '') || '').trim().slice(0, 12), source: source,
+        kinds: source === 'deals' ? cleanList_(kinds, 40) : [], ctypes: source === 'deals' ? cleanList_(Array.isArray(g.ctypes) ? g.ctypes : [], 40) : [],
+        toggle: source === 'deals' && mode !== 'none' ? { label: String(t.label || '').trim().slice(0, 20) || '집계 여부', mode: mode, hint: String(t.hint || '').trim().slice(0, 80) } : { label: '', mode: 'none', hint: '' },
+        weight: num(g.weight), target: num(g.target), grades: [0, 1, 2, 3].map(function (j) { return num(gr[j]); }), prev: num(g.prev),
+      });
     });
-    if (goals.length) out.strategyGoals = goals;
+    out.strategyGoals = goals; // 모두 지우는 것도 허용(빈 목록)
   }
   if (c.strategyYear !== undefined) { var sy = parseInt(c.strategyYear, 10); if (sy >= 2000 && sy <= 2100) out.strategyYear = sy; }
   return out;
