@@ -683,7 +683,10 @@
   .import-pill2 { border-radius: 999px; }
 
   /* 모달 · 양식 */
-  .modal-box2 { border: none; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(20,32,66,0.28); }
+  .modal-box2 { border: none; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(20,32,66,0.28); overflow: clip; }
+  /* 입력 양식(데스크톱): [저장]·[취소] 줄을 맨 위에 두고 스크롤해도 보이게 고정 */
+  .modal-body2 > .form-actions-top2 { position: sticky; top: -40px; z-index: 6; background: #fff; margin: -16px -18px 12px; padding: 10px 18px; border-top: none; border-bottom: 1px solid var(--hairline); box-shadow: 0 6px 12px -10px rgba(20,32,66,0.25); }
+  .modal-body2 > .form-actions-top2 + .form-msg2:not(:empty) { margin-bottom: 12px; }
   .modal-head2 { border-bottom-color: var(--hairline); }
   .form-sec2 { background: #fafbfd; border: 1px solid #eef1f6; border-radius: 14px; padding: 12px 14px 14px; }
   .form-sec2 + .form-sec2, .todo-box2 + .form-sec2, .form-sec2 + .form-more2 { margin-top: 12px; }
@@ -6164,7 +6167,6 @@
     }
     m.body.appendChild(form);
     const msg = el("div", "form-msg2");
-    m.body.appendChild(msg);
     const actions = el("div", "form-actions2");
     const save = elText("button", "btn-primary2", "저장"); save.type = "button";
     const cancel = elText("button", "btn-line2", "취소"); cancel.type = "button";
@@ -6187,7 +6189,9 @@
       actions.appendChild(del);
     }
     if (!isNew && rec.updatedAt) actions.appendChild(elText("span", "form-meta2", isAdminMode() ? (table === "deals" ? `등록: ${rec.createdBy || "-"}` + (rec.createdAt ? ` · ${rec.createdAt}` : "") + " / " : "") + `최종 수정: ${rec.updatedBy || "-"} · ${rec.updatedAt}` + (rec.approvedAt ? ` · 실적 반영: ${rec.approvedBy} ${rec.approvedAt}` : "") : `최종 수정: ${rec.updatedBy || "-"}`)); // 수정일시는 관리자만
-    m.body.appendChild(actions);
+    // 데스크톱: [저장] 줄을 양식 맨 위(스크롤해도 고정) · 모바일(720px 이하): 기존대로 맨 아래 고정
+    if (window.matchMedia && !window.matchMedia("(max-width: 720px)").matches) { actions.classList.add("form-actions-top2"); m.body.prepend(actions, msg); }
+    else m.body.append(msg, actions);
     save.addEventListener("click", async () => {
       if (!COLLAB.user) { openUserPicker(false); return; }
       const out = { id: isNew ? "" : rec.id };
