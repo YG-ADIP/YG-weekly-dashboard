@@ -94,8 +94,13 @@ jobs:
             echo '```json'
             cat remote/src/appsscript.json
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "----- appsscript.json -----"; cat remote/src/appsscript.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # 프로젝트에만 있는 파일: 내용은 출력하지 않고(비밀값이 있을 수 있음) 줄 수·함수 이름만
+          for f in remote/src/*; do
+            n=$(basename "$f")
+            [ -f "platform/$n" ] && continue
+            echo "[프로젝트에만 있음] $n — $(wc -l < "$f")줄, 함수: $(grep -oE '^[[:space:]]*function[[:space:]]+[A-Za-z0-9_$]+' "$f" | awk '{print $2}' | paste -sd, -)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: 반영 전 안전 확인
         if: steps.mode.outputs.mode == 'deploy'
