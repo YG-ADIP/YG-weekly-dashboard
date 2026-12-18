@@ -591,7 +591,7 @@
   .ui-reason2 { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
   .ui-reason2 textarea { width: 100%; box-sizing: border-box; resize: vertical; }
   .ui-reason2 textarea.err-input2 { border-color: var(--bad); }
-  .ui-err2 { min-height: 1em; margin: 4px 0 0; font-size: 12px; }
+  .ui-err2 { min-height: 1em; margin: 4px 0 0; font-size: 12px; white-space: pre-line; }
   .data-table2 td.stage-cell2 { min-width: 150px; }
   /* 사유 간편 입력 버튼 */
   .rq-wrap2 { margin: 2px 0 10px; }
@@ -1345,6 +1345,7 @@
       const ta = document.createElement("textarea"); ta.rows = 3; ta.value = value || ""; ta.maxLength = 300;
       wrap.appendChild(ta);
       const err = elText("p", "err2 ui-err2", "");
+      let warned = null;
       const quick = reasonQuickBox(stage, ta);
       if (quick) m.body.appendChild(quick);
       m.body.append(wrap, err);
@@ -1352,6 +1353,9 @@
       const save = () => {
         const v = ta.value.trim();
         if (required && !v) { err.textContent = "진행 불발은 사유를 입력해야 저장됩니다."; ta.classList.add("err-input2"); ta.focus(); return; }
+        if (reasonVague(v) && warned !== v) { // 저장은 막지 않음 — 한 번 안내 후 [저장]을 다시 누르면 그대로 저장
+          warned = v; err.textContent = REASON_VAGUE_MSG; ta.classList.add("err-input2"); ta.focus(); return;
+        }
         finish(v);
       };
       uiButtons(m, [["저장", "btn-primary2", save], ["취소", "btn-line2", () => finish(null)]]);
@@ -1360,23 +1364,50 @@
     });
   }
   // 사유 간편 입력(2026-12): 단계가 불발이면 불발용, 보류 등 그 밖의 종료면 보류용 목록 + 팀에서 최근 많이 쓴 사유
+  const REASON_VAGUE_MSG = "원인이 드러나게 적어 주십시오. 예) 금액·조건 불일치 → 협의 불발 / 브랜드 예산 미확보 → 사업 불발\n그대로 저장하려면 [저장]을 한 번 더 누르십시오.";
   function reasonKind(stage) { return /불발/.test(stage || "") ? "fail" : "hold"; }
+  // 겹침 판단(2026-12): 자주 쓰는 문장의 핵심 단어(조건·예산·일정 등)가 들어간 팀 사유는 그 문장에 합쳐 횟수로 보여 줌.
+  // 어디에나 들어가는 단어(브랜드·협의·불발·진행 등)는 판단에서 뺌 — 관리자가 문장을 바꿔도 같은 규칙으로 동작
+  const REASON_GENERIC = ["브랜드", "브랜드측", "측", "소통", "협의", "불발", "사업", "진행", "아티스트", "불가", "내부", "보류", "필요", "사유", "및", "등"];
+  function reasonTokens(text) {
+    return String(text || "").split(/[^0-9A-Za-z가-힣]+/).filter(t => t.length >= 2 && !REASON_GENERIC.includes(t));
+  }
+  function reasonPresetOf(text, presets) {
+    const t = String(text || "").trim();
+    if (!t) return -1;
+    let best = -1, bestHit = 0;
+    presets.forEach((p, i) => {
+      if (p === t) { best = i; bestHit = 99; return; }
+      const hit = reasonTokens(p).filter(k => t.includes(k)).length;
+      if (hit > bestHit) { best = i; bestHit = hit; }
+    });
+    return best;
+  }
+  // 원인이 드러나지 않는 사유(예: "편의점 브랜드") — 목록에 띄우지 않고, 입력 때 안내
+  const REASON_CUE = /불가|불발|미수용|거절|사양|부족|미확보|지연|변경|이슈|불일치|이견|취소|중단|무산|보류|미정|재조율|선정|피드백|어려|안\s?됨|못\s|못함|없음|초과|문제|리스크|충돌|중복|경합|철회|축소|과다|과도|낮음|높음|미달/;
+  function reasonVague(text) {
+    const t = String(text || "").trim();
+    return !!t && (t.length < 4 || !REASON_CUE.test(t));
+  }
   function reasonSuggestions(stage) {
     const kind = reasonKind(stage);
     const codes = (COLLAB.meta && COLLAB.meta.codes) || {};
     const presets = (kind === "fail" ? codes.failReasons : codes.holdReasons) || [];
-    const cnt = {};
+    const used = presets.map(() => 0), cnt = {};
     ((COLLAB.rows && COLLAB.rows.deals) || []).forEach(d => {
       const t = String(d.reason || "").trim();
-      if (!t || stageKind(d.stage) !== "종료" || reasonKind(d.stage) !== kind || presets.includes(t)) return;
+      if (!t || stageKind(d.stage) !== "종료" || reasonKind(d.stage) !== kind) return;
+      const i = reasonPresetOf(t, presets);
+      if (i >= 0) { used[i]++; return; }          // 자주 쓰는 문장과 겹침 → 그 문장에 합침
+      if (reasonVague(t)) return;                  // 원인이 없는 문장은 띄우지 않음
       cnt[t] = (cnt[t] || 0) + 1;
     });
     const recent = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4).map(t => [t, cnt[t]]);
-    return { presets, recent };
+    return { presets, used, recent };
   }
   // 누르면 입력칸(input/textarea)에 그 문장을 채움 — 채운 뒤 직접 고칠 수 있음
   function reasonQuickBox(stage, input, below) {
-    const { presets, recent } = reasonSuggestions(stage);
+    const { presets, used, recent } = reasonSuggestions(stage);
     if (!presets.length && !recent.length) return null;
     const box = el("div", "rq-wrap2");
     const group = (title, list, cls) => {
@@ -1386,7 +1417,7 @@
       list.forEach(([text, n]) => {
         const b = elText("button", "rq-chip2" + (cls ? " " + cls : ""), "");
         b.type = "button"; b.textContent = text;
-        if (n) b.appendChild(elText("span", "rq-cnt2", n + "회"));
+        if (n) b.appendChild(elText("span", "rq-cnt2", (cls ? "" : "팀 ") + n + "회"));
         b.addEventListener("click", e => {
           e.preventDefault(); e.stopPropagation();
           input.value = text;
@@ -1399,7 +1430,7 @@
       });
       box.appendChild(row);
     };
-    group(`자주 쓰는 사유 — 누르면 ${below ? "위" : "아래"} 칸에 채워집니다(채운 뒤 고칠 수 있음)`, presets.map(t => [t]));
+    group(`자주 쓰는 사유 — 누르면 ${below ? "위" : "아래"} 칸에 채워집니다(채운 뒤 고칠 수 있음)`, presets.map((t, i) => [t, used[i]]));
     group("최근 팀에서 쓴 사유", recent, "recent2");
     return box;
   }
@@ -5673,6 +5704,10 @@
       const out = { id: isNew ? "" : rec.id };
       form.querySelectorAll("[data-key]").forEach(inp => { out[inp.dataset.key] = inp.value; });
       if (copyFrom) out.copyOf = copyFrom.id;
+      if (table === "deals" && stageKind(out.stage) === "종료" && reasonVague(out.reason) && (out.reason !== rec.reason || out.stage !== rec.stage)) {
+        const ok = await uiConfirm("사유 확인", `입력한 사유: "${String(out.reason).trim()}"\n원인이 드러나지 않습니다. 예) 금액·조건 불일치 → 협의 불발 / 브랜드 예산 미확보 → 사업 불발\n이대로 저장하시겠습니까?`, "그대로 저장");
+        if (!ok) { const f = form.querySelector('[data-key="reason"]'); if (f) f.focus(); return; }
+      }
       let allowBlank = false;
       if (table === "agenda" || table === "trend") {
         out.year = weekYearFor(out.week, rec.week === out.week ? rec.year : "");
