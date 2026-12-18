@@ -1317,8 +1317,10 @@
     box.appendChild(elText("p", "strat-guide-txt2" + (g && g.guide ? "" : " empty2"), g && g.guide ? g.guide : "관리자가 아직 입력하지 않았습니다(관리자 모드 → 기준 정보 → 전략목표)."));
     return box;
   }
-  function strategyStatesOf(d) { return dealGoals().map(g => ({ goal: g, state: strategyStateOf(g, d) })).filter(x => x.state); }
-  function strategyYears() { const sy = Number(((COLLAB.meta && COLLAB.meta.codes) || {}).strategyYear) || CFG_YEAR; return [sy, sy - 1]; }
+  // 전략목표는 관리자가 정한 '목표 적용 연도'(KPI 기준연도) 건에만 적용 — 다른 연도 건은 배지·필터·알림·집계에서 제외
+  function strategyYear() { return Number(((COLLAB.meta && COLLAB.meta.codes) || {}).strategyYear) || CFG_YEAR; }
+  function strategyStatesOf(d) { if (Number(d.year) !== strategyYear()) return []; return dealGoals().map(g => ({ goal: g, state: strategyStateOf(g, d) })).filter(x => x.state); }
+  function strategyYears() { return [strategyYear()]; }
   function strategyCalc(goal, deals, logs, year) {
     if (goal.source === "deals") {
       const out = { hit: [], excluded: [], undecided: [], active: [] };
@@ -1342,6 +1344,7 @@
     try {
       if (!COLLAB.meta || !COLLAB.meta.codes) { const meta = await callDb("meta"); if (meta.ok) COLLAB.meta = Object.assign(COLLAB.meta || {}, meta); }
       if (!COLLAB.meta || !COLLAB.meta.ready) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2", "협업 DB를 시작하면 전략목표 현황이 여기에 표시됩니다.")); return; }
+      if (!((COLLAB.meta.codes || {}).strategyGoals || []).length) { slot.innerHTML = ""; return; } // 등록된 전략목표가 없으면 섹션 자체를 숨김
       const [dr, lr] = await Promise.all([dealsOnce(), callDb("list", { table: "strategyLog" }), loadStratGuides(true)]);
       if (!dr.ok) throw new Error(dr.message || dr.error);
       renderStrategy(slot, card, body, dr.rows, lr.ok ? lr.rows : []);
@@ -1350,8 +1353,9 @@
   function renderStrategy(slot, card, body, deals, logs) {
     const codes = COLLAB.meta.codes, goals = codes.strategyGoals || [];
     const sy = Number(codes.strategyYear) || CFG_YEAR;
-    const years = Array.from(new Set([sy, sy - 1])).sort((a, b) => b - a);
-    const year = years.includes(strategyYearPick) ? strategyYearPick : sy;
+    if (!goals.length) { slot.innerHTML = ""; return; }
+    const years = [sy]; // 목표를 설정한 연도만 표시(설정하지 않은 연도는 집계·표시하지 않음)
+    const year = sy;
     const reload = () => { COLLAB.dealsOnce = null; COLLAB.dashDirty = true; loadStrategySection(slot); };
     // 머리: 연도 선택
     const chips = el("div", "agenda-chips2");
@@ -5974,8 +5978,9 @@
       sSec.appendChild(none);
       const stageSec = (sections.find(x => x.keys.includes("stage")) || {}).sec;
       if (stageSec) stageSec.after(sSec); else form.appendChild(sSec);
-      const kindSel = form.querySelector('[data-key="ckind"]'), typeSel = form.querySelector('[data-key="ctype"]');
+      const kindSel = form.querySelector('[data-key="ckind"]'), typeSel = form.querySelector('[data-key="ctype"]'), yearSel = form.querySelector('[data-key="year"]');
       const sync = () => {
+        if (Number(yearSel ? yearSel.value : rec.year) !== strategyYear()) { sSec.hidden = true; return; } // 목표 적용 연도 건에서만 토글 표시
         const probe = { ckind: kindSel ? kindSel.value : rec.ckind, ctype: typeSel ? typeSel.value : rec.ctype };
         let shown = 0;
         items.forEach(({ g, f }) => { const on = goalMatches(g, probe); f.hidden = !on; if (on) shown++; });
@@ -5983,7 +5988,7 @@
         none.textContent = shown ? (auto.length ? `토글 없이 자동 집계: ${auto.join(", ")}` : "") : (auto.length ? `토글 없이 자동 집계(진행 확정 시): ${auto.join(", ")}` : `계약구분 '${probe.ckind || "-"}'은(는) 전략목표 집계 대상이 아닙니다(대상은 관리자 모드 → 기준 정보 → 전략목표에서 관리).`);
         sSec.hidden = !goals.length && !auto.length && !dealGoals().length;
       };
-      [kindSel, typeSel].forEach(x => { if (x) x.addEventListener("change", sync); });
+      [kindSel, typeSel, yearSel].forEach(x => { if (x) x.addEventListener("change", sync); });
       sync();
     }
     // 관리자 전용: 실적 인정 기준 · 실적 반영(진행 확정 건)
