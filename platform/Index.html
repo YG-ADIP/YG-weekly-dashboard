@@ -198,6 +198,7 @@
   .kpi-part-table2 thead th.grp2 { text-align: center; font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; color: #1d1f20; }
   .kpi-part-table2 thead th.grp2 { padding: 7px 10px; }
   .kpi-head-actions2 { display: inline-flex; align-items: center; gap: 10px; }
+  .kpi-copy2.done2 { border-color: #4cc38a; color: #4cc38a; }
   @media (max-width: 560px) {
     #kpiSlot .kpi-hero2 { grid-template-columns: minmax(0, 1fr); }
     .kpi-cmp-table2 th, .kpi-cmp-table2 td { padding: 8px 6px; }
@@ -2098,6 +2099,13 @@
   function kpiHeader(badgeText, opts) {
     const card = sectionShell(true);
     const actions = el("span", "kpi-head-actions2");
+    if (opts && opts.onCopy) {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button"; copyBtn.className = "btn-outline-toggle2 kpi-copy2";
+      copyBtn.textContent = "집계표 복사"; copyBtn.title = "이 주차 KPI 실적 집계표를 복사합니다(메일 본문·엑셀에 붙여넣기)";
+      copyBtn.addEventListener("click", () => opts.onCopy(copyBtn));
+      actions.appendChild(copyBtn);
+    }
     if (opts && opts.onToggle) {
       const toggleBtn = document.createElement("button");
       toggleBtn.type = "button";
@@ -2467,6 +2475,90 @@
     return points.slice(-TREND_WINDOW_WEEKS);
   }
 
+  // [집계표 복사] — 경영진 메일 보고용. 메일 본문엔 서식 있는 표(HTML), 엑셀·메모장엔 탭 구분 글자로 붙음.
+  // 숫자는 대시보드 화면과 같은 값(kpiPeriod·remainParts·kpiWowRows)을 그대로 사용.
+  function kpiCopyData(key, status) {
+    const wow = kpiWowRows(key), prevOf = {};
+    wow.wow.forEach(r => { prevOf[r[0]] = r[2]; });
+    const rows = [];
+    const add = (name, p, prev, annual) => { if (p) rows.push({ name, p, prev, annual }); };
+    add("연간", kpiPeriod(status.annual, KPI_GOAL.goal), prevOf["연간 실적"], true);
+    add("상반기", kpiPeriod(status.h1, null), prevOf["상반기"], false);
+    add("하반기", kpiPeriod(status.h2, KPI_GOAL.h2Goal), prevOf["하반기"], false);
+    (Array.isArray(status.parts) ? status.parts : []).forEach(part => add(`${part.name} (연간)`, kpiPeriod(part.annual, null), prevOf[`${part.name} 실적`], true));
+    const hasS = rows.some(r => r.p.goal != null), hasB = rows.some(r => r.p.goalBase != null);
+    const head = ["구분", "실적", "전주 대비"];
+    if (hasS) head.push("STRETCH 목표", "달성률", "잔여");
+    if (hasB) head.push("BASE 목표", "달성률", "잔여");
+    const body = rows.map(r => {
+      const d = r.prev != null ? r.p.actual - r.prev : null;
+      const cells = [{ t: r.name }, { t: String(fmtAmt(r.p.actual)) }, { t: d == null ? "–" : (d > 0 ? "+" : d < 0 ? "−" : "") + fmtAmt(Math.abs(d)) }];
+      const grp = (goal, ach) => {
+        cells.push({ t: goal != null ? String(fmtAmt(goal)) : "–" });
+        cells.push({ t: ach != null ? fmtAch(ach) + "%" : "–", ok: ach != null ? ach >= 100 : null });
+        cells.push({ t: r.annual && goal != null ? remainParts(goal, r.p.actual).num : "–", ok: r.annual && ach != null ? ach >= 100 : null });
+      };
+      if (hasS) grp(r.p.goal, r.p.ach);
+      if (hasB) grp(r.p.goalBase, r.p.achBase);
+      return cells;
+    });
+    const title = `■ KPI 실적 현황 — ${CFG_YEAR}년 ${weekTitle(key)} 기준 (단위: 억원)`;
+    const notes = [];
+    const pipe = sectionCache.kpi && sectionCache.kpi.pipeline, latestKey = GLOBAL_WEEKS.length ? GLOBAL_WEEKS[0].key : null;
+    if (pipe && key === latestKey) {
+      const n = [`실적 반영 ${pipe.confirmedCount}건`];
+      if (pipe.pendingCount) n.push(`실적 반영 대기 ${pipe.pendingCount}건(${fmtAmt(pipe.pending)}억)`);
+      n.push(`진행 중 파이프라인 ${pipe.activeCount}건(추산 ${fmtAmt(pipe.active)}억)`);
+      notes.push("※ " + n.join(" · "));
+    }
+    if (wow.prevLabel) notes.push(`※ 전주 대비 = ${wow.prevLabel} 대비 증감 · 잔여의 +는 목표 초과 달성분`);
+    else notes.push("※ 잔여의 +는 목표 초과 달성분");
+    return { title, head, body, notes };
+  }
+  function kpiCopyHtml(d) {
+    const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const td = "border:1px solid #c9ced8;padding:6px 10px;font-size:13px;";
+    let h = `<p style="margin:0 0 6px;font-size:14px;font-weight:bold;color:#172033">${esc(d.title)}</p>`;
+    h += `<table style="border-collapse:collapse;font-family:'맑은 고딕','Malgun Gothic',sans-serif;"><thead><tr>`;
+    h += d.head.map((c, i) => `<th style="${td}background:#1f3a6e;color:#ffffff;text-align:${i ? "center" : "left"};white-space:nowrap">${esc(c)}</th>`).join("");
+    h += "</tr></thead><tbody>";
+    d.body.forEach((r, ri) => {
+      h += "<tr>" + r.map((c, i) => `<td style="${td}text-align:${i ? "right" : "left"};white-space:nowrap;${i ? "" : "font-weight:bold;"}${ri === 0 ? "background:#eef3fb;" : ""}${c.ok === true ? "color:#1f5fd6;font-weight:bold;" : c.ok === false ? "color:#d93636;font-weight:bold;" : ""}">${esc(c.t)}</td>`).join("") + "</tr>";
+    });
+    h += "</tbody></table>";
+    d.notes.forEach(n => { h += `<p style="margin:6px 0 0;font-size:12px;color:#5b6577">${esc(n)}</p>`; });
+    return h;
+  }
+  function kpiCopyText(d) {
+    return [d.title, d.head.join("\t"), ...d.body.map(r => r.map(c => c.t).join("\t")), ...d.notes].join("\n");
+  }
+  async function copyKpiTable(key, status, btn) {
+    const d = kpiCopyData(key, status), html = kpiCopyHtml(d), text = kpiCopyText(d);
+    let done = false;
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+        done = true;
+      }
+    } catch (e) {}
+    if (!done) { // 클립보드 API가 막힌 환경(웹앱 iframe 등): 선택 후 복사 명령
+      const box = document.createElement("div");
+      box.contentEditable = "true"; box.style.cssText = "position:fixed;left:-9999px;top:0;background:#fff;color:#000";
+      box.innerHTML = html; document.body.appendChild(box);
+      const sel = window.getSelection(), range = document.createRange();
+      range.selectNodeContents(box); sel.removeAllRanges(); sel.addRange(range);
+      const onCopy = e => { e.clipboardData.setData("text/html", html); e.clipboardData.setData("text/plain", text); e.preventDefault(); };
+      document.addEventListener("copy", onCopy);
+      try { done = document.execCommand("copy"); } catch (e) { done = false; }
+      document.removeEventListener("copy", onCopy);
+      sel.removeAllRanges(); box.remove();
+    }
+    const old = "집계표 복사";
+    btn.textContent = done ? "복사됨 ✓ 메일 본문에 붙여넣기(Ctrl+V)" : "복사 실패 — 다시 눌러 주십시오";
+    btn.classList.toggle("done2", done);
+    clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = old; btn.classList.remove("done2"); }, 2800);
+    return { done, html, text };
+  }
   function toggleKpiDetail() {
     kpiDetailView = !kpiDetailView;
     if (kpiCurrentKey) loadKpiForWeek(kpiCurrentKey);
@@ -2564,7 +2656,8 @@
       return;
     }
     const parts = Array.isArray(status.parts) ? status.parts : [];
-    const headerOpts = parts.length ? { onToggle: toggleKpiDetail } : null;
+    const headerOpts = { onCopy: btn => copyKpiTable(key, status, btn) };
+    if (parts.length) headerOpts.onToggle = toggleKpiDetail;
     const showDetail = kpiDetailView && parts.length > 0;
     const card = kpiHeader(label, headerOpts);
 
