@@ -200,6 +200,18 @@
   .kpi-head-actions2 { display: inline-flex; align-items: center; gap: 10px; }
   .kpi-copy2.done2 { border-color: #4cc38a; color: #4cc38a; }
   .kpi-copy-menu2 { display: inline-flex; gap: 6px; }
+  /* 관리자 공지: 화면 최상단 띠(팀원은 닫을 수 없음) */
+  .notice2 { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 10px 16px; margin: 0 0 14px; font-size: 14px; line-height: 1.6; border: 1px solid #c9d6f5; background: #eef3ff; color: #172033; }
+  .notice2.warn2 { border-color: #f3b4b4; background: #fff1f1; }
+  .notice2 .notice-ic2 { flex: 0 0 auto; font-weight: 800; color: #1f4fd1; }
+  .notice2.warn2 .notice-ic2 { color: #d93636; }
+  .notice2 .notice-txt2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .notice2 .notice-txt2 a { color: inherit; text-decoration: underline; }
+  .notice2 .notice-meta2 { flex: 0 0 auto; color: #5b6577; font-size: 12px; white-space: nowrap; }
+  .notice2 .notice-edit2 { flex: 0 0 auto; }
+  .notice-chip2 { display: none; }
+  body.admin-mode2 .notice-chip2 { display: inline-flex; align-items: center; }
+  @media (max-width: 720px) { .notice2 { flex-wrap: wrap; } .notice2 .notice-meta2 { width: 100%; padding-left: 26px; white-space: normal; } }
   @media (max-width: 560px) {
     #kpiSlot .kpi-hero2 { grid-template-columns: minmax(0, 1fr); }
     .kpi-cmp-table2 th, .kpi-cmp-table2 td { padding: 8px 6px; }
@@ -1080,6 +1092,7 @@
 </div>
 
 <div class="wrap">
+  <div id="noticeSlot"></div>
   <header class="dash-header2">
     <div>
       <p class="eyebrow2"><?= ui.general.teamName ?> · <?= ui.general.teamNameEn ?></p>
@@ -3849,7 +3862,8 @@
     const pre = document.getElementById("prestartSlot");
     if (pre) {
       pre.innerHTML = "";
-      if (PRESTART) { const st = startWeekInfo(); pre.appendChild(elText("div", "prestart2", `운영 준비 중 — 대시보드는 ${weekTitle(st.key)}(${weekSpanText(st.key, st.year)})부터 정식으로 표시됩니다. 지금은 이번 주만 미리 보여드립니다.`)); }
+      const isOpYear = !COLLAB.meta || !COLLAB.meta.operatingYear || CFG_YEAR === COLLAB.meta.operatingYear;
+      if (PRESTART && isOpYear) { const st = startWeekInfo(); pre.appendChild(elText("div", "prestart2", `운영 준비 중 — 대시보드는 ${weekTitle(st.key)}(${weekSpanText(st.key, st.year)})부터 정식으로 표시됩니다. 지금은 이번 주만 미리 보여드립니다.`)); }
     }
   }
 
@@ -4062,7 +4076,7 @@
 
   document.getElementById("refreshBtn").addEventListener("click", async () => {
     FRESH_ONCE = true;
-    try { await loadAll(); } finally { FRESH_ONCE = false; }
+    try { await Promise.all([loadAll(), refreshMeta()]); } finally { FRESH_ONCE = false; }
   });
 
   // 페이지 로드 시 이미 입력된 비밀번호가 있으면 바로 시도 — 이 경우 비번 입력창을 보여줄
@@ -4273,6 +4287,10 @@
     aiBtn.title = "사업 원장 숫자를 물어보면 서버가 계산하고 Gemini가 답을 정리합니다(관리자 모드 전용)";
     aiBtn.addEventListener("click", openAiAsk);
     bar.appendChild(aiBtn);
+    const noticeBtn = el("button", "ai-chip2 notice-chip2"); noticeBtn.type = "button"; noticeBtn.id = "noticeChip"; noticeBtn.textContent = "📢 공지";
+    noticeBtn.title = "모든 팀원 화면 최상단에 공지를 띄웁니다(관리자 모드 전용)";
+    noticeBtn.addEventListener("click", openNoticeEditor);
+    bar.appendChild(noticeBtn);
     bar.appendChild(adminBtn);
     bar.appendChild(userBtn);
     header.after(bar);
@@ -4343,9 +4361,62 @@
     chip.textContent = isAdminMode() ? "\u{1F513} 관리자 모드 (끄기)" : "\u{1F512} 관리자 모드";
     chip.classList.toggle("on2", isAdminMode());
     if (isAdminMode() && COLLAB.view === "guide") switchView("dashboard"); // 가이드는 사용자 화면 전용
+    renderNotice();
     document.body.classList.toggle("admin-mode2", isAdminMode());
   }
+  // 관리자 공지 띠 — 메타(서버)의 notice를 그대로 표시. 팀원은 닫을 수 없고, 관리자가 내리거나 종료일이 지나면 사라짐
+  function renderNotice() {
+    const slot = document.getElementById("noticeSlot");
+    if (!slot) return;
+    slot.innerHTML = "";
+    const n = COLLAB.meta && COLLAB.meta.notice;
+    if (!n || !n.text) return;
+    const bar = el("div", "notice2" + (n.level === "warn" ? " warn2" : ""));
+    bar.setAttribute("role", "status");
+    bar.appendChild(elText("span", "notice-ic2", n.level === "warn" ? "📢 중요" : "📢 공지"));
+    const txt = el("span", "notice-txt2");
+    String(n.text).split(/(https?:\/\/[^\s]+)/g).forEach((part, i) => {
+      if (i % 2) { const a = document.createElement("a"); a.href = part; a.target = "_blank"; a.rel = "noopener"; a.textContent = part; txt.appendChild(a); }
+      else if (part) txt.appendChild(document.createTextNode(part));
+    });
+    bar.appendChild(txt);
+    bar.appendChild(elText("span", "notice-meta2", [n.by, n.at ? n.at.slice(5, 10).replace("-", "/") : "", n.until ? `~${n.until.slice(5).replace("-", "/")}까지` : ""].filter(Boolean).join(" · ")));
+    if (isAdminMode()) { const e = elText("button", "btn-line2 notice-edit2", "수정"); e.type = "button"; e.addEventListener("click", openNoticeEditor); bar.appendChild(e); }
+    slot.appendChild(bar);
+  }
+  function openNoticeEditor() {
+    const cur = (COLLAB.meta && COLLAB.meta.notice) || null;
+    const m = openModal("📢 공지 띄우기", true, false, null);
+    const body = m.body;
+    body.appendChild(elText("p", "form-hint2", "모든 팀원 화면 맨 위에 표시됩니다. 팀원은 닫을 수 없으며, [공지 내리기]를 누르거나 게시 종료일이 지나면 사라집니다."));
+    const ta = document.createElement("textarea"); ta.className = "data-search2"; ta.maxLength = 200; ta.rows = 3; ta.placeholder = "공지 내용(200자 이내) 예) 금요일 오전까지 이번 주 사업 원장 업데이트 부탁드립니다."; ta.value = cur ? cur.text : ""; ta.style.width = "100%";
+    const cnt = elText("p", "form-hint2", ""); const upd = () => { cnt.textContent = `${ta.value.length} / 200자`; }; ta.addEventListener("input", upd); upd();
+    const lvWrap = el("div", "yn-group2"); let level = cur && cur.level === "warn" ? "warn" : "info";
+    [["info", "일반"], ["warn", "중요(빨강)"]].forEach(([v, t]) => {
+      const b = elText("button", "yn-btn2" + (level === v ? " on2" : ""), t); b.type = "button"; b.dataset.level = v;
+      b.addEventListener("click", () => { level = v; lvWrap.querySelectorAll("button").forEach(x => x.classList.toggle("on2", x === b)); });
+      lvWrap.appendChild(b);
+    });
+    const until = document.createElement("input"); until.type = "date"; until.className = "data-search2"; until.value = cur && cur.until ? cur.until : "";
+    const row = (label, node) => { const f = el("div", "form-field2"); f.appendChild(elText("label", null, label)); f.appendChild(node); body.appendChild(f); };
+    row("공지 내용", ta); body.appendChild(cnt); row("중요도", lvWrap); row("게시 종료일(선택 — 비우면 내릴 때까지 표시)", until);
+    const msg = elText("p", "form-msg2", "");
+    const acts = el("div", "form-actions2");
+    const send = async text => {
+      msg.textContent = "저장 중…";
+      const r = await callDb("setNotice", { text, level, until: until.value });
+      if (!r.ok) { msg.textContent = "저장하지 못했습니다: " + (r.message || r.error); return; }
+      COLLAB.meta.notice = r.notice; renderNotice(); m.close();
+    };
+    const post = elText("button", "btn-primary2", cur ? "공지 수정" : "공지 게시"); post.type = "button";
+    post.addEventListener("click", () => { if (!ta.value.trim()) { msg.textContent = "공지 내용을 입력해 주십시오."; return; } send(ta.value.trim()); });
+    acts.appendChild(post);
+    if (cur) { const off = elText("button", "btn-danger2", "공지 내리기"); off.type = "button"; off.addEventListener("click", () => { if (confirm("공지를 내리시겠습니까? 모든 팀원 화면에서 사라집니다.")) send(""); }); acts.appendChild(off); }
+    body.appendChild(msg); body.appendChild(acts);
+    setTimeout(() => ta.focus(), 50);
+  }
   function renderYearOptions() {
+    renderNotice(); // 메타를 새로 받을 때마다 공지도 갱신
     const sel = document.getElementById("yearSelect");
     if (!sel || !COLLAB.meta) return;
     const years = (COLLAB.meta.years && COLLAB.meta.years.length ? COLLAB.meta.years : [PLATFORM_UI.general.year]).slice();

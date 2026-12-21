@@ -496,6 +496,29 @@ function appendLogs_(entries) {
   });
   sh.getRange(base + 1, 1, rows.length, rows[0].length).setValues(rows);
 }
+// 관리자 공지 — 스크립트 속성(DASH_NOTICE)에 저장(코드·저장소에는 내용 없음). 게시 종료일이 지나면 표시 안 함.
+var NOTICE_PROP_ = 'DASH_NOTICE';
+function noticeRaw_() {
+  try { var n = JSON.parse(PropertiesService.getScriptProperties().getProperty(NOTICE_PROP_) || 'null'); return n && n.text ? n : null; } catch (e) { return null; }
+}
+function activeNotice_() {
+  var n = noticeRaw_();
+  if (!n) return null;
+  if (n.until && n.until < Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')) return null;
+  return n;
+}
+function setNotice_(p, user) {
+  p = p || {};
+  var text = cleanText_(String(p.text || '').replace(/\s*\n\s*/g, ' '), 200, '');
+  var old = noticeRaw_(), props = PropertiesService.getScriptProperties();
+  var n = null;
+  if (text) {
+    n = { text: text, level: p.level === 'warn' ? 'warn' : 'info', until: /^\d{4}-\d{2}-\d{2}$/.test(String(p.until || '')) ? String(p.until) : '', by: user, at: nowStamp_().slice(0, 16) };
+    props.setProperty(NOTICE_PROP_, JSON.stringify(n));
+  } else props.deleteProperty(NOTICE_PROP_);
+  if (dbReady_()) withLock_(function () { appendLogs_([{ user: user, table: '공지', recordId: '', action: text ? '공지 게시' : '공지 내리기', field: '공지', before: old ? old.text : '', after: text }]); });
+  return n;
+}
 function truncate_(v) { var s = v === undefined || v === null ? '' : (typeof v === 'string' ? v : JSON.stringify(v)); return s.length > 45000 ? s.slice(0, 45000) + '…' : s; }
 
 // ============================================================
@@ -2415,7 +2438,7 @@ function dbApi(action, password, user, payloadJson) {
   try { ensureCreatedAtV1_(); } catch (e) {} // 기존 건 등록일시 채우기 — 한 번만
   try { ensureCreatedByV1_(); } catch (e) {} // 기존 건 등록자 채우기 — 한 번만
   try { ensureCtypesV2_(); } catch (e) {} // 계약유형 목록에 권역확장·소재연장 추가 — 한 번만
-  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
+  var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, setNotice: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
   var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
@@ -2452,10 +2475,11 @@ function dbApi(action, password, user, payloadJson) {
       case 'bisPreview': res = { ok: true, result: dbBisImport_(payload, user, false) }; break;
       case 'bisCommit': res = { ok: true, result: dbBisImport_(payload, user, true) }; break;
       case 'setYear': res = { ok: true, year: setOperatingYear_(payload.year, user) }; break;
+      case 'setNotice': res = { ok: true, notice: setNotice_(payload, user) }; break;
       case 'saveCodes': res = { ok: true, codes: saveCodes_(payload.codes, user) }; break;
       case 'start': res = { ok: true, report: startPlatform_(user) }; break;
       case 'meta':
-        res = { ok: true, ready: dbReady_(), year: cfg_().general.year, operatingYear: cfg_().general.year, years: dbYears_(), isAdmin: isAdmin, currentWeek: weekKeyOf_(new Date()),
+        res = { ok: true, ready: dbReady_(), year: cfg_().general.year, operatingYear: cfg_().general.year, years: dbYears_(), isAdmin: isAdmin, currentWeek: weekKeyOf_(new Date()), notice: activeNotice_(),
           tables: DB_TABLE_ORDER.map(function (k) { return { key: k, sheet: DB_TABLES[k].sheet, editable: DB_TABLES[k].editable, adminOnly: !!DB_TABLES[k].adminOnly, cols: DB_TABLES[k].cols }; }),
           stageDefaults: DEFAULT_CODES.stages,
           codes: dbReady_() ? dbCodes_() : null,
