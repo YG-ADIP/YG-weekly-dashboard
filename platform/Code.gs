@@ -288,6 +288,14 @@ function renderPage_(params) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+// 사용 가이드(Guide.html) — [가이드] 탭을 열 때만 불러옴(대시보드 첫 화면 속도와 무관). 팀 비밀번호 확인 후 전달.
+// 전략목표 공식 기준 문구는 여기 없음: 화면이 관리자 입력값(전략목표_기준 탭)을 불러와 채움.
+function guideContent(password) {
+  var denied = checkTeamPassword_(password);
+  if (denied) return JSON.stringify(denied);
+  return JSON.stringify({ ok: true, html: HtmlService.createHtmlOutputFromFile('Guide').getContent() });
+}
+
 // 새 화면(Index.html)이 google.script.run으로 부르는 데이터 API — 기존 JSON API와 같은 규칙·같은 응답.
 // 숫자 NaN이 기존(JSON) 방식처럼 null로 바뀌도록 문자열(JSON)로 돌려준다.
 function api(section, password, paramsJson) {

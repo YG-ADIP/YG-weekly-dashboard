@@ -789,6 +789,7 @@
   body:not(.admin-mode2) .app-tab2[data-view="admin"],
   body:not(.admin-mode2) .app-tab2[data-view="kpi"],
   body:not(.admin-mode2) .app-tab2[data-view="members"] { display: none; }
+  body.admin-mode2 .app-tab2[data-view="guide"] { display: none; }
   /* 상단 드롭다운 메뉴 */
   .nav-menu2 { position: relative; }
   .nav-head2 { font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border: none; border-radius: 10px; background: transparent; color: #6b7280; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
@@ -1354,6 +1355,16 @@
     const codes = COLLAB.meta.codes, goals = codes.strategyGoals || [];
     const sy = Number(codes.strategyYear) || CFG_YEAR;
     if (!goals.length) { slot.innerHTML = ""; return; }
+    if (CFG_YEAR !== sy) { // 보고 있는 연도에 설정된 전략목표가 없으면 다른 연도 목표를 띄우지 않음
+      card.querySelector(".dashsec-head").replaceWith(sectionHead(secNum("strategy"), secTitle("strategy"), false, null, null));
+      body.innerHTML = "";
+      const em = el("div", "strat-empty2");
+      em.appendChild(elText("p", "state-msg2", `${CFG_YEAR}년 전략목표가 설정되지 않았습니다.`));
+      if (isAdminMode()) em.appendChild(elText("p", "form-hint2", "관리자 모드 → 기준 정보 → 전략목표에서 목표 적용 연도와 목표를 설정해 주십시오."));
+      em.appendChild(elText("p", "form-hint2", `${sy}년 전략목표는 상단 연도 선택에서 ${sy}년을 고르면 볼 수 있습니다.`));
+      body.appendChild(em);
+      return;
+    }
     const years = [sy]; // 목표를 설정한 연도만 표시(설정하지 않은 연도는 집계·표시하지 않음)
     const year = sy;
     const reload = () => { COLLAB.dealsOnce = null; COLLAB.dashDirty = true; loadStrategySection(slot); };
@@ -3988,6 +3999,7 @@
     { key: "log", title: "변경 이력", tables: ["log"], desc: "누가·언제·무엇을 바꿨는지 자동으로 기록됩니다. 삭제된 항목은 [복원]으로 되살릴 수 있습니다." },
     { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태, KPI 연도와 상관없이). '진행 단계'는 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
     { key: "settings", title: "기준 정보", tables: [], desc: "운영 연도와 진행 단계·드롭다운 목록입니다. 관리자 모드에서 바꿀 수 있습니다." },
+    { key: "guide", title: "가이드", tables: [], desc: "입력 방법과 입력 기준을 정리한 사용 가이드입니다. 전략목표 공식 평가 기준은 관리자가 등록한 내용이 그대로 표시됩니다." },
     { key: "admin", title: "관리자 설정", tables: [], adminOnly: true, desc: "대시보드 제목·데이터 연결·화면 구성·비밀번호를 바꿉니다. 각 칸의 ? 에 마우스를 올리면 무엇을 넣는지와 영향이 나옵니다." },
   ];
   // 표에 보이는 열(나머지는 입력 양식에서 확인)
@@ -4222,6 +4234,7 @@
     if (!chip) return;
     chip.textContent = isAdminMode() ? "\u{1F513} 관리자 모드 (끄기)" : "\u{1F512} 관리자 모드";
     chip.classList.toggle("on2", isAdminMode());
+    if (isAdminMode() && COLLAB.view === "guide") switchView("dashboard"); // 가이드는 사용자 화면 전용
     document.body.classList.toggle("admin-mode2", isAdminMode());
   }
   function renderYearOptions() {
@@ -4229,6 +4242,7 @@
     if (!sel || !COLLAB.meta) return;
     const years = (COLLAB.meta.years && COLLAB.meta.years.length ? COLLAB.meta.years : [PLATFORM_UI.general.year]).slice();
     if (!years.includes(CFG_YEAR)) years.push(CFG_YEAR);
+    if (((COLLAB.meta.codes || {}).strategyGoals || []).length && !years.includes(strategyYear())) years.push(strategyYear()); // 전략목표 연도는 데이터가 없어도 고를 수 있게
     sel.innerHTML = "";
     years.sort((a, b) => b - a).forEach(y => sel.appendChild(new Option(y + "년" + (y === COLLAB.meta.operatingYear ? " (운영)" : " (조회)"), y)));
     sel.value = String(CFG_YEAR);
@@ -4283,6 +4297,7 @@
   const NAV_LAYOUT = [
     "dashboard", "report",
     { key: "input", title: "입력하기", views: ["deals", "agenda", "trend"] },
+    "guide", // 사용자 화면 전용(관리자 모드에서는 숨김)
     { key: "manage", title: "관리", views: ["admin", "kpi", "members", "settings", "log"] }, // 관리자 설정·KPI·팀원은 관리자 모드에서만
   ];
   function closeNavMenus(afterPick) {
@@ -4471,6 +4486,49 @@
   }
 
   // ---------------- 데이터 탭 ----------------
+  // [가이드] 탭: 본문(Guide.html)은 처음 열 때 한 번만 서버에서 받아 둠. 전략목표 부분은 관리자 설정·공식 기준을 불러와 채움.
+  async function renderGuideView(card) {
+    const host = el("div", "guide-host2"); card.appendChild(host);
+    host.appendChild(pawMsg());
+    try {
+      if (!COLLAB.guideHtml) {
+        const res = JSON.parse(await gsRun("guideContent", storedPw()));
+        if (!res.ok) throw new Error(res.message || res.error);
+        COLLAB.guideHtml = res.html;
+      }
+      host.innerHTML = COLLAB.guideHtml;
+    } catch (e) { host.innerHTML = ""; host.appendChild(elText("p", "state-msg2 err2", "가이드를 불러오지 못했습니다: " + e.message)); return; }
+    host.querySelectorAll("[data-ug-go]").forEach(b => b.addEventListener("click", () => { const t = host.querySelector("#" + b.dataset.ugGo); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+    const codes = (COLLAB.meta && COLLAB.meta.codes) || {}, goals = codes.strategyGoals || [];
+    const scope = host.querySelector("#ugStratScope"), slot = host.querySelector("#ugStratSlot");
+    if (scope) {
+      const t = goals.length
+        ? `집계 범위 — KPI 기준연도가 ${strategyYear()}년(전략목표 적용 연도)인 사업 중 진행 확정 · 계약 체결 완료 건만 집계합니다. 다른 연도 사업에는 토글이 나타나지 않습니다.`
+        : "아직 등록된 전략목표가 없습니다. 관리자가 전략목표를 등록하면 입력 창에 토글이 나타납니다.";
+      scope.appendChild(elText("div", "ug-box ug-info", t));
+    }
+    if (!slot) return;
+    const guides = goals.length ? await loadStratGuides(false) : {};
+    slot.innerHTML = "";
+    if (!goals.length) { slot.appendChild(elText("p", "ug-empty", "등록된 전략목표가 없습니다.")); return; }
+    goals.forEach(g => {
+      const b = el("div", "ug-goal");
+      b.appendChild(elText("h4", null, g.name));
+      if (g.source === "deals") {
+        b.appendChild(elText("div", "ug-h", "입력 창 토글"));
+        b.appendChild(elText("p", null, g.toggle && g.toggle.mode !== "none" && g.toggle.label ? `${g.toggle.label} — ${g.toggle.mode === "optIn" ? "[예]를 골라야 집계" : "기본 집계, 해당 시 [제외]"}${g.toggle.hint ? " · " + g.toggle.hint : ""}` : "토글 없음(조건에 맞으면 자동 집계)"));
+      } else {
+        b.appendChild(elText("div", "ug-h", "입력 방법"));
+        b.appendChild(elText("p", null, "사업 원장이 아니라 대시보드 전략목표 카드의 [＋ 실적 등록]으로 입력합니다(일자·내용·담당자·증빙 링크)."));
+      }
+      b.appendChild(elText("div", "ug-h", "플랫폼 집계 규칙"));
+      b.appendChild(elText("p", null, goalRuleText(g)));
+      b.appendChild(elText("div", "ug-h", "공식 평가 기준"));
+      const x = guides[g.key];
+      b.appendChild(elText("p", x && x.guide ? null : "ug-empty", x && x.guide ? x.guide : "관리자가 아직 입력하지 않았습니다."));
+      slot.appendChild(b);
+    });
+  }
   async function renderDataView(viewKey) {
     const host = document.getElementById("dataView");
     const view = DATA_VIEWS.find(v => v.key === viewKey);
@@ -4485,6 +4543,7 @@
     card.appendChild(elText("p", "data-desc2", view.desc));
     host.appendChild(card);
     if (viewKey === "admin") { card.appendChild(renderAdminSettings()); return; }
+    if (viewKey === "guide") { await renderGuideView(card); return; }
     if (!COLLAB.meta || !COLLAB.meta.ready) {
       if (COLLAB.meta && COLLAB.meta.error) { card.appendChild(elText("p", "state-msg2 err2", "협업 DB에 연결하지 못했습니다: " + COLLAB.meta.error)); return; }
       card.appendChild(renderStartBox());
