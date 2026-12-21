@@ -4595,6 +4595,35 @@
 
   // ---------------- 데이터 탭 ----------------
   // [가이드] 탭: 본문(Guide.html)은 처음 열 때 한 번만 서버에서 받아 둠. 전략목표 부분은 관리자 설정·공식 기준을 불러와 채움.
+  // 질문 → 대답 가이드: 검색·분류·전체 펼치기/접기
+  function setupGuideQa(host) {
+    const qa = host.querySelector(".ug-qa"); if (!qa) return;
+    const search = qa.querySelector(".ug-search"), none = qa.querySelector(".ug-noresult");
+    let cat = "";
+    const apply = () => {
+      const q = (search.value || "").trim().toLowerCase().replace(/\s+/g, "");
+      let shown = 0;
+      qa.querySelectorAll(".ug-cat").forEach(c => {
+        let any = false;
+        c.querySelectorAll("details.ug-q").forEach(d => {
+          const hit = (!cat || c.dataset.ugCat === cat) && (!q || d.textContent.toLowerCase().replace(/\s+/g, "").includes(q));
+          d.hidden = !hit; if (hit) { any = true; shown++; }
+        });
+        c.hidden = !any;
+      });
+      none.hidden = shown > 0;
+    };
+    search.addEventListener("input", apply);
+    qa.querySelectorAll("[data-ug-catbtn]").forEach(b => b.addEventListener("click", () => {
+      cat = b.dataset.ugCatbtn;
+      qa.querySelectorAll("[data-ug-catbtn]").forEach(x => x.classList.toggle("on", x === b));
+      apply();
+    }));
+    qa.querySelectorAll("[data-ug-all]").forEach(b => b.addEventListener("click", () => {
+      const open = b.dataset.ugAll === "open";
+      qa.querySelectorAll("details.ug-q").forEach(d => { if (!d.hidden) d.open = open; });
+    }));
+  }
   async function renderGuideView(card) {
     const host = el("div", "guide-host2"); card.appendChild(host);
     host.appendChild(pawMsg());
@@ -4606,7 +4635,7 @@
       }
       host.innerHTML = COLLAB.guideHtml;
     } catch (e) { host.innerHTML = ""; host.appendChild(elText("p", "state-msg2 err2", "가이드를 불러오지 못했습니다: " + e.message)); return; }
-    host.querySelectorAll("[data-ug-go]").forEach(b => b.addEventListener("click", () => { const t = host.querySelector("#" + b.dataset.ugGo); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+    setupGuideQa(host);
     const codes = (COLLAB.meta && COLLAB.meta.codes) || {}, goals = codes.strategyGoals || [];
     const scope = host.querySelector("#ugStratScope"), slot = host.querySelector("#ugStratSlot");
     if (scope) {
@@ -4615,8 +4644,17 @@
         : "아직 등록된 전략목표가 없습니다. 관리자가 전략목표를 등록하면 입력 창에 토글이 나타납니다.";
       scope.appendChild(elText("div", "ug-box ug-info", t));
     }
-    if (!slot) return;
     const guides = goals.length ? await loadStratGuides(false) : {};
+    // 질문별 공식 기준 칸(data-ug-goal): 해당 목표의 관리자 입력 기준
+    host.querySelectorAll("[data-ug-goal]").forEach(box => {
+      const g = goals.find(x => x.key === box.dataset.ugGoal);
+      if (!g) { box.hidden = true; return; }
+      box.innerHTML = "";
+      box.appendChild(elText("div", "ug-h", `공식 평가 기준 — ${g.name} (관리자 등록)`));
+      const x = guides[g.key];
+      box.appendChild(elText("p", x && x.guide ? null : "ug-empty", x && x.guide ? x.guide : "관리자가 아직 입력하지 않았습니다."));
+    });
+    if (!slot) return;
     slot.innerHTML = "";
     if (!goals.length) { slot.appendChild(elText("p", "ug-empty", "등록된 전략목표가 없습니다.")); return; }
     goals.forEach(g => {
