@@ -5528,6 +5528,11 @@
     return f;
   }
 
+  // 담당자: 직접 입력 칸이라 "홍길동, 김철수"처럼 공동 담당이 올 수 있어 이름별로 나눔
+  function ownerNames(v) {
+    return Array.from(new Set(String(v || "").split(/[,，/·;]+/).map(x => x.trim()).filter(Boolean)));
+  }
+
   function filteredRows(table, rows) {
     const f = defaultFilters(table);
     const q = f.q.trim().toLowerCase();
@@ -5535,6 +5540,7 @@
       if (f.year && r.year !== undefined && r.year !== "" && String(r.year) !== f.year && table !== "log" && table !== "members") return false;
       if (f.week && r.week !== undefined && r.week !== f.week) return false;
       if (f.part && r.part !== f.part) return false;
+      if (f.owner && table === "deals" && !ownerNames(r.owner).includes(f.owner)) return false;
       if (f.stage && r.stage !== f.stage) return false;
       if (f.approval && r.approval !== f.approval) return false;
       if (f.newOnly && table === "deals" && !isNewDeal(r)) return false;
@@ -5596,6 +5602,11 @@
     }
     if (table === "deals") {
       addSelect("파트", codeNames("parts"), f.part, v => { f.part = v; });
+      const owners = Array.from(new Set([].concat(...rows.map(r => ownerNames(r.owner))))).sort((x, y) => x.localeCompare(y, "ko"));
+      const me = COLLAB.user ? String(COLLAB.user).trim() : "";
+      const oOpts = (me ? [{ value: me, label: `내 담당 (${me})` }] : []).concat(owners.filter(n => n !== me));
+      if (f.owner && f.owner !== me && !owners.includes(f.owner)) oOpts.push(f.owner);
+      addSelect("담당자", oOpts, f.owner || "", v => { f.owner = v; });
       addSelect("단계", codeNames("stages"), f.stage, v => { f.stage = v; });
       addSelect("실적 반영", [{ value: "승인 대기", label: "관리자 승인 대기중" }, { value: "승인", label: "ON(반영)" }], f.approval || "", v => { f.approval = v; });
       const sOpts = [{ value: "any:undecided", label: "토글 선택 필요(전체 목표)" }];
@@ -5604,15 +5615,15 @@
       addSelect("전략목표", sOpts, f.strat || "", v => { f.strat = v; });
       addSelect("확인 필요", [{ value: "확인 필요", label: "확인 필요(작성자)" }].concat(isAdminUser() ? [{ value: "관리자 확인", label: "관리자 확인 필요" }] : []).concat([{ value: "없음", label: "없음" }]), f.todo || "", v => { f.todo = v; });
     }
-    // [필터 해제]: 검색·연도·주차·파트·단계·실적 반영·확인 필요·칩 필터를 한 번에 풀기
+    // [필터 해제]: 검색·연도·주차·파트·담당자·단계·실적 반영·전략목표·확인 필요·칩 필터를 한 번에 풀기
     const clr = elText("button", "btn-line2 filter-clear2", "필터 해제"); clr.type = "button";
     clr._sync = () => {
-      const on = !!(String(f.q || "").trim() || f.year || f.week || f.part || f.stage || f.approval || f.todo || f.newOnly);
+      const on = !!(String(f.q || "").trim() || f.year || f.week || f.part || f.owner || f.stage || f.approval || f.strat || f.todo || f.newOnly);
       clr.classList.toggle("on2", on);
       clr.textContent = on ? `필터 해제 (전체 ${rows.length}건 중 ${filteredRows(table, rows).length}건 표시)` : "필터 없음";
       clr.disabled = !on;
     };
-    clr.addEventListener("click", () => { Object.assign(f, { q: "", year: "", week: "", part: "", stage: "", approval: "", todo: "", newOnly: false, strat: "" }); rerender(); });
+    clr.addEventListener("click", () => { Object.assign(f, { q: "", year: "", week: "", part: "", owner: "", stage: "", approval: "", todo: "", newOnly: false, strat: "" }); rerender(); });
     toolbar.appendChild(clr);
     const spacer = el("span", "data-spacer2");
     toolbar.appendChild(spacer);
