@@ -100,6 +100,8 @@ var DB_TABLES = {
       { key: 'note', label: '비고', type: 'text' },
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+      // 2026-12 추가: 아티스트별 목표(비우면 파트 전체 목표 — 기존 목표는 그대로). 아티스트 목표는 연간 기준.
+      { key: 'artist', label: '아티스트(비우면 파트 전체)', type: 'select', codes: 'groups' },
     ],
   },
   fx: {
@@ -337,6 +339,15 @@ function isApproved_(d) { return d.approval === '승인'; }
 // KPI 실적으로 집계되는 건: 실적 반영 ON + 불발·보류 아님 + 인정금액 있음
 function isCounted_(d) { return isApproved_(d) && stageInfo_(d.stage).weight > 0 && countedKrw_(d) !== ''; }
 function isActiveStage_(name) { var w = stageInfo_(name).weight; return w > 0 && w < 100; }
+// 보고 단계에 들어간 진행 중 단계(기준 정보 순서에서 '보고'가 처음 나오는 단계부터, 확정 전까지) — '전망'·분석 '예상'과 같은 기준
+function reportedStageSet_() {
+  var act = dbCodes_().stages.filter(function (x) { return x.weight > 0 && x.weight < 100; });
+  var first = -1;
+  act.forEach(function (x, i) { if (first < 0 && /보고/.test(x.name)) first = i; });
+  var out = {};
+  if (first >= 0) act.slice(first).forEach(function (x) { out[x.name] = true; });
+  return out;
+}
 
 // ============================================================
 // 저장소 열기 / 만들기
@@ -753,7 +764,7 @@ function summaryOf_(key, r) {
   if (key === 'agenda') return [r.week, r.kind, r.project].join(' · ');
   if (key === 'trend') return [r.week, r.kind, r.artist, r.brand].join(' · ');
   if (key === 'members') return [r.name, r.part, r.role, r.active].filter(Boolean).join(' · ');
-  if (key === 'kpiGoals') return [r.year, r.part, r.period, 'S ' + r.goalS + '억', r.goalB !== '' ? 'B ' + r.goalB + '억' : ''].filter(Boolean).join(' · ');
+  if (key === 'kpiGoals') return [r.year, r.artist || '', r.part, r.period, 'S ' + r.goalS + '억', r.goalB !== '' ? 'B ' + r.goalB + '억' : ''].filter(Boolean).join(' · ');
   if (key === 'fx') return [r.year + (r.half ? ' ' + r.half : ' 공통'), r.cur, (r.unit || 1) + '단위 = ' + r.rate + '원'].join(' · ');
   return JSON.stringify(stripRow_(r));
 }
@@ -1277,7 +1288,7 @@ function eok_(krw) { return Math.round(krw / 1e6) / 100; } // 원 → 억원(소
 // 사업 원장 → {annual,h1,h2,parts:[광고,IP], pipeline}
 function kpiStatusFromDeals_(year, deals, goals) {
   var goalOf = function (part, period) {
-    var g = goals.filter(function (x) { return Number(x.year) === year && x.part === part && x.period === period; })[0];
+    var g = goals.filter(function (x) { return Number(x.year) === year && !x.artist && x.part === part && x.period === period; })[0]; // 아티스트 목표 행은 제외
     return g ? { goal: Number(g.goalS), goalBase: g.goalB === '' ? NaN : Number(g.goalB) } : { goal: NaN, goalBase: NaN };
   };
   var sum = function (part, half) {
@@ -1303,8 +1314,46 @@ function kpiStatusFromDeals_(year, deals, goals) {
     if (isConfirmedStage_(d.stage)) { pipe.pending += est; pipe.pendingCount++; return; }
     if (isActiveStage_(d.stage)) { pipe.active += est; pipe.activeCount++; }
   });
+  // 전망(2026-12): 아직 실적은 아니지만 들어올 가능성이 높은 건 = 실적 반영 대기(확정 단계) + 보고 단계에 들어간 진행 중 건.
+  // 금액은 계약금액 × KPI 고정환율(확정 KPI 금액이 있으면 그 값). 파트·아티스트별로 함께 집계.
+  var reported = reportedStageSet_();
+  var estOf = function (d) { return typeof d.kpiFixedKrw === 'number' ? d.kpiFixedKrw : (typeof d.kpiKrw === 'number' ? d.kpiKrw : null); };
+  var isForecast = function (d) { return !isCounted_(d) && (isConfirmedStage_(d.stage) || reported[d.stage]); };
+  var fc = { '전체': { krw: 0, count: 0, missing: 0 }, '광고': { krw: 0, count: 0, missing: 0 }, 'IP': { krw: 0, count: 0, missing: 0 } };
+  var groups = dbCodes_().groups.slice();
+  var art = {};
+  var artOf = function (g) {
+    if (!art[g]) { art[g] = {}; ['전체', '광고', 'IP'].forEach(function (p) { art[g][p] = { actual: 0, forecast: 0, count: 0, fcCount: 0 }; }); }
+    return art[g];
+  };
+  groups.forEach(artOf);
+  deals.forEach(function (d) {
+    if (Number(d.year) !== year) return;
+    var g = d.group || '기타';
+    if (groups.indexOf(g) < 0) groups.push(g);
+    var parts = ['전체'].concat(d.part === '광고' || d.part === 'IP' ? [d.part] : []);
+    if (isCounted_(d)) { parts.forEach(function (p) { var a = artOf(g)[p]; a.actual += countedKrw_(d); a.count++; }); return; }
+    if (!isForecast(d)) return;
+    var v = estOf(d);
+    parts.forEach(function (p) { var f = fc[p]; if (v === null) f.missing++; else { f.krw += v; f.count++; var a = artOf(g)[p]; a.forecast += v; a.fcCount++; } });
+  });
+  var artGoal = function (g, part) {
+    var r = goals.filter(function (x) { return Number(x.year) === year && x.artist === g && x.part === part && (x.period === '연간' || !x.period); })[0];
+    return r ? { goal: r.goalS === '' ? NaN : Number(r.goalS), goalBase: r.goalB === '' ? NaN : Number(r.goalB) } : { goal: NaN, goalBase: NaN };
+  };
+  var forecast = {};
+  Object.keys(fc).forEach(function (p) { forecast[p] = { krw: eok_(fc[p].krw), count: fc[p].count, missing: fc[p].missing }; });
+  var artists = groups.map(function (g) {
+    var o = { name: g };
+    ['전체', '광고', 'IP'].forEach(function (p) {
+      var a = artOf(g)[p], gl = artGoal(g, p);
+      o[p] = { actual: eok_(a.actual), forecast: eok_(a.forecast), count: a.count, fcCount: a.fcCount, goal: gl.goal, goalBase: gl.goalBase };
+    });
+    return o;
+  });
   return {
     annual: rec('전체', '연간'), h1: rec('전체', '상반기'), h2: rec('전체', '하반기'),
+    forecast: forecast, artists: artists,
     parts: ['광고', 'IP'].map(function (p) { return { name: p, annual: rec(p, '연간'), h1: rec(p, '상반기'), h2: rec(p, '하반기') }; }),
     pipeline: { active: eok_(pipe.active), weighted: eok_(pipe.weighted), activeCount: pipe.activeCount, confirmedCount: pipe.confirmedCount,
       pending: eok_(pipe.pending), pendingCount: pipe.pendingCount },
@@ -1498,6 +1547,7 @@ function getKpiDataDb_() {
     goalBase: isNaN(status.annual.goalBase) ? null : status.annual.goalBase,
     h2GoalBase: isNaN(status.h2.goalBase) ? null : status.h2.goalBase,
     pipeline: status.pipeline, source: 'db',
+    current: { forecast: status.forecast, artists: status.artists }, // 전망·아티스트별(원장 현재 상태 기준)
   };
 }
 
