@@ -804,6 +804,27 @@
   body:not(.admin-mode2) .app-tab2[data-view="kpi"],
   body:not(.admin-mode2) .app-tab2[data-view="members"] { display: none; }
   body.admin-mode2 .app-tab2[data-view="guide"] { display: none; }
+  body:not(.admin-mode2) .app-tab2[data-view="analysis"] { display: none; } /* 분석: 우선 관리자 모드에서만(2026-12) */
+  /* 분석 > 진행 불발 */
+  .an-bar2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
+  .an-bar2 .an-lbl2 { font-size: 12px; color: #5b6478; font-weight: 600; }
+  .an-cards2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .an-card2 { background: #fff; border: 1px solid var(--hairline); border-radius: 14px; padding: 14px 16px; }
+  .an-card2 .an-k2 { font-size: 12px; color: #5b6478; font-weight: 600; }
+  .an-card2 .an-v2 { font-size: 26px; font-weight: 700; margin-top: 6px; letter-spacing: -0.01em; }
+  .an-card2 .an-v2 small { font-size: 13px; font-weight: 600; color: #5b6478; margin-left: 2px; }
+  .an-card2 .an-s2 { font-size: 12px; color: #5b6478; margin-top: 4px; line-height: 1.5; }
+  .an-card2.fail2 { border-color: rgba(217,54,54,0.35); background: #fff7f7; }
+  .an-card2.fail2 .an-v2 { color: #c62f2f; }
+  .an-warn2 { font-size: 12px; color: #9a5b00; background: #fff6e5; border: 1px solid #f3d9a6; border-radius: 10px; padding: 8px 12px; margin: -6px 0 16px; }
+  .an-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .an-sec2 h4 { margin: 0 0 8px; font-size: 14px; }
+  .an-sec2 .data-table2 td.num2, .an-sec2 .data-table2 th.num2, .an-list2 td.num2, .an-list2 th.num2 { text-align: right; white-space: nowrap; }
+  .an-bar-cell2 { position: relative; min-width: 90px; }
+  .an-bar-cell2 i { display: block; height: 6px; border-radius: 3px; background: #e86a6a; margin-top: 3px; }
+  .an-list2 tbody tr { cursor: pointer; }
+  .an-list2 tbody tr:hover { background: #f6f8fc; }
+  .an-empty2 { font-size: 13px; color: #5b6478; padding: 18px 4px; }
   /* 상단 드롭다운 메뉴 */
   .nav-menu2 { position: relative; }
   .nav-head2 { font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border: none; border-radius: 10px; background: transparent; color: #6b7280; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
@@ -1207,6 +1228,124 @@
   // ============================================================
   let reportFilter = "";
   // 보고 진행 현황 탭(2026-11 대시보드에서 분리): 항상 현재 상태, 진행 단계는 표에서 바로 선택
+  // ============================================================
+  // 분석 > 진행 불발(관리자 모드 전용, 2026-12)
+  // 금액: 각 건의 kpiKrw(계약금액 × KPI 고정환율). 환율 미등록 통화는 합계에서 빼고 따로 표시.
+  // 연도: 사업 원장과 같은 KPI 기준연도(year). 성사율 = 확정 ÷ (확정 + 불발).
+  // ============================================================
+  const ANALYSIS_F = { year: "", part: "" };
+  function anKrw(r) {
+    if (typeof r.kpiKrw === "number") return r.kpiKrw;
+    if (typeof r.kpiCounted === "number") return r.kpiCounted;
+    if (r.cur === "KRW" && typeof r.amount === "number") return r.amount;
+    return null;
+  }
+  function anKind(r) {
+    const k = stageKind(r.stage);
+    if (k === "확정") return "확정";
+    if (k === "종료") return /보류/.test(r.stage || "") ? "보류" : "불발";
+    return "진행 중";
+  }
+  function anEok(krw) { return fmtAmt(krw / 1e8); }
+  function anSum(list) {
+    let krw = 0, n = 0; const miss = {};
+    list.forEach(r => { const v = anKrw(r); if (v == null) { const c = r.cur || "통화 미입력"; miss[c] = (miss[c] || 0) + 1; } else { krw += v; n++; } });
+    return { count: list.length, krw, priced: n, miss };
+  }
+  function anPct(a, b) { return b > 0 ? Math.round(a / b * 1000) / 10 : null; }
+  function analysisData(rows, year, part) {
+    const pick = rows.filter(r => String(r.year) === String(year) && (!part || r.part === part));
+    const by = k => pick.filter(r => anKind(r) === k);
+    const fail = by("불발"), hold = by("보류"), win = by("확정");
+    return { pick, fail, hold, win, S: { fail: anSum(fail), hold: anSum(hold), win: anSum(win) } };
+  }
+  function anGroup(list, keyFn) {
+    const m = new Map();
+    list.forEach(r => { const k = keyFn(r) || "(미입력)"; const g = m.get(k) || { key: k, n: 0, krw: 0 }; g.n++; const v = anKrw(r); if (v != null) g.krw += v; m.set(k, g); });
+    return Array.from(m.values()).sort((a, b) => b.krw - a.krw || b.n - a.n || a.key.localeCompare(b.key, "ko"));
+  }
+  async function renderAnalysisView(card) {
+    const body = el("div", "an-body2");
+    card.appendChild(body);
+    body.appendChild(pawMsg());
+    let rows;
+    try { rows = await loadRows("deals", true); } catch (e) { body.innerHTML = ""; body.appendChild(elText("p", "state-msg2 err2", "불러오지 못했습니다: " + e.message)); return; }
+    if (!ANALYSIS_F.year) ANALYSIS_F.year = String(CFG_YEAR);
+    drawAnalysis(body, rows);
+  }
+  function drawAnalysis(body, rows) {
+    body.innerHTML = "";
+    const f = ANALYSIS_F;
+    // 조회 조건
+    const bar = el("div", "an-bar2");
+    const mkSel = (label, opts, val, on) => {
+      bar.appendChild(elText("span", "an-lbl2", label));
+      const s = document.createElement("select"); s.className = "data-filter2";
+      opts.forEach(o => s.appendChild(new Option(o.label, o.value)));
+      s.value = val; s.addEventListener("change", () => { on(s.value); drawAnalysis(body, rows); });
+      bar.appendChild(s); return s;
+    };
+    const years = Array.from(new Set(rows.map(r => String(r.year)).filter(Boolean).concat(String(CFG_YEAR)))).sort().reverse();
+    mkSel("연도", years.map(y => ({ value: y, label: y + "년" })), f.year, v => { f.year = v; });
+    mkSel("파트", [{ value: "", label: "전체" }].concat(codeNames("parts").map(x => ({ value: x, label: x }))), f.part, v => { f.part = v; });
+    body.appendChild(bar);
+    body.appendChild(elText("h3", "data-table-title2", "진행 불발"));
+
+    const D = analysisData(rows, f.year, f.part);
+    const S = D.S;
+    // 요약 카드
+    const cards = el("div", "an-cards2");
+    const card = (cls, k, v, unit, sub) => { const c = el("div", "an-card2" + (cls ? " " + cls : "")); c.appendChild(elText("div", "an-k2", k)); const vv = el("div", "an-v2"); vv.appendChild(document.createTextNode(v)); if (unit) vv.appendChild(elText("small", null, unit)); c.appendChild(vv); if (sub) c.appendChild(elText("div", "an-s2", sub)); cards.appendChild(c); return c; };
+    card("fail2", "진행 불발 금액", String(anEok(S.fail.krw)), "억원", `${S.fail.count}건` + (S.fail.priced < S.fail.count ? ` (금액 환산 ${S.fail.priced}건 기준)` : ""));
+    card("", "보류 금액(참고)", String(anEok(S.hold.krw)), "억원", `${S.hold.count}건`);
+    card("", "확정 금액(참고)", String(anEok(S.win.krw)), "억원", `${S.win.count}건 · 계약금액 × KPI 고정환율 기준`);
+    const rN = anPct(S.win.count, S.win.count + S.fail.count), rK = anPct(S.win.krw, S.win.krw + S.fail.krw);
+    card("", "성사율 (확정 ÷ 확정+불발)", rN == null ? "—" : String(rN), rN == null ? "" : "%", `건수 기준 ${rN == null ? "—" : rN + "%"} · 금액 기준 ${rK == null ? "—" : rK + "%"}`);
+    body.appendChild(cards);
+    const miss = Object.entries(S.fail.miss);
+    if (miss.length) body.appendChild(elText("div", "an-warn2", `⚠ 금액 환산 불가 ${miss.reduce((a, x) => a + x[1], 0)}건(${miss.map(([c, n]) => `${c} ${n}건`).join(", ")}) — KPI 고정환율 미등록 또는 금액 미입력. 불발 금액 합계에서 제외했습니다.`));
+
+    if (!D.fail.length) { body.appendChild(elText("p", "an-empty2", `${f.year}년${f.part ? " " + f.part : ""} 진행 불발 건이 없습니다.`)); return; }
+    // 세부 집계표
+    const grid = el("div", "an-grid2");
+    const total = S.fail.krw;
+    const sec = (title, groups) => {
+      const box = el("div", "an-sec2"); box.appendChild(elText("h4", null, title));
+      const wrap = el("div", "data-table-wrap2"); const t = el("table", "data-table2");
+      const th = el("tr"); [["구분", ""], ["건수", "num2"], ["금액(억원)", "num2"], ["비중", "num2"]].forEach(([h, c]) => th.appendChild(elText("th", c || null, h)));
+      const thead = el("thead"); thead.appendChild(th); t.appendChild(thead);
+      const tb = el("tbody");
+      groups.forEach(g => {
+        const tr = el("tr"); const share = total > 0 ? Math.round(g.krw / total * 1000) / 10 : 0;
+        tr.appendChild(elText("td", null, g.key)); tr.appendChild(elText("td", "num2", g.n + "건")); tr.appendChild(elText("td", "num2", String(anEok(g.krw))));
+        const sc = el("td", "num2 an-bar-cell2"); sc.appendChild(document.createTextNode(share + "%")); const bi = el("i"); bi.style.width = Math.max(share, 0) + "%"; sc.appendChild(bi); tr.appendChild(sc);
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap); grid.appendChild(box);
+    };
+    sec("불발 사유별", anGroup(D.fail, r => String(r.reason || "").trim()));
+    if (!f.part) sec("파트별", anGroup(D.fail, r => r.part));
+    sec("아티스트 그룹별", anGroup(D.fail, r => r.group));
+    sec("월별 (확정/불발일 기준)", anGroup(D.fail, r => { const m = String(r.decidedDate || "").match(/^(\d{4})-(\d{2})/); return m ? `${m[1]}-${m[2]}` : "(불발일 미입력)"; }).sort((a, b) => a.key.localeCompare(b.key)));
+    body.appendChild(grid);
+    // 불발 건 목록(금액 큰 순)
+    body.appendChild(elText("h4", null, `불발 건 목록 (${D.fail.length}건 · 금액 큰 순 · 누르면 상세)`));
+    const wrap = el("div", "data-table-wrap2"); const t = el("table", "data-table2 an-list2");
+    const th = el("tr"); [["파트"], ["아티스트"], ["브랜드"], ["사업명"], ["금액(억원)", "num2"], ["계약금액", "num2"], ["불발일"], ["불발 사유"], ["담당자"]].forEach(([h, c]) => th.appendChild(elText("th", c || null, h)));
+    const thead = el("thead"); thead.appendChild(th); t.appendChild(thead);
+    const tb = el("tbody");
+    D.fail.slice().sort((a, b) => (anKrw(b) ?? -1) - (anKrw(a) ?? -1)).forEach(r => {
+      const tr = el("tr"); const v = anKrw(r);
+      [r.part, r.artist && r.artist !== r.group ? `${r.group} · ${r.artist}` : (r.group || r.artist || ""), r.brand, r.name].forEach(x => tr.appendChild(elText("td", null, x || "")));
+      tr.appendChild(elText("td", "num2", v == null ? "환산 불가" : String(anEok(v))));
+      tr.appendChild(elText("td", "num2", r.amount === "" || r.amount == null ? "—" : `${r.cur || ""} ${fmtNum(r.amount)}`.trim()));
+      [r.decidedDate, r.reason, r.owner].forEach(x => tr.appendChild(elText("td", null, x || "")));
+      tr.addEventListener("click", () => openRecordForm("deals", r, () => renderDataView("analysis")));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); wrap.appendChild(t); body.appendChild(wrap);
+  }
+
   async function renderReportView(card) {
     const body = el("div", "report-body2");
     card.appendChild(body);
@@ -4135,6 +4274,7 @@
     { key: "log", title: "변경 이력", tables: ["log"], desc: "누가·언제·무엇을 바꿨는지 자동으로 기록됩니다. 삭제된 항목은 [복원]으로 되살릴 수 있습니다." },
     { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태, KPI 연도와 상관없이). '진행 단계'는 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
     { key: "settings", title: "기준 정보", tables: [], desc: "운영 연도와 진행 단계·드롭다운 목록입니다. 관리자 모드에서 바꿀 수 있습니다." },
+    { key: "analysis", title: "분석", tables: [], adminOnly: true, desc: "사업 원장을 기준별로 모아 봅니다(관리자 모드 전용). 금액은 계약금액 × KPI 고정환율로 환산한 원화 기준입니다." },
     { key: "guide", title: "가이드", tables: [], desc: "입력 방법과 입력 기준을 정리한 사용 가이드입니다. 전략목표 공식 평가 기준은 관리자가 등록한 내용이 그대로 표시됩니다." },
     { key: "admin", title: "관리자 설정", tables: [], adminOnly: true, desc: "대시보드 제목·데이터 연결·화면 구성·비밀번호를 바꿉니다. 각 칸의 ? 에 마우스를 올리면 무엇을 넣는지와 영향이 나옵니다." },
   ];
@@ -4375,6 +4515,7 @@
     chip.textContent = isAdminMode() ? "\u{1F513} 관리자 모드 (끄기)" : "\u{1F512} 관리자 모드";
     chip.classList.toggle("on2", isAdminMode());
     if (isAdminMode() && COLLAB.view === "guide") switchView("dashboard"); // 가이드는 사용자 화면 전용
+    if (!isAdminMode() && COLLAB.view === "analysis") switchView("dashboard"); // 분석은 관리자 모드 전용
     renderNotice();
     document.body.classList.toggle("admin-mode2", isAdminMode());
   }
@@ -4489,6 +4630,7 @@
   // 상단 메뉴 구성(2026-11): 대시보드 · 보고 진행 현황 · 입력하기 ▾ · 관리 ▾
   const NAV_LAYOUT = [
     "dashboard", "report",
+    "analysis", // 관리자 모드 전용(2026-12)
     { key: "input", title: "입력하기", views: ["deals", "agenda", "trend"] },
     "guide", // 사용자 화면 전용(관리자 모드에서는 숨김)
     { key: "manage", title: "관리", views: ["admin", "kpi", "members", "settings", "log"] }, // 관리자 설정·KPI·팀원은 관리자 모드에서만
@@ -4782,6 +4924,7 @@
     }
     if (viewKey === "settings") { card.appendChild(renderSettingsView()); return; }
     if (viewKey === "report") { await renderReportView(card); return; }
+    if (viewKey === "analysis") { if (!isAdminMode()) { card.appendChild(elText("p", "state-msg2", "관리자 모드에서만 볼 수 있습니다.")); return; } await renderAnalysisView(card); return; }
     if (viewKey === "kpi") { const fxBox = el("div", "fx-panel2"); card.appendChild(fxBox); renderFxPanel(fxBox); }
     for (const t of view.tables) {
       const section = el("div", "data-table-block2");
