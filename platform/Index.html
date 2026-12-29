@@ -314,12 +314,14 @@
   .issue-card2 { min-width: 0; padding: 10px 12px; border: 1px solid var(--hairline); border-left: 4px solid var(--accent); background: rgba(89,128,166,0.06); }
   .issue-card2.contract2.m12 { border-left-color: var(--bad); background: rgba(162,69,60,0.06); }
   .issue-card2.contract2.m32 { border-left-color: var(--warn); background: rgba(138,100,32,0.06); }
+  .issue-card2.contract2.m62 { border-left-color: #1f1f23; background: rgba(60,60,66,0.07); }
   .issue-card2.past2 { opacity: 0.5; }
   .issue-top2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
   .issue-date2 { font-family: 'Barlow Condensed', 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
   .issue-badge2 { font-size: 10px; font-weight: 700; padding: 1px 6px; color: #fff; background: var(--accent); white-space: nowrap; }
   .contract2.m12 .issue-badge2 { background: var(--bad); }
   .contract2.m32 .issue-badge2 { background: var(--warn); }
+  .contract2.m62 .issue-badge2 { background: #2b2b30; }
   .issue-title2 { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
   .issue-meta2 { margin: 4px 0 0; font-size: 11px; color: var(--soft); }
   .issue-hint2 { margin: 8px 0 0; font-size: 11px; color: var(--faint); }
@@ -1163,6 +1165,22 @@
     .modal-body2 > .form-actions2 .btn-primary2 { flex: 1 1 auto; min-height: 44px; font-size: 15px; }
     .modal-body2 > .form-actions2 .form-meta2 { flex-basis: 100%; font-size: 11px; }
   }
+  /* 공유 보기(?view=share, 읽기 전용) — 편집·선택 버튼은 숨김(서버도 저장 요청을 거절) */
+  .share-badge2 { display: inline-block; margin-left: 12px; vertical-align: middle; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: #fff; background: #2b2b30; border-radius: 999px; padding: 4px 12px; }
+  .share-mode2 .teamcal-insight-edit2, .share-mode2 .issue-edit-btn2, .share-mode2 .insight-actions2, .share-mode2 .insight-reset-btn2, .share-mode2 .new-show2 { display: none !important; }
+  .share-mode2 .strat-card2.ro2 { cursor: default; }
+  .share-mode2 .strat-card2.ro2:hover { box-shadow: none; }
+  #pwGate .pw-share-link2 { color: var(--accent, #2563eb); font-weight: 700; text-decoration: underline; }
+  .share-mode2 footer.note2 { display: none; }
+  .adm-share-list2 { display: flex; flex-direction: column; gap: 2px; }
+  .adm-share-mod2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 6px 0; border-bottom: 1px dashed #e6e9ef; }
+  .adm-share-mod2 > .adm-field2:first-child { min-width: 220px; font-weight: 700; }
+  .adm-share-mod2 > .adm-field2:not(:first-child) { color: #4a4f5a; font-size: 13px; }
+  .adm-share-box2 { margin-top: 14px; padding: 14px 16px; border: 1px solid #e3e8f0; border-radius: 12px; background: #fafbfd; display: flex; flex-direction: column; gap: 10px; }
+  .adm-share-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .adm-share-row2 input[type=text], .adm-share-row2 input[type=password] { flex: 1 1 260px; min-width: 0; }
+  .adm-share-state2 { font-weight: 700; }
+  .adm-share-state2.on2 { color: #1f7a4d; } .adm-share-state2.off2 { color: #8a8a90; }
 </style>
 </head>
 <body class="locked">
@@ -1237,10 +1255,16 @@
   // 입력·저장하고, 서버가 이 페이지를 만들 때 표시용 설정만 심어준다(시트·캘린더 ID는 내려오지 않음).
   const PLATFORM_UI = <?!= uiConfigJson ?>;
   let CFG_YEAR = PLATFORM_UI.general.year; // 보고 있는 연도(상단 연도 선택). 운영 연도 전환은 관리자 모드 → 기준 정보
+  // 공유 보기(2026-12): ?view=share 링크 — 경영진·유관부서용 읽기 전용. 공유 비밀번호로만 입장하고, 관리자가 켠 모듈만 보임
+  // (꺼진 모듈의 데이터는 서버가 보내지 않음 — 여기 설정은 화면 배치용).
+  const SHARE_VIEW = <?!= shareView ? "true" : "false" ?>;
+  const APP_URL = <?!= JSON.stringify(appUrl || "") ?>;
+  const SHARE_CFG = SHARE_VIEW ? (PLATFORM_UI.share || {}) : null;
+  const SHARE_NOAMT = !!SHARE_VIEW && !SHARE_CFG.kpiAmount; // '달성률만' — 금액 대신 비율만 받음
 
   // 섹션 구성 — 설정의 순서대로 번호(01, 02…)를 매기고, 숨긴 섹션은 번호에서 빠짐.
   const SECTION_SLOT = { kpi: "kpiSlot", strategy: "strategySlot", newdeals: "newDealsSlot", agenda: "agendaSlot", bizcal: "calSlot", trend: "trendSlot", teamcal: "teamCalSlot" };
-  const VISIBLE_SECTIONS = PLATFORM_UI.sections.filter(sec => sec.visible);
+  const VISIBLE_SECTIONS = PLATFORM_UI.sections.filter(sec => (SHARE_VIEW ? !!SHARE_CFG[sec.key] : sec.visible));
   function secVisible(key) { return VISIBLE_SECTIONS.some(sec => sec.key === key); }
   function secNum(key) { return String(VISIBLE_SECTIONS.findIndex(sec => sec.key === key) + 1).padStart(2, "0"); }
   function secTitle(key) {
@@ -1265,7 +1289,7 @@
         frag.appendChild(node(key));
       }
     }
-    PLATFORM_UI.sections.filter(sec => !sec.visible).forEach(sec => {
+    PLATFORM_UI.sections.filter(sec => !VISIBLE_SECTIONS.includes(sec)).forEach(sec => {
       const n = node(sec.key);
       n.style.display = "none";
       frag.appendChild(n);
@@ -1306,8 +1330,9 @@
   function fmtAch(n) { return (n === null || n === undefined || isNaN(n)) ? "0.0" : n.toFixed(1); }
 
   // ---- 비밀번호 게이트 + 데이터 레이어 ----
-  function storedPw() { try { return sessionStorage.getItem("dashPw") || ""; } catch { return ""; } }
-  function setStoredPw(pw) { try { sessionStorage.setItem("dashPw", pw); } catch {} }
+  const PW_KEY = SHARE_VIEW ? "sharePw" : "dashPw"; // 공유 보기는 팀 비밀번호와 따로 보관
+  function storedPw() { try { return sessionStorage.getItem(PW_KEY) || ""; } catch { return ""; } }
+  function setStoredPw(pw) { try { sessionStorage.setItem(PW_KEY, pw); } catch {} }
 
 
   // ============================================================
@@ -1666,7 +1691,7 @@
     });
     const gBtn = elText("button", "agenda-chip2 strat-guide-btn2" + (strategyGuideOpen ? " active2" : ""), strategyGuideOpen ? "집계 기준 가이드 ▴" : "집계 기준 가이드 ▾"); gBtn.type = "button";
     gBtn.addEventListener("click", () => { strategyGuideOpen = !strategyGuideOpen; renderStrategy(slot, card, body, deals, logs); });
-    chips.prepend(gBtn);
+    if (!SHARE_VIEW) chips.prepend(gBtn); // 공유 보기: 평가 기준 원문·건별 상세는 보이지 않음
     const oldHead = card.querySelector(".dashsec-head");
     const head = sectionHead(secNum("strategy"), secTitle("strategy"), false, null, chips);
     oldHead.replaceWith(head);
@@ -1712,8 +1737,9 @@
       if (r.excluded.length) meta.push(`제외 ${r.excluded.length}건`);
       if (!isGoalYear && year === sy - 1 && goal.prev !== "" && goal.prev != null) meta.push(`공식 전년 수준 ${goal.prev}건`);
       if (meta.length) box.appendChild(elText("div", "strat-meta2", meta.join(" · ")));
-      if (r.undecided.length) box.appendChild(elText("div", "strat-warn2", `${goal.toggle.label} 선택 필요 ${r.undecided.length}건`));
-      box.addEventListener("click", () => { strategyOpen = strategyOpen === goal.key ? null : goal.key; renderStrategy(slot, card, body, deals, logs); });
+      if (r.undecided.length && !SHARE_VIEW) box.appendChild(elText("div", "strat-warn2", `${goal.toggle.label} 선택 필요 ${r.undecided.length}건`));
+      if (SHARE_VIEW) { box.disabled = true; box.classList.add("ro2"); }
+      else box.addEventListener("click", () => { strategyOpen = strategyOpen === goal.key ? null : goal.key; renderStrategy(slot, card, body, deals, logs); });
       grid.appendChild(box);
       if (strategyOpen === goal.key) strategyDetail(detail, goal, r, year, reload);
     });
@@ -1821,15 +1847,18 @@
     const admin = isAdminMode();
     const all = rows.filter(inWeek).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const list = admin ? all : all.filter(r => r.newShow === "Y");
+    const masked = SHARE_VIEW ? (COLLAB.shareMasked || []).filter(inWeek) : []; // 공유 보기 대외비: 보고 진행 중 건은 건수만
     const krw = r => (typeof r.kpiKrw === "number" ? r.kpiKrw : 0);
     const sum = list.reduce((a, r) => a + krw(r), 0);
-    const byPart = p => list.filter(r => r.part === p).length;
+    const byPart = p => list.filter(r => r.part === p).length + masked.filter(r => r.part === p).length;
+    const showAmt = !SHARE_VIEW || SHARE_CFG.newdealsAmount;
     const head = el("div", "new-sum2");
-    head.appendChild(elText("b", null, `${isCurrentWeekKey(wk.key) ? "이번 주" : weekTitle(wk.key)} 신규 ${list.length}건`));
-    head.appendChild(elText("span", null, ` · 광고 ${byPart("광고")} · IP ${byPart("IP")} · 추산 금액 ${(sum / 1e8).toFixed(2)}억 · ${weekTitle(wk.key)}(${weekSpanText(wk.key, wk.year)}) 등록`));
+    head.appendChild(elText("b", null, `${isCurrentWeekKey(wk.key) ? "이번 주" : weekTitle(wk.key)} 신규 ${list.length + masked.length}건`));
+    head.appendChild(elText("span", null, ` · 광고 ${byPart("광고")} · IP ${byPart("IP")}` + (showAmt && !masked.length ? ` · 추산 금액 ${(sum / 1e8).toFixed(2)}억` : "") + ` · ${weekTitle(wk.key)}(${weekSpanText(wk.key, wk.year)}) 등록`));
+    if (masked.length) head.appendChild(elText("span", "form-hint2", ` — 보고 진행 중 ${masked.length}건은 건수만 표시(건별 비공개)`));
     if (admin) head.appendChild(elText("span", "form-hint2", ` — 관리자: 이 주 등록 ${all.length}건 중 [대시보드 표시]를 켠 건만 팀원에게 보입니다`));
     body.appendChild(head);
-    if (!list.length) { body.appendChild(elText("p", "state-msg2", admin ? "이 주에 새로 등록된 사업이 없습니다." : "이 주에 소개할 신규 사업이 아직 없습니다.")); return; }
+    if (!list.length) { body.appendChild(elText("p", "state-msg2", admin ? "이 주에 새로 등록된 사업이 없습니다." : masked.length ? "건별로 공개된 신규 사업은 없습니다." : "이 주에 소개할 신규 사업이 아직 없습니다.")); return; }
     const artistOf = r => (r.artist && r.artist !== r.group ? `${r.group} · ${r.artist}` : (r.group || r.artist || ""));
     const titleOf = r => { const box = el("div", null); box.appendChild(newBadge(r)); box.appendChild(elText("b", null, r.brand || "")); if (r.name) box.appendChild(elText("div", "report-sub2", r.name)); return box; };
     const money = r => (r.amount === "" || r.amount == null ? "—" : `${r.cur || ""} ${fmtNum(r.amount)}`.trim());
@@ -1845,9 +1874,9 @@
       });
       lab.append(cb, document.createTextNode(" 표시")); return lab;
     };
-    const cols = ["등록일", "진행 단계", "구분", "아티스트", "브랜드 · 사업명", "계약금액"].concat(admin ? ["대시보드"] : []);
+    const cols = ["등록일", "진행 단계", "구분", "아티스트", "브랜드 · 사업명"].concat(showAmt ? ["계약금액"] : [], admin ? ["대시보드"] : []);
     body.appendChild(reportTable(cols, list, r => {
-      return [String(r.createdAt).slice(5, 10).replace("-", "/"), stageBadge(r.stage), r.part, artistOf(r), titleOf(r), money(r)].concat(admin ? [showCell(r)] : []);
+      return [String(r.createdAt).slice(5, 10).replace("-", "/"), stageBadge(r.stage), r.part, artistOf(r), titleOf(r)].concat(showAmt ? [money(r)] : [], admin ? [showCell(r)] : []);
     }, () => loadNewDealsSection(slot)));
   }
 
@@ -1867,7 +1896,7 @@
     list.forEach(r => {
       const tr = el("tr", "clickable2");
       rowFn(r).forEach(cell => { const td = el("td", null); if (cell instanceof Node) td.appendChild(cell); else td.textContent = cell == null ? "" : String(cell); tr.appendChild(td); });
-      if (readOnly) tr.className = "";
+      if (readOnly || SHARE_VIEW) tr.className = "";
       else {
         tr.title = "누르면 사업 원장 입력 양식이 열립니다";
         tr.addEventListener("click", () => { if (!COLLAB.user) { openUserPicker(false); return; } openRecordForm("deals", r, () => (typeof slot === "function" ? slot() : null)); });
@@ -2272,7 +2301,7 @@
     const q = apiQueues[lane || "main"];
     const items = q.items; q.items = []; q.timer = null;
     const reqs = items.map(x => ({ section: x.section, params: x.params }));
-    withRetry(() => gsRun("apiBatch", storedPw(), JSON.stringify(reqs)).then(text => JSON.parse(text)), err => TRANSIENT_RE.test(err.message))
+    withRetry(() => gsRun(SHARE_VIEW ? "shareApi" : "apiBatch", storedPw(), JSON.stringify(reqs)).then(text => JSON.parse(text)), err => TRANSIENT_RE.test(err.message))
       .then(results => {
         items.forEach((x, i) => {
           const r = results[i];
@@ -2283,10 +2312,26 @@
       .catch(err => items.forEach(x => x.reject(err)));
   }
   function callBackendDirect(section, params) {
+    if (SHARE_VIEW) return shareCall(section, params);
     return withRetry(() => gsRun("api", section, storedPw(), JSON.stringify(params)).then(text => JSON.parse(text)), err => TRANSIENT_RE.test(err.message));
   }
   // 같은 Apps Script 프로젝트의 api()를 호출 — 응답 모양은 기존 JSON API와 동일.
+  // 공유 보기: 서버 shareApi(공유 비밀번호·켜진 모듈만)로 보냄. 꺼진 모듈은 아예 요청하지 않고 빈 값으로 처리
+  function shareCall(section, params) {
+    return withRetry(() => gsRun("shareApi", storedPw(), JSON.stringify([{ section, params: params || {} }])).then(text => JSON.parse(text)[0]), err => TRANSIENT_RE.test(err.message));
+  }
+  function shareStub(section) {
+    const c = SHARE_CFG;
+    if (section === "kpi" && !c.kpi) return { ok: true, byWeek: {} };
+    if (["agenda", "trend", "insight"].includes(section) && !c[section]) return { ok: true, byWeek: {} };
+    if (section === "teamCalendar" && !c.teamcal && !(c.bizcal && c.bizcalEvents)) return { ok: true, events: [] };
+    if (section === "bizEventOverrides" && !c.teamcal && !(c.bizcal && c.bizcalEvents)) return { ok: true, overrides: { include: [], exclude: [] } };
+    if (section === "upcomingSelection" && !c.teamcal) return { ok: true, selection: null };
+    if (!BATCH_SECTIONS.has(section)) return { ok: false, error: "forbidden", message: "공유 보기에서는 할 수 없습니다." };
+    return null;
+  }
   function callBackend(section, extraParams) {
+    if (SHARE_VIEW) { const stub = shareStub(section); if (stub) return Promise.resolve(stub); }
     const params = Object.assign({ viewYear: CFG_YEAR }, FRESH_ONCE ? { fresh: 1 } : {}, extraParams || {});
     if (!BATCH_SECTIONS.has(section)) return callBackendDirect(section, params); // 저장 요청은 묶지 않음(같은 값으로 덮어쓰는 저장이라 재시도해도 안전)
     const lane = SLOW_SECTIONS.has(section) ? "slow" : "main";
@@ -2323,20 +2368,23 @@
     inputEl.classList.remove("err-input2");
     setStoredPw(pw);
     try {
-      const data = await callBackend("kpi");
+      const data = SHARE_VIEW ? await shareCall("login") : await callBackend("kpi");
+      if (data.error === "share_only") { setStoredPw(""); showShareRedirect(errEl); return; }
       if (!data.ok && data.error !== "no_db") { // no_db = 비밀번호는 맞음(협업 DB만 아직 없음 → 관리자 모드에서 [플랫폼 시작하기])
         setStoredPw("");
         // 서버 오류(server_error 등)까지 "비밀번호 틀림"으로 오인하지 않도록 구분
         // (리디자인 버그 1번 수정).
         if (data.error === "unauthorized") {
           inputEl.classList.add("err-input2");
-          errEl.textContent = "비밀번호가 틀렸습니다.";
+          errEl.textContent = SHARE_VIEW ? "공유 보기 비밀번호가 틀렸습니다." : "비밀번호가 틀렸습니다.";
+        } else if (SHARE_VIEW && (data.error === "locked" || data.error === "share_off")) {
+          errEl.textContent = data.message;
         } else {
           errEl.textContent = "서버 오류: " + (data.message || data.error || "알 수 없는 오류");
         }
         return;
       }
-      cachedKpiData = data.ok ? data : null;
+      cachedKpiData = !SHARE_VIEW && data.ok ? data : null;
       document.body.classList.remove("locked");
       document.getElementById("pwGate").remove();
       boot();
@@ -3054,22 +3102,29 @@
     const arc = (a0, a1) => { const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1); return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`; };
     let svg = `<svg class="kg-svg2" viewBox="0 0 320 178" role="img" aria-label="전체 목표 달성률 게이지"><defs><pattern id="kgHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(160,205,255,0.72)"/><rect width="3.5" height="7" fill="rgba(160,205,255,0.95)"/></pattern></defs>`;
     svg += `<path class="kg-rest2" d="${arc(Math.PI, 2 * Math.PI)}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="${sw}"/>`;
-    if (f > 0) svg += `<path class="kg-fc2" d="${arc(ang(actual), ang(actual + f))}" fill="none" stroke="url(#kgHatch)" stroke-width="${sw}"><title>전망 ${fmtAmt(f)}억</title></path>`;
-    if (actual > 0) svg += `<path class="kg-win2" d="${arc(Math.PI, ang(actual))}" fill="none" stroke="#5aa9ff" stroke-width="${sw}"><title>확정 ${fmtAmt(actual)}억</title></path>`;
+    const amtT = v => (SHARE_NOAMT ? (goal ? fmtAch(v / goal * 100) + "%" : "") : fmtAmt(v) + "억"); // 달성률만 모드: 목표 대비 %
+    if (f > 0) svg += `<path class="kg-fc2" d="${arc(ang(actual), ang(actual + f))}" fill="none" stroke="url(#kgHatch)" stroke-width="${sw}"><title>전망 ${amtT(f)}</title></path>`;
+    if (actual > 0) svg += `<path class="kg-win2" d="${arc(Math.PI, ang(actual))}" fill="none" stroke="#5aa9ff" stroke-width="${sw}"><title>확정 ${amtT(actual)}</title></path>`;
     if (goal) {
       const a = ang(goal), [x0, y0] = pt(r - sw / 2 - 10, a), [x1, y1] = pt(r + sw / 2 + 6, a), [lx, ly] = pt(r + sw / 2 + 20, a);
       svg += `<line class="kg-needle2" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
-      svg += `<text x="${lx}" y="${ly}" fill="#fff" font-size="11" text-anchor="middle" dominant-baseline="middle">목표 ${fmtAmt(goal)}</text>`;
+      svg += `<text x="${lx}" y="${ly}" fill="#fff" font-size="11" text-anchor="middle" dominant-baseline="middle">${SHARE_NOAMT ? "목표" : "목표 " + fmtAmt(goal)}</text>`;
     }
     const ach = kpiPct(actual, goal);
     svg += `<text class="kg-pct2" x="${cx}" y="${cy - 26}" fill="#5aa9ff" font-size="38" font-weight="800" text-anchor="middle">${ach != null ? fmtAch(ach) + "%" : "–"}</text>`;
     svg += `<text x="${cx}" y="${cy - 4}" fill="#b9b9bc" font-size="12" text-anchor="middle">확정 달성률</text>`;
-    svg += `<text x="${cx - r}" y="${cy + 18}" fill="#8a8a90" font-size="10.5" text-anchor="middle">0</text><text x="${cx + r}" y="${cy + 18}" fill="#8a8a90" font-size="10.5" text-anchor="middle">${fmtAmt(max)}</text></svg>`;
+    svg += `<text x="${cx - r}" y="${cy + 18}" fill="#8a8a90" font-size="10.5" text-anchor="middle">0</text><text x="${cx + r}" y="${cy + 18}" fill="#8a8a90" font-size="10.5" text-anchor="middle">${SHARE_NOAMT ? (goal ? fmtAch(max / goal * 100) + "%" : "") : fmtAmt(max)}</text></svg>`;
     const box = el("div", "kg-box2");
-    const h = el("div", "kg-head2"); h.appendChild(elText("b", null, "전체")); h.appendChild(elText("span", "kb-goal2", goal != null ? `목표 ${fmtAmt(goal)}억` : "목표 미설정")); box.appendChild(h);
+    const h = el("div", "kg-head2"); h.appendChild(elText("b", null, "전체")); h.appendChild(elText("span", "kb-goal2", goal != null ? (SHARE_NOAMT ? "연간 목표 대비" : `목표 ${fmtAmt(goal)}억`) : "목표 미설정")); box.appendChild(h);
     const g = el("div", "kg-wrap2"); g.innerHTML = svg; box.appendChild(g);
     const nums = el("div", "kb-nums2 kg-nums2");
     const add = (cls, k, v) => { const sp = el("span", cls); sp.appendChild(elText("em", null, k)); sp.appendChild(elText("b", null, v)); nums.appendChild(sp); };
+    if (SHARE_NOAMT) { // 금액 비공개: 목표 대비 비율만
+      if (fcAmt != null && goal) { add("n-fc2", "전망", `+${fmtAch(f / goal * 100)}%p`); add("n-sum2", "확정+전망", `${fmtAch((actual + f) / goal * 100)}%`); }
+      if (goal) { const rest = goal - actual - f; add(rest > 0 ? "n-rest2" : "n-over2", rest > 0 ? "남은 KPI" : "초과 달성", `${rest > 0 ? "" : "+"}${fmtAch(Math.abs(rest) / goal * 100)}%`); }
+      box.appendChild(nums);
+      return box;
+    }
     add("n-win2", "확정", `${fmtAmt(actual)}억`);
     if (fcAmt != null) { add("n-fc2", "전망", `${fmtAmt(f)}억`); const a2 = kpiPct(actual + f, goal); add("n-sum2", "확정+전망", `${fmtAmt(actual + f)}억` + (a2 != null ? ` (${fmtAch(a2)}%)` : "")); }
     if (goal != null) { const rest = goal - actual - f; add(rest > 0 ? "n-rest2" : "n-over2", rest > 0 ? "남은 KPI" : (fcAmt != null ? "초과 달성 전망" : "초과 달성"), rest > 0 ? `${fmtAmt(rest)}억` : `+${fmtAmt(-rest)}억`); }
@@ -3079,13 +3134,19 @@
   // 파트: KPI 타일(스파크라인 없음)
   function kpiTile(name, goal, actual, fcAmt) {
     const t = el("div", "kt-tile2"); t.dataset.part = name;
-    t.appendChild(elText("div", "kt-h2", `${name} · ` + (goal != null ? `목표 ${fmtAmt(goal)}억` : "목표 미설정")));
+    t.appendChild(elText("div", "kt-h2", `${name} · ` + (goal != null ? (SHARE_NOAMT ? "목표 대비" : `목표 ${fmtAmt(goal)}억`) : "목표 미설정")));
     const ach = kpiPct(actual, goal);
     const big = el("div", "kt-big2"); big.appendChild(document.createTextNode(ach != null ? fmtAch(ach) : "–")); if (ach != null) big.appendChild(elText("small", null, "%")); t.appendChild(big);
     t.appendChild(elText("div", "kt-sub2", "확정 달성률"));
     const f = fcAmt == null ? 0 : fcAmt;
     const row = el("div", "kt-amt2");
     const add = (cls, k, v) => { const sp = el("span", cls); sp.appendChild(elText("em", null, k)); sp.appendChild(elText("b", null, v)); row.appendChild(sp); };
+    if (SHARE_NOAMT) {
+      if (fcAmt != null && goal) add("n-fc2", "확정+전망", `${fmtAch((actual + f) / goal * 100)}%`);
+      t.appendChild(row);
+      if (goal) { const rest = goal - actual - f; t.appendChild(elText("div", "kt-sig2 " + (rest <= 0 ? "ok2" : "ng2"), rest <= 0 ? "▲ 전망 포함 목표 달성" : `▼ 전망 포함 목표의 ${fmtAch(rest / goal * 100)}% 부족`)); }
+      return t;
+    }
     add("n-win2", "확정", `${fmtAmt(actual)}억`);
     if (fcAmt != null) add("n-fc2", "전망", `${fmtAmt(f)}억`);
     t.appendChild(row);
@@ -3105,7 +3166,7 @@
     else big.appendChild(document.createTextNode("–"));
     t.appendChild(big);
     t.appendChild(elText("div", "kt-sub2", "누적 확정 실적 증가율"));
-    if (cur && prev) t.appendChild(elText("div", "kt-amt2 kt-flow2", `${prev.month} ${fmtAmt(prev.actual)}억 → ${cur.month} ${fmtAmt(cur.actual)}억`));
+    if (cur && prev) t.appendChild(elText("div", "kt-amt2 kt-flow2", SHARE_NOAMT ? `${prev.month} → ${cur.month} 누적 확정` : `${prev.month} ${fmtAmt(prev.actual)}억 → ${cur.month} ${fmtAmt(cur.actual)}억`));
     else t.appendChild(elText("div", "kt-amt2 kt-flow2", cur ? "전월 기록이 쌓이면 증가율이 표시됩니다." : "월별 기록이 아직 없습니다."));
     return t;
   }
@@ -3115,7 +3176,7 @@
     const lines = kpiLines(key, status);
     const cap = el("div", "kb-cap2");
     cap.appendChild(elText("span", "basis-chip2 " + (basis === "STRETCH" ? "s2" : "b2"), basis));
-    cap.appendChild(elText("span", null, `${CFG_YEAR}년 목표 기준 · 단위 억원`));
+    cap.appendChild(elText("span", null, SHARE_NOAMT ? `${CFG_YEAR}년 목표 대비 달성률 (금액 비공개)` : `${CFG_YEAR}년 목표 기준 · 단위 억원`));
     box.appendChild(cap);
     const wrap = el("div", "kb-wrap2");
     const tot = lines[0];
@@ -3222,6 +3283,11 @@
     }
     const parts = Array.isArray(status.parts) ? status.parts : [];
     const headerOpts = { onCopy: btn => openKpiCopyMenu(key, status, btn), onToggle: toggleKpiDetail, onBasis: b => { KPI_BASIS = b; loadKpiForWeek(key); }, onGuide: () => { KPI_GUIDE_OPEN = !KPI_GUIDE_OPEN; loadKpiForWeek(key); } };
+    if (SHARE_VIEW) { // 공유 보기: 관리자가 켠 기능만(달성률만 모드에서는 금액이 필요한 복사·상세 제외)
+      if (!SHARE_CFG.kpiCopy || SHARE_NOAMT) delete headerOpts.onCopy;
+      if (!SHARE_CFG.kpiDetail || SHARE_NOAMT) { delete headerOpts.onToggle; kpiDetailView = false; }
+      if (!SHARE_CFG.kpiGuide) { delete headerOpts.onGuide; KPI_GUIDE_OPEN = false; }
+    }
     const card = kpiHeader(label, headerOpts);
     if (KPI_GUIDE_OPEN) card.appendChild(kpiGuidePanel());
     if (kpiDetailView) card.appendChild(kpiDetailBody(key, status));
@@ -3410,7 +3476,8 @@
   // 계약 알림 시점(N개월 전) — 관리자 설정. 가장 임박한 시점은 적색, 나머지는 황색 카드.
   const CONTRACT_ALERT_MONTHS = PLATFORM_UI.bizCal.alertMonths;
   const CONTRACT_ALERT_TEXT = CONTRACT_ALERT_MONTHS.map(n => n + "개월 전").join("·");
-  function contractAlertCls(n) { return n === Math.min(...CONTRACT_ALERT_MONTHS) ? "m12" : "m32"; }
+  // 가장 임박한 시점 = 적색, 6개월 이상 전 = 검정·회색(사전 준비), 그 사이 = 황색
+  function contractAlertCls(n) { return n === Math.min(...CONTRACT_ALERT_MONTHS) ? "m12" : n >= 6 ? "m62" : "m32"; }
 
   function isDateInMonth(d, year, month) {
     return !!d && d.year === year && d.month === month;
@@ -3531,6 +3598,7 @@
 
   // ctx: { editing, onToggleEdit, onSaved } — 편집 상태는 loadCalSection이 달별 화면과 함께 관리.
   function renderBizGroup(bizState, year, month, ctx) {
+    if (SHARE_VIEW && !SHARE_CFG.bizcalEvents) return document.createDocumentFragment(); // 공유 보기: 계약 알림만
     if (!bizState) return issueGroup("사업", [], "구글 캘린더 사업 일정 불러오는 중…");
     if (bizState.error) return issueGroup("사업", [], "구글 캘린더 사업 일정을 불러오지 못했습니다: " + bizState.error);
     const monthEvents = eventsInMonth(bizState.events, year, month);
@@ -4596,6 +4664,7 @@
 
   let collabStarted = false;
   function boot() {
+    if (SHARE_VIEW) setupShareShell();
     renderAllPlaceholders();
     loadAll();
     if (!collabStarted) { collabStarted = true; initCollab(); }
@@ -4610,14 +4679,25 @@
   // 필요가 없으므로, 검증하는 동안에는 "다시 접속하셨습니다" 안내 카드를 대신 보여준다
   // (게이트보다 z-index가 높아 그 위를 덮음). 검증 실패 시에만 안내를 걷어 원래 비번
   // 입력 화면으로 되돌아간다.
+  // 팀 링크에 공유 보기 비밀번호를 넣은 경우: 공유 보기 링크로 안내(팀 화면은 열지 않음)
+  function showShareRedirect(errEl) {
+    errEl.textContent = "공유 보기 비밀번호입니다. 공유 보기 화면에서 다시 입력해 주십시오. ";
+    const a = elText("a", "pw-share-link2", "공유 보기로 이동 →");
+    a.href = (APP_URL || "") + "?view=share"; a.target = "_top"; a.rel = "noopener";
+    errEl.appendChild(a);
+  }
+  if (SHARE_VIEW) { // 입장 화면 문구
+    const sub = document.querySelector("#pwGate .pw-sub2"); if (sub) sub.textContent = "공유 보기 비밀번호를 입력하십시오 (읽기 전용)";
+    const kick = document.querySelector("#pwGate .pw-kicker2"); if (kick) kick.textContent += " · 공유 보기";
+  }
   (async function initGate() {
     if (storedPw()) {
       const notice = document.getElementById("autoLoginOverlay");
       notice.classList.remove("hide2");
       try {
-        const data = await callBackend("kpi");
+        const data = SHARE_VIEW ? await shareCall("meta") : await callBackend("kpi");
         if (data.ok || data.error === "no_db") {
-          cachedKpiData = data.ok ? data : null;
+          cachedKpiData = !SHARE_VIEW && data.ok ? data : null;
           document.body.classList.remove("locked");
           document.getElementById("pwGate").remove();
           notice.remove();
@@ -4636,9 +4716,9 @@
   // 사업 캘린더(계약 알림)·인사이트에 그대로 반영된다(서버가 화면이 원래 받던 모양으로 계산해 줌).
   // ============================================================
   const COLLAB = { meta: null, user: "", view: "dashboard", rows: {}, dashDirty: false, filters: {}, adminPw: "" };
-  function isAdminMode() { return !!COLLAB.adminPw; }
+  function isAdminMode() { return !SHARE_VIEW && !!COLLAB.adminPw; }
   // 탭별 수정 권한: KPI 목표·환율·팀원은 관리자 모드에서만
-  function canEdit(table) { const d = tableDef(table); return d.editable && (!d.adminOnly || isAdminMode()); }
+  function canEdit(table) { if (SHARE_VIEW) return false; const d = tableDef(table); return d.editable && (!d.adminOnly || isAdminMode()); }
   const DATA_VIEWS = [
     { key: "deals", title: "사업 원장", tables: ["deals"], desc: "광고·IP 사업을 제안부터 확정·불발까지 한 줄로 관리합니다. 관리자가 실적 인정 기준(고정환율/실입금액/확정 금액)을 고르고 [실적 반영]을 켜야 그 연도 KPI 실적에 집계됩니다. 계약 종료일은 사업 캘린더 알림에 반영됩니다." },
     { key: "kpi", title: "KPI 목표·환율", tables: ["kpiGoals", "fx", "snapshots"], desc: "KPI 목표(Stretch/Base)와 KPI 고정환율 — 관리자 모드에서 입력합니다. KPI 금액은 계약금액 × KPI 고정환율로 자동 추산됩니다. 주간기록은 매주 자동 저장됩니다." },
@@ -4750,6 +4830,13 @@
     return callDbRaw(action, payload);
   }
   async function callDbRaw(action, payload) {
+    if (SHARE_VIEW) { // 공유 보기: 읽기 3종만 서버 shareApi로(나머지는 요청하지 않음)
+      const sec = action === "meta" ? "meta" : action === "list" && payload && ["deals", "strategyLog"].includes(payload.table) ? payload.table : null;
+      if (!sec) return { ok: false, error: "forbidden", message: "공유 보기에서는 할 수 없습니다." };
+      const r = await shareCall(sec);
+      if (sec === "deals" && r && r.ok) COLLAB.shareMasked = r.masked || [];
+      return r;
+    }
     const body = JSON.stringify(Object.assign({}, payload || {}, COLLAB.adminPw ? { adminPw: COLLAB.adminPw } : {}));
     const canRetry = err => (DB_READ_ACTIONS.has(action) ? TRANSIENT_RE : PRE_EXEC_RE).test(err.message);
     const res = await withRetry(() => gsRun("dbApi", action, storedPw(), COLLAB.user, body).then(text => JSON.parse(text)), canRetry);
@@ -5046,7 +5133,19 @@
     renderDataView(key);
   }
 
+  // 공유 보기 머리: 탭·이름·관리자 칩 없이 '공유 보기 · 읽기 전용' 표시만
+  function setupShareShell() {
+    if (document.body.classList.contains("share-mode2")) return;
+    document.body.classList.add("share-mode2");
+    const h = document.querySelector(".dash-header2 h1");
+    if (h) h.appendChild(elText("span", "share-badge2", "공유 보기 · 읽기 전용"));
+    if (!SHARE_CFG.insight) { const ins = document.getElementById("insightSlot"); if (ins) ins.style.display = "none"; }
+  }
   async function initCollab() {
+    if (SHARE_VIEW) { // 공유 보기: 기준 정보만(팀원 명단·이름 선택·관리자 모드 없음)
+      try { const meta = await callDb("meta"); COLLAB.meta = meta.ok ? meta : { ready: false, error: meta.message || meta.error }; } catch (err) { COLLAB.meta = { ready: false, error: err.message }; }
+      return;
+    }
     setupCollabShell();
     try {
       const meta = await callDb("meta");
@@ -5110,6 +5209,7 @@
     return box;
   }
   function openUserPicker(closable) {
+    if (SHARE_VIEW) return;
     const members = (COLLAB.meta && COLLAB.meta.members) || [];
     const m = openModal("이름 · 작성 주차 선택", closable, members.length > 12);
     m.body.appendChild(writeWeekPicker());
@@ -5339,7 +5439,7 @@
       { path: "sources.dbSheet", label: "협업 DB 시트", id: true, advanced: true, help: "무엇: 모든 입력 데이터(사업 원장·KPI·AGENDA·트렌드·변경 이력)가 저장되는 구글 시트\n[플랫폼 시작하기]로 자동 생성·연결됩니다.\n주의: 다른 시트로 바꾸면 그 시트의 데이터를 보게 됩니다. 평소에는 바꾸지 마십시오." },
     ] },
     { id: "screen", title: "③ 대시보드 화면", desc: "섹션 순서·표시 여부와 알림 기준을 정합니다.", sections: true, fields: [
-      { path: "bizCal.alertMonths", label: "계약 종료 알림 시점(개월 전)", list: "num", help: "무엇: 계약 종료일 몇 개월 전부터 '사업 캘린더'에 알림을 띄울지\n예: 3, 1  → 3개월 전(황색)·1개월 전(적색)\n영향: 사업 캘린더의 알림 카드(최대 4개)" },
+      { path: "bizCal.alertMonths", label: "계약 종료 알림 시점(개월 전)", list: "num", help: "무엇: 계약 종료일 몇 개월 전부터 '사업 캘린더'에 알림을 띄울지\n예: 6, 3, 1  → 6개월 전(검정·회색)·3개월 전(황색)·1개월 전(적색)\n영향: 사업 캘린더의 알림 카드(최대 4개)" },
       { path: "bizCal.keywords", label: "사업 일정 키워드", list: "text", help: "무엇: 팀 캘린더 일정 제목에 이 단어가 있으면 '사업 일정'으로 분류\n예: 촬영, 행사, 업로드, SNS\n영향: 사업 캘린더에 표시되는 일정(띄어쓰기·대소문자 무시)" },
       { path: "bizCal.useMark", label: "표시 기호로도 분류", check: true, help: "무엇: 일정 제목에 아래 기호가 있으면 사업 일정으로 분류할지\n예: 제목 '◈ OPPO 촬영'\n영향: 사업 캘린더에 표시되는 일정" },
       { path: "bizCal.mark", label: "사업 일정 표시 기호", help: "무엇: 위 '표시 기호로도 분류'에 쓰는 기호(최대 3자)\n예: ◈" },
@@ -5347,6 +5447,24 @@
       { path: "teamCal.upcomingDays", label: "'차주엔~' 미리보기 기간(일)", num: true, help: "무엇: 오늘부터 며칠 뒤 일정까지 배지에 보여줄지(1~31)\n예: 10" },
     ] },
   ];
+  // ⑦ 공유 보기: 경영진·유관부서용 읽기 전용 화면에 보여줄 모듈(꺼진 모듈의 데이터는 서버가 보내지 않음)
+  const SHARE_GROUP = { id: "share", title: "⑦ 공유 보기 (경영진·유관부서)", desc: "별도 링크(?view=share)와 공유 비밀번호로 들어오는 읽기 전용 화면입니다. 켠 항목만 보이며, 사업 원장·분석·입력·관리 화면은 항상 막혀 있습니다. 위쪽 [저장]으로 저장합니다.", fields: [
+    { path: "share.kpi", label: "KPI 현황 (게이지·타일)", check: true, help: "무엇: 전체 목표 달성률 게이지와 광고·IP·전월 대비 타일\n영향: 끄면 KPI 데이터 자체를 보내지 않음\nSTRETCH 목표는 항상 제외(BASE 기준만)" },
+    { path: "share.kpiAmount", sub: true, label: "금액 표시 (끄면 달성률만)", check: true, help: "무엇: 목표·확정·전망 금액(억원) 표시 여부\n끄면: 금액 없이 목표 대비 %만 표시 — 서버도 실제 금액 대신 비율만 보냄\n금액을 끄면 집계표 복사·상세보기도 함께 꺼짐" },
+    { path: "share.kpiGuide", sub: true, label: "집계 기준 가이드", check: true, help: "무엇: KPI 집계 기준(인정 금액·집계 시점) 안내 버튼" },
+    { path: "share.kpiDetail", sub: true, label: "상세보기 (아티스트별)", check: true, help: "무엇: 아티스트별 목표·달성도와 상·하반기 표\n영향: 끄면 아티스트별 데이터를 보내지 않음" },
+    { path: "share.kpiCopy", sub: true, label: "집계표 복사", check: true, help: "무엇: KPI 집계표(BASE)를 메일·엑셀로 복사하는 버튼" },
+    { path: "share.strategy", label: "전략목표 현황", check: true, help: "무엇: 전략목표별 건수·달성률·등급 카드\n건별 목록·평가 기준 원문·담당자는 보이지 않음(건수 계산에 필요한 칸만 보냄)" },
+    { path: "share.newdeals", label: "이번 주 신규 사업", check: true, help: "무엇: 관리자가 [대시보드 표시]를 켠 신규 사업 목록\n영향: 담당자·메모 등은 보내지 않음" },
+    { path: "share.newdealsAmount", sub: true, label: "건별 계약금액 표시", check: true, help: "무엇: 신규 사업 목록의 계약금액·추산 금액\n끄면: 금액 칸을 보내지 않음" },
+    { path: "share.hidePending", sub: true, label: "대외비: 보고 진행 중 건은 건수만", check: true, help: "무엇: 아직 확정되지 않은(보고 진행 중) 신규 사업은 브랜드·사업명을 보내지 않고 건수만 표시\n권장: 켬" },
+    { path: "share.bizcal", label: "사업 캘린더 (계약 알림)", check: true, help: "무엇: 계약 종료 6·3·1개월 전 알림 카드" },
+    { path: "share.bizcalEvents", sub: true, label: "사업 일정 포함", check: true, help: "무엇: 팀 캘린더 중 사업 일정(키워드·직접 선택)만 함께 표시\n영향: 켜도 팀 일정 전체는 보내지 않음" },
+    { path: "share.insight", label: "인사이트", check: true, help: "무엇: 상단 AI 인사이트 문구" },
+    { path: "share.trend", label: "트렌드 리포트", check: true, help: "무엇: 주차별 트렌드 리포트" },
+    { path: "share.agenda", label: "팀 AGENDA", check: true, help: "무엇: WINS·SHARE·CHALLENGE\n권장: 끔(팀 내부 논의)" },
+    { path: "share.teamcal", label: "팀 일정 캘린더", check: true, help: "무엇: 팀 구글 캘린더 전체 일정\n권장: 끔(개인 일정 포함 가능)" },
+  ] };
   const ADMIN_SECTION_LABEL = { kpi: "KPI 현황", strategy: "전략목표 현황", newdeals: "이번 주 신규 사업", agenda: "팀 AGENDA", bizcal: "사업 캘린더", trend: "트렌드 리포트", teamcal: "팀 일정 캘린더" };
   function getPath2(o, path) { return path.split(".").reduce((x, k) => (x == null ? x : x[k]), o); }
   function setPath2(o, path, v) { const ks = path.split("."); let x = o; ks.slice(0, -1).forEach(k => { x = x[k] = x[k] || {}; }); x[ks[ks.length - 1]] = v; }
@@ -5449,7 +5567,10 @@
       const grid = el("div", "adm-grid2");
       const adv = el("details", "adm-adv2"); adv.appendChild(elText("summary", null, "고급 (평소에는 바꾸지 않음)"));
       const advGrid = el("div", "adm-grid2"); adv.appendChild(advGrid);
-      g.fields.forEach(f => (f.advanced ? advGrid : grid).appendChild(fieldRow(f)));
+      if (g.id === "share") { // 모듈 한 줄 = 모듈 켜기 + 그 모듈의 세부 옵션
+        grid.className = "adm-share-list2"; let row = null;
+        g.fields.forEach(f => { if (!f.sub || !row) { row = el("div", "adm-share-mod2"); grid.appendChild(row); } row.appendChild(fieldRow(f)); });
+      } else g.fields.forEach(f => (f.advanced ? advGrid : grid).appendChild(fieldRow(f)));
       if (g.sections) sec.appendChild(sectionsTable());
       sec.appendChild(grid);
       if (g.id === "data") {
@@ -5470,7 +5591,47 @@
         sec.append(trow, res);
         sec.appendChild(adv);
       } else if (adv.querySelector(".adm-field2")) sec.appendChild(adv);
+      if (g.id === "share") sec.appendChild(shareBox());
       return sec;
+    };
+    // 공유 보기 링크·비밀번호 — 비밀번호를 정하면 켜지고, 바꾸면 기존 비밀번호로는 즉시 못 들어옴
+    const shareBox = () => {
+      const box = el("div", "adm-share-box2");
+      const state = elText("span", "adm-share-state2 " + (PLATFORM_UI.shareEnabled ? "on2" : "off2"), PLATFORM_UI.shareEnabled ? "● 사용 중" : "○ 꺼짐 (공유 비밀번호 미설정)");
+      const r0 = el("div", "adm-share-row2"); r0.append(elText("b", null, "상태"), state); box.appendChild(r0);
+      const link = (APP_URL || "") + "?view=share";
+      const r1 = el("div", "adm-share-row2");
+      const li = document.createElement("input"); li.type = "text"; li.readOnly = true; li.value = link;
+      const cp = elText("button", "btn-line2", "링크 복사"); cp.type = "button";
+      const cpm = elText("span", "form-hint2", "");
+      cp.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(link); } catch (e) { li.select(); try { document.execCommand("copy"); } catch (e2) {} }
+        cpm.textContent = "복사했습니다 — 비밀번호는 링크와 따로 전달하십시오.";
+      });
+      r1.append(elText("b", null, "공유 링크"), li, cp, cpm); box.appendChild(r1);
+      const r2 = el("div", "adm-share-row2");
+      const pi = document.createElement("input"); pi.type = "password"; pi.autocomplete = "new-password"; pi.placeholder = "새 공유 비밀번호(4자 이상, 팀·관리자 비밀번호와 다르게)";
+      const sb = elText("button", "btn-line2", "공유 비밀번호 설정·변경"); sb.type = "button";
+      const off = elText("button", "btn-line2", "공유 끄기"); off.type = "button";
+      const msg = elText("span", "form-hint2", "");
+      const setState = on => { state.className = "adm-share-state2 " + (on ? "on2" : "off2"); state.textContent = on ? "● 사용 중" : "○ 꺼짐 (공유 비밀번호 미설정)"; PLATFORM_UI.shareEnabled = on; };
+      sb.addEventListener("click", async () => {
+        if (pi.value.trim().length < 4) { msg.textContent = "4자 이상 입력하십시오."; return; }
+        if (!confirm("공유 비밀번호를 설정하시겠습니까? 이전 공유 비밀번호로는 즉시 들어올 수 없습니다.")) return;
+        const r = await callAdmin("passwords", { share: pi.value });
+        if (!r.ok) { msg.textContent = "실패: " + (r.message || r.error); return; }
+        pi.value = ""; setState(true); msg.textContent = "설정했습니다. 링크와 비밀번호를 따로 전달하십시오.";
+      });
+      off.addEventListener("click", async () => {
+        if (!confirm("공유 보기를 끄시겠습니까? 공유 비밀번호가 지워져 공유 링크로는 아무도 들어올 수 없습니다.")) return;
+        const r = await callAdmin("passwords", { clearShare: true });
+        if (!r.ok) { msg.textContent = "실패: " + (r.message || r.error); return; }
+        setState(false); msg.textContent = "공유 보기를 껐습니다.";
+      });
+      r2.append(elText("b", null, "공유 비밀번호"), pi, sb, off); box.appendChild(r2);
+      box.appendChild(msg);
+      box.appendChild(elText("p", "form-hint2", "접속 기록: 공유 보기로 들어올 때마다 관리 > 변경 이력에 '공유 보기 · 접속'으로 남습니다. 10번 연속 틀리면 공유 보기만 10분 잠깁니다(팀원 접속에는 영향 없음)."));
+      return box;
     };
     const security = () => {
       const sec = el("section", "adm-group2"); sec.id = "adm-security";
@@ -5598,7 +5759,7 @@
     const historyBox = el("section", "adm-group2"); historyBox.id = "adm-history";
     const drawHistory = () => {
       historyBox.innerHTML = "";
-      const h = el("h3", null); h.append(document.createTextNode("⑦ 변경 이력 "), helpTip("무엇: 설정을 저장할 때마다 그 시점 설정 전체가 기록됨(최근 20건)\n[되돌리기]: 그 시점 설정으로 즉시 복원(현재 설정도 이력에 남음)\n[기본값으로 복원]: 처음 설정으로(데이터 연결 주소도 초기화되니 주의)"));
+      const h = el("h3", null); h.append(document.createTextNode("⑧ 변경 이력 "), helpTip("무엇: 설정을 저장할 때마다 그 시점 설정 전체가 기록됨(최근 20건)\n[되돌리기]: 그 시점 설정으로 즉시 복원(현재 설정도 이력에 남음)\n[기본값으로 복원]: 처음 설정으로(데이터 연결 주소도 초기화되니 주의)"));
       historyBox.appendChild(h);
       if (!st.history.length) historyBox.appendChild(elText("p", "form-hint2", "아직 저장 이력이 없습니다."));
       st.history.forEach((x, i) => {
@@ -5653,6 +5814,7 @@
       body.appendChild(stageBox); drawStages();
       body.appendChild(dupBox); drawDupRules();
       body.appendChild(security());
+      body.appendChild(group(SHARE_GROUP));
       body.appendChild(historyBox); drawHistory();
     };
     save.addEventListener("click", async () => {
@@ -6967,6 +7129,7 @@
   const COPY_SKIP = ["id", "createdAt", "updatedAt", "updatedBy", "approval", "approvedBy", "approvedAt", "stageDate", "decidedDate", "reason",
     "paidKrw", "paidDate", "kpiFixedKrw", "kpiBasis", "kpiCounted", "dupCheck", "newShow", "source", "nextAction", "shortDate", "newPartner", "addonCount", "stratFlags"];
   function openRecordForm(table, record, onDone, opts) {
+    if (SHARE_VIEW) return; // 공유 보기는 읽기 전용
     const def = tableDef(table);
     const copyFrom = opts && opts.copyFrom ? opts.copyFrom : null;
     const isNew = !record;
