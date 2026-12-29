@@ -314,12 +314,14 @@
   .issue-card2 { min-width: 0; padding: 10px 12px; border: 1px solid var(--hairline); border-left: 4px solid var(--accent); background: rgba(89,128,166,0.06); }
   .issue-card2.contract2.m12 { border-left-color: var(--bad); background: rgba(162,69,60,0.06); }
   .issue-card2.contract2.m32 { border-left-color: var(--warn); background: rgba(138,100,32,0.06); }
+  .issue-card2.contract2.m62 { border-left-color: #1f1f23; background: rgba(60,60,66,0.07); }
   .issue-card2.past2 { opacity: 0.5; }
   .issue-top2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
   .issue-date2 { font-family: 'Barlow Condensed', 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
   .issue-badge2 { font-size: 10px; font-weight: 700; padding: 1px 6px; color: #fff; background: var(--accent); white-space: nowrap; }
   .contract2.m12 .issue-badge2 { background: var(--bad); }
   .contract2.m32 .issue-badge2 { background: var(--warn); }
+  .contract2.m62 .issue-badge2 { background: #2b2b30; }
   .issue-title2 { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
   .issue-meta2 { margin: 4px 0 0; font-size: 11px; color: var(--soft); }
   .issue-hint2 { margin: 8px 0 0; font-size: 11px; color: var(--faint); }
@@ -3410,7 +3412,8 @@
   // 계약 알림 시점(N개월 전) — 관리자 설정. 가장 임박한 시점은 적색, 나머지는 황색 카드.
   const CONTRACT_ALERT_MONTHS = PLATFORM_UI.bizCal.alertMonths;
   const CONTRACT_ALERT_TEXT = CONTRACT_ALERT_MONTHS.map(n => n + "개월 전").join("·");
-  function contractAlertCls(n) { return n === Math.min(...CONTRACT_ALERT_MONTHS) ? "m12" : "m32"; }
+  // 가장 임박한 시점 = 적색, 6개월 이상 전 = 검정·회색(사전 준비), 그 사이 = 황색
+  function contractAlertCls(n) { return n === Math.min(...CONTRACT_ALERT_MONTHS) ? "m12" : n >= 6 ? "m62" : "m32"; }
 
   function isDateInMonth(d, year, month) {
     return !!d && d.year === year && d.month === month;
@@ -5339,7 +5342,7 @@
       { path: "sources.dbSheet", label: "협업 DB 시트", id: true, advanced: true, help: "무엇: 모든 입력 데이터(사업 원장·KPI·AGENDA·트렌드·변경 이력)가 저장되는 구글 시트\n[플랫폼 시작하기]로 자동 생성·연결됩니다.\n주의: 다른 시트로 바꾸면 그 시트의 데이터를 보게 됩니다. 평소에는 바꾸지 마십시오." },
     ] },
     { id: "screen", title: "③ 대시보드 화면", desc: "섹션 순서·표시 여부와 알림 기준을 정합니다.", sections: true, fields: [
-      { path: "bizCal.alertMonths", label: "계약 종료 알림 시점(개월 전)", list: "num", help: "무엇: 계약 종료일 몇 개월 전부터 '사업 캘린더'에 알림을 띄울지\n예: 3, 1  → 3개월 전(황색)·1개월 전(적색)\n영향: 사업 캘린더의 알림 카드(최대 4개)" },
+      { path: "bizCal.alertMonths", label: "계약 종료 알림 시점(개월 전)", list: "num", help: "무엇: 계약 종료일 몇 개월 전부터 '사업 캘린더'에 알림을 띄울지\n예: 6, 3, 1  → 6개월 전(검정·회색)·3개월 전(황색)·1개월 전(적색)\n영향: 사업 캘린더의 알림 카드(최대 4개)" },
       { path: "bizCal.keywords", label: "사업 일정 키워드", list: "text", help: "무엇: 팀 캘린더 일정 제목에 이 단어가 있으면 '사업 일정'으로 분류\n예: 촬영, 행사, 업로드, SNS\n영향: 사업 캘린더에 표시되는 일정(띄어쓰기·대소문자 무시)" },
       { path: "bizCal.useMark", label: "표시 기호로도 분류", check: true, help: "무엇: 일정 제목에 아래 기호가 있으면 사업 일정으로 분류할지\n예: 제목 '◈ OPPO 촬영'\n영향: 사업 캘린더에 표시되는 일정" },
       { path: "bizCal.mark", label: "사업 일정 표시 기호", help: "무엇: 위 '표시 기호로도 분류'에 쓰는 기호(최대 3자)\n예: ◈" },
