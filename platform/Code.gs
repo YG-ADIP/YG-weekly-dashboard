@@ -53,7 +53,14 @@ var DEFAULT_CONFIG = {
     { key: 'trend', title: '트렌드 리포트', visible: true },
     { key: 'teamcal', title: '팀 일정 캘린더', visible: true },
   ],
+  // 공유 보기(2026-12): 경영진·유관부서용 읽기 전용 화면(?view=share, 공유 비밀번호)에 보여줄 모듈 — 관리자가 켜고 끔
+  share: {
+    kpi: true, kpiAmount: true, kpiDetail: false, kpiGuide: true, kpiCopy: false,
+    strategy: true, newdeals: true, newdealsAmount: true, hidePending: true,
+    bizcal: true, bizcalEvents: false, insight: false, trend: false, agenda: false, teamcal: false,
+  },
 };
+var SHARE_KEYS = ['kpi', 'kpiAmount', 'kpiDetail', 'kpiGuide', 'kpiCopy', 'strategy', 'newdeals', 'newdealsAmount', 'hidePending', 'bizcal', 'bizcalEvents', 'insight', 'trend', 'agenda', 'teamcal'];
 var CONFIG_PROP = 'PLATFORM_CONFIG_JSON';
 var CONFIG_HISTORY_INDEX_PROP = 'PLATFORM_CONFIG_HISTORY'; // [{key, at, by, memo}] 최신순
 var CONFIG_HISTORY_MAX = 20;
@@ -119,7 +126,9 @@ function cleanText_(v, maxLen, fallback) {
 // 저장값(일부만 있어도 됨)을 기본값 위에 얹고, 형식이 틀린 값은 기본값으로 되돌림.
 function sanitizeConfig_(input) {
   var d = DEFAULT_CONFIG, c = input || {};
-  var g = c.general || {}, src = c.sources || {}, b = c.bizCal || {}, t = c.teamCal || {};
+  var g = c.general || {}, src = c.sources || {}, b = c.bizCal || {}, t = c.teamCal || {}, sh = c.share || {};
+  var share = {};
+  SHARE_KEYS.forEach(function (k) { share[k] = sh[k] === undefined ? d.share[k] : sh[k] === true; });
   var months = (Array.isArray(b.alertMonths) ? b.alertMonths : String(b.alertMonths || '').split(/[,\s]+/))
     .map(function (x) { return parseInt(x, 10); })
     .filter(function (n, i, arr) { return n >= 1 && n <= 24 && arr.indexOf(n) === i; })
@@ -165,6 +174,7 @@ function sanitizeConfig_(input) {
       upcomingDays: clampInt_(t.upcomingDays, 1, 31, d.teamCal.upcomingDays),
     },
     sections: sections,
+    share: share,
     codes: sanitizeCodes_(c.codes),
   };
 }
@@ -248,11 +258,17 @@ function uiConfig_() {
     bizCal: c.bizCal,
     teamCal: c.teamCal,
     sections: c.sections,
+    share: c.share, // 공유 보기 모듈 설정(표시용 — 실제 데이터 차단은 shareApi가 서버에서)
+    shareEnabled: !!getSharePassword_(),
   };
 }
 
 function getPassword_() {
   return PropertiesService.getScriptProperties().getProperty('DASHBOARD_PASSWORD');
+}
+
+function getSharePassword_() {
+  return PropertiesService.getScriptProperties().getProperty('SHARE_PASSWORD');
 }
 
 function getAdminPassword_() {
@@ -283,8 +299,9 @@ function renderPage_(params) {
   t.uiConfigJson = JSON.stringify(ui).replace(/</g, '\\u003c');
   t.ui = ui;
   t.appUrl = ScriptApp.getService().getUrl();
+  t.shareView = !isAdmin && params.view === 'share'; // 공유 보기(경영진·유관부서용 읽기 전용) 링크
   return t.evaluate()
-    .setTitle(isAdmin ? ui.general.title + ' · 관리자 설정' : ui.general.title)
+    .setTitle(isAdmin ? ui.general.title + ' · 관리자 설정' : t.shareView ? ui.general.title + ' · 공유 보기' : ui.general.title)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -393,6 +410,8 @@ function checkTeamPassword_(password) {
     return { ok: false, error: 'locked', message: '비밀번호를 연속으로 틀린 시도가 많아 대시보드가 잠시 잠겼습니다. ' + Math.ceil((lockedUntil - new Date().getTime()) / 60000) + '분 뒤 다시 시도해 주십시오.' };
   }
   if (password === pw) return null;
+  var sharePw = getSharePassword_();
+  if (sharePw && password === sharePw) return { ok: false, error: 'share_only', message: '공유 보기 비밀번호입니다. 공유 보기 화면으로 이동합니다.' };
   var fails = Number(cache.get('teamFail') || 0) + 1;
   if (fails >= TEAM_MAX_FAILS) {
     cache.put('teamLockUntil', String(new Date().getTime() + TEAM_LOCK_MINUTES * 60000), TEAM_LOCK_MINUTES * 60);
@@ -401,6 +420,148 @@ function checkTeamPassword_(password) {
   }
   cache.put('teamFail', String(fails), TEAM_LOCK_MINUTES * 60);
   return { ok: false, error: 'unauthorized' };
+}
+
+// ============================================================
+// 공유 보기(2026-12) — 경영진·유관부서용 읽기 전용(?view=share, 공유 비밀번호)
+// 원칙: 관리자가 끈 모듈의 데이터는 서버가 아예 보내지 않음. 쓰기 요청은 모두 거절.
+// 잠금은 팀 비밀번호와 별도(공유 비밀번호를 여러 번 틀려도 팀원 접속은 막히지 않음).
+// ============================================================
+var SHARE_MAX_FAILS = 10, SHARE_LOCK_MINUTES = 10;
+function checkSharePassword_(password) {
+  var pw = getSharePassword_();
+  if (!pw) return { ok: false, error: 'share_off', message: '공유 보기가 꺼져 있습니다. 관리자에게 문의해 주십시오.' };
+  var cache = CacheService.getScriptCache();
+  var lockedUntil = Number(cache.get('shareLockUntil') || 0);
+  if (lockedUntil > new Date().getTime()) {
+    return { ok: false, error: 'locked', message: '비밀번호를 연속으로 틀린 시도가 많아 공유 보기가 잠시 잠겼습니다. ' + Math.ceil((lockedUntil - new Date().getTime()) / 60000) + '분 뒤 다시 시도해 주십시오.' };
+  }
+  if (password === pw) return null;
+  var fails = Number(cache.get('shareFail') || 0) + 1;
+  if (fails >= SHARE_MAX_FAILS) {
+    cache.put('shareLockUntil', String(new Date().getTime() + SHARE_LOCK_MINUTES * 60000), SHARE_LOCK_MINUTES * 60);
+    cache.remove('shareFail');
+    return { ok: false, error: 'locked', message: '비밀번호를 ' + SHARE_MAX_FAILS + '회 틀려 ' + SHARE_LOCK_MINUTES + '분 동안 공유 보기가 잠겼습니다.' };
+  }
+  cache.put('shareFail', String(fails), SHARE_LOCK_MINUTES * 60);
+  return { ok: false, error: 'unauthorized' };
+}
+function shareApi(password, requestsJson) {
+  var reqs = [];
+  try { reqs = JSON.parse(requestsJson || '[]') || []; } catch (e) { reqs = []; }
+  reqs = reqs.slice(0, 30);
+  var denied = checkSharePassword_(password);
+  if (denied) return JSON.stringify(reqs.map(function () { return denied; }));
+  var m = cfg_().share;
+  return JSON.stringify(reqs.map(function (r) {
+    var params = (r && r.params) || {};
+    params.section = r && r.section;
+    try { return shareSection_(params, m); } catch (err) { return { ok: false, error: 'server_error', message: String(err && err.message || err) }; }
+  }));
+}
+var SHARE_FORBIDDEN_ = { ok: false, error: 'forbidden', message: '공유 보기에서 볼 수 없는 항목입니다.' };
+function shareSection_(params, m) {
+  var sec = params.section;
+  // 공유 보기는 운영 연도만(지난 연도 조회 없음) — viewYear는 받지 않음
+  var read = function () { var p = { section: sec, fresh: params.fresh, year: params.year, month: params.month }; return handleApiChecked_(p); };
+  switch (sec) {
+    case 'login': // 접속 기록(세션당 1회 — 화면이 입장 때 보냄)
+      try { if (dbReady_()) appendLogs_([{ user: '공유 보기', table: '공유 보기', recordId: '', action: '접속', field: '', before: '', after: '' }]); } catch (e) {}
+      return { ok: true };
+    case 'kpi': {
+      if (!m.kpi) return SHARE_FORBIDDEN_;
+      var k = read();
+      return k && k.ok ? shareKpi_(k, m) : k;
+    }
+    case 'insight': return m.insight ? read() : SHARE_FORBIDDEN_;
+    case 'agenda': return m.agenda ? read() : SHARE_FORBIDDEN_;
+    case 'trend': return m.trend ? read() : SHARE_FORBIDDEN_;
+    case 'businessCalendar': {
+      if (!m.bizcal) return SHARE_FORBIDDEN_;
+      var bc = read();
+      if (bc && bc.ok) { bc = JSON.parse(JSON.stringify(bc)); delete bc.source; } // 원본 파일·탭 이름은 보내지 않음
+      return bc;
+    }
+    case 'teamCalendar': {
+      if (m.teamcal) return read();
+      if (!(m.bizcal && m.bizcalEvents)) return SHARE_FORBIDDEN_;
+      var tc = read();
+      if (!tc || !tc.ok) return tc;
+      return { ok: true, events: tc.events.filter(isBizEventServer_) }; // 사업 일정만(팀 일정 전체는 보내지 않음)
+    }
+    case 'bizEventOverrides':
+      return m.teamcal || (m.bizcal && m.bizcalEvents) ? { ok: true, overrides: getBizEventOverrides_() } : SHARE_FORBIDDEN_;
+    case 'upcomingSelection': return m.teamcal ? { ok: true, selection: getUpcomingSelection_() } : SHARE_FORBIDDEN_;
+    case 'meta': return shareMeta_(m);
+    case 'deals': return m.strategy || m.newdeals ? shareDeals_(m) : SHARE_FORBIDDEN_;
+    case 'strategyLog': // 수동 집계 목표의 건수만(내용·담당자·증빙 링크는 보내지 않음)
+      if (!m.strategy || !dbReady_()) return m.strategy ? { ok: true, rows: [] } : SHARE_FORBIDDEN_;
+      return { ok: true, rows: readTable_('strategyLog').map(function (l, i) { return { id: 'S' + i, year: l.year, goal: l.goal }; }) };
+    default: return SHARE_FORBIDDEN_; // 저장·관리 요청 등은 모두 거절
+  }
+}
+// KPI 응답 거르기: STRETCH 목표 → BASE로 대체(STRETCH 값은 보내지 않음), 파이프라인(진행 중 금액) 제외,
+// 아티스트별은 '상세' 켰을 때만, '달성률만'이면 모든 금액을 연간 BASE 목표=100 비율로 바꿔 보냄(실제 금액은 내려가지 않음)
+var SHARE_AMOUNT_KEYS_ = { goal: 1, goalBase: 1, actual: 1, krw: 1, forecast: 1, h2Goal: 1, h2GoalBase: 1 };
+function shareKpi_(k, m) {
+  k = JSON.parse(JSON.stringify(k));
+  var base = Number(k.goalBase || k.goal) || 0, f = base > 0 ? 100 / base : 0;
+  var walk = function (o) {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    delete o.pipeline;
+    if (!m.kpiDetail || !m.kpiAmount) delete o.artists; // 상세(아티스트별)는 금액 표시 모드에서만
+    if (typeof o.goalBase === 'number' && isFinite(o.goalBase)) o.goal = o.goalBase;
+    if (o.h2GoalBase != null && o.h2Goal !== undefined) o.h2Goal = o.h2GoalBase;
+    Object.keys(o).forEach(function (key) {
+      var v = o[key];
+      if (v && typeof v === 'object') walk(v);
+      else if (!m.kpiAmount && SHARE_AMOUNT_KEYS_[key] && typeof v === 'number') o[key] = Math.round(v * f * 100) / 100;
+    });
+  };
+  walk(k);
+  k.shareAmount = !!m.kpiAmount; // false면 금액이 아니라 비율(연간 목표=100) — 화면은 금액을 숨기고 달성률만 표시
+  return k;
+}
+function shareMeta_(m) {
+  var ready = dbReady_(), codes = ready ? JSON.parse(JSON.stringify(dbCodes_())) : null;
+  if (codes) { delete codes.failReasons; delete codes.holdReasons; if (!m.strategy) codes.strategyGoals = []; }
+  return { ok: true, ready: ready, share: true, year: cfg_().general.year, operatingYear: cfg_().general.year, years: [cfg_().general.year], isAdmin: false,
+    currentWeek: weekKeyOf_(new Date()), notice: null, tables: [], codes: codes, members: [], writeWeeks: [], startDate: cfg_().general.startDate };
+}
+// 사업 원장 중 공유 보기에 필요한 건·칸만: 신규 사업(대시보드 표시를 켠 건) + 전략목표 집계용(건수 계산 칸만)
+function shareDeals_(m) {
+  if (!dbReady_()) return { ok: true, rows: [], masked: [] };
+  var sy = Number(dbCodes_().strategyYear) || cfg_().general.year;
+  var kind = function (d) { var w = stageInfo_(d.stage).weight; return w >= 100 ? 'win' : w <= 0 ? 'end' : 'active'; };
+  var rows = [], masked = [];
+  readTable_('deals').forEach(function (d) {
+    var k = kind(d);
+    var newAll = m.newdeals && d.newShow === 'Y' && d.newHide !== 'Y';
+    var isNew = newAll && !(m.hidePending && k !== 'win'); // 대외비: 확정 전 건은 건별로 보내지 않고 건수만
+    if (newAll && !isNew) masked.push({ createdAt: d.createdAt, part: d.part, year: d.year });
+    var isStrat = m.strategy && Number(d.year) === sy && k !== 'end';
+    if (!isNew && !isStrat) return;
+    // 전략목표 집계용 칸(누구·어느 브랜드인지 알 수 없는 칸)만 — 이름·금액은 신규 사업 표시 건에만
+    var o = { id: d.id, year: d.year, stage: d.stage, ckind: d.ckind, ctype: d.ctype, stratFlags: d.stratFlags, newPartner: d.newPartner, addonCount: d.addonCount };
+    if (isNew) {
+      o.newShow = 'Y'; o.newHide = ''; o.createdAt = d.createdAt; o.part = d.part; o.group = d.group; o.artist = d.artist; o.brand = d.brand; o.name = d.name;
+      if (m.newdealsAmount) { o.cur = d.cur; o.amount = d.amount; o.kpiKrw = d.kpiKrw; }
+    }
+    rows.push(o);
+  });
+  return { ok: true, rows: rows, masked: masked };
+}
+// 화면(isBusinessEvent + 직접 선택)과 같은 기준으로 사업 일정만 고름
+function isBizEventServer_(ev) {
+  var b = cfg_().bizCal, ov = getBizEventOverrides_();
+  var start = ev.start && (ev.start.date || (ev.start.dateTime ? Utilities.formatDate(new Date(ev.start.dateTime), 'Asia/Seoul', 'yyyy-MM-dd') : ''));
+  var key = (ev.id || ev.summary || '') + '|' + (start || '');
+  if (ov.exclude.indexOf(key) >= 0) return false;
+  if (ov.include.indexOf(key) >= 0) return true;
+  var t = String(ev.summary || '').replace(/\s+/g, '').toUpperCase();
+  if (b.useMark && b.mark && t.indexOf(b.mark) >= 0) return true;
+  return (b.keywords || []).some(function (k) { return k && t.indexOf(String(k).replace(/\s+/g, '').toUpperCase()) >= 0; });
 }
 
 // ============================================================
@@ -445,7 +606,7 @@ function adminApi(action, adminPassword, payloadJson) {
       case 'save': res = { ok: true, config: saveConfig_(keepCodes_(sanitizeConfig_(payload.config)), payload.by, payload.memo) }; break;
       case 'restore': res = { ok: true, config: restoreConfig_(payload.key, payload.by) }; break;
       case 'reset': res = { ok: true, config: saveConfig_(keepCodes_(sanitizeConfig_({})), payload.by, '기본값으로 복원') }; break;
-      case 'passwords': changePasswords_(payload.dashboard, payload.admin); res = { ok: true }; break;
+      case 'passwords': changePasswords_(payload.dashboard, payload.admin, payload.share, !!payload.clearShare); res = { ok: true, shareEnabled: !!getSharePassword_() }; break;
       case 'createDb': res = { ok: true, db: createDb_(payload.by), config: cfg_() }; break;
       case 'status': res = adminStatus_(); break;
       case 'recalc': res = { ok: true, count: withLock_(function () { return recalcDeals_(payload.by); }) }; break;
@@ -510,13 +671,18 @@ function clearDataCaches_(config) {
   try { CacheService.getScriptCache().removeAll(keys); } catch (e) {}
 }
 
-function changePasswords_(dashboard, admin) {
+function changePasswords_(dashboard, admin, share, clearShare) {
   var props = PropertiesService.getScriptProperties();
-  var d = String(dashboard || '').trim(), a = String(admin || '').trim();
-  if (!d && !a) throw new Error('변경할 비밀번호를 입력해 주십시오.');
-  if ((d && d.length < 4) || (a && a.length < 4)) throw new Error('비밀번호는 4자 이상이어야 합니다.');
+  var d = String(dashboard || '').trim(), a = String(admin || '').trim(), s = String(share || '').trim();
+  if (!d && !a && !s && !clearShare) throw new Error('변경할 비밀번호를 입력해 주십시오.');
+  if ((d && d.length < 4) || (a && a.length < 4) || (s && s.length < 4)) throw new Error('비밀번호는 4자 이상이어야 합니다.');
+  // 세 비밀번호는 서로 달라야 함(같으면 역할을 구분할 수 없음)
+  var cur = { d: d || getPassword_() || '', a: a || getAdminPassword_() || '', s: clearShare ? '' : (s || getSharePassword_() || '') };
+  if (cur.s && (cur.s === cur.d || cur.s === cur.a)) throw new Error('공유 보기 비밀번호는 대시보드·관리자 비밀번호와 달라야 합니다.');
   if (d) props.setProperty('DASHBOARD_PASSWORD', d);
   if (a) props.setProperty('ADMIN_PASSWORD', a);
+  if (clearShare) props.deleteProperty('SHARE_PASSWORD');
+  else if (s) props.setProperty('SHARE_PASSWORD', s);
 }
 
 // 입력한 설정(저장 전)으로 각 데이터 연결을 실제로 열어 보고, 필요한 표가 있는지까지 확인.
@@ -591,7 +757,13 @@ function adminStatus_() {
 // 이름 끝에 밑줄(_)을 안 붙인 이유: Apps Script가 밑줄로 끝나는 함수는 "내부용"으로 보고
 // 상단 실행 드롭다운에 안 보여주기 때문 — 이 함수는 사람이 직접 선택해서 실행해야 하므로 예외.
 function manualAuthTest() {
+  if (!isEditorRun_()) return; // 웹 앱(google.script.run)으로는 실행되지 않게(2026-12 보안 보완)
   Logger.log(getTeamCalendarData_(new Date().getFullYear(), new Date().getMonth() + 1));
+}
+
+// 편집기에서 소유자가 직접 실행했는지 — 웹 앱 방문자(익명·다른 계정)는 활성 사용자가 비어 있거나 소유자와 다름
+function isEditorRun_() {
+  try { var a = Session.getActiveUser().getEmail(), e = Session.getEffectiveUser().getEmail(); return !!a && a === e; } catch (err) { return false; }
 }
 
 // ---- 공통 유틸 ----

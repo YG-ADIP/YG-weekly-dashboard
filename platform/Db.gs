@@ -1411,7 +1411,17 @@ function upsertSnapshot_(year, week, status, force) {
 // ---- 주간 자동 기록: 매주 금요일 18시(서울)에 그 주 KPI를 KPI_주간기록에 남김 ----
 // 설치: Apps Script 편집기에서 setupWeeklySnapshot 을 한 번 실행(권한 승인). 다시 실행해도 예약은 1개만 유지.
 var WEEKLY_SNAPSHOT_HANDLER = 'weeklySnapshotJob';
+// 2026-12 보안 보완: 이 함수는 예약 실행용이라 이름 끝에 _를 붙일 수 없어(웹 앱에서도 부를 수 있음),
+// 편집기 실행이 아니면 6시간에 한 번만 동작 — 매주 금요일 예약 실행에는 영향 없고 외부 반복 호출은 무력화.
 function weeklySnapshotJob() {
+  if (!isEditorRun_()) {
+    var props = PropertiesService.getScriptProperties(), at = Number(props.getProperty('WEEKLY_SNAPSHOT_AT') || 0), nowMs = new Date().getTime();
+    if (nowMs - at < 6 * 3600000) return;
+    props.setProperty('WEEKLY_SNAPSHOT_AT', String(nowMs));
+  }
+  weeklySnapshotRun_();
+}
+function weeklySnapshotRun_() {
   if (!dbReady_()) return;
   var year = cfg_().general.year, now = new Date();
   if (now.getFullYear() !== year) return; // 운영 연도가 지난(또는 아직인) 해에는 기록하지 않음
@@ -1490,9 +1500,10 @@ function dbSetReportShow_(id, show, user) {
 }
 
 function setupWeeklySnapshot() {
+  if (!isEditorRun_()) return '편집기에서만 실행할 수 있습니다.'; // 웹 앱으로는 예약을 바꾸지 못하게(2026-12)
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === WEEKLY_SNAPSHOT_HANDLER) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger(WEEKLY_SNAPSHOT_HANDLER).timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(18).inTimezone('Asia/Seoul').create();
-  weeklySnapshotJob(); // 설치하면서 이번 주도 바로 기록
+  weeklySnapshotRun_(); // 설치하면서 이번 주도 바로 기록
   return '주간 자동 기록 예약 완료: 매주 금요일 18시(서울)';
 }
 function weeklySnapshotState_() {
