@@ -648,7 +648,7 @@
   .kpi-basis2 { display: inline-flex; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; overflow: hidden; }
   .kpi-basis-btn2 { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 5px 10px; background: transparent; color: #b9b9bc; border: none; cursor: pointer; }
   .kpi-basis-btn2.on2 { background: #ffffff; color: #15171c; }
-  .kb-wrap2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .kb-wrap2 { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
   .kb-cap2 { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #b9b9bc; margin-bottom: 14px; }
   .kb-row2 { padding: 12px 0 14px; border-bottom: 1px solid rgba(255,255,255,0.12); }
   .kb-row2.total2 { padding-top: 4px; }
@@ -670,18 +670,27 @@
   .kb-legend2 { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 11px; color: #b9b9bc; }
   .kb-legend2 i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
   .kb-note2 { font-size: 11px; color: #9a9aa0; margin: 8px 0 0; }
-  .km-box2 { border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 14px 16px; }
-  .km-head2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: #b9b9bc; margin-bottom: 10px; }
-  .km-head2 b { color: #fff; font-size: 14px; }
-  .km-cols2 { display: flex; gap: 10px; align-items: flex-end; overflow-x: auto; padding-bottom: 2px; }
-  .km-col2 { flex: 1 0 52px; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 52px; }
-  .km-barw2 { height: 120px; width: 26px; display: flex; align-items: flex-end; background: rgba(255,255,255,0.05); border-radius: 6px; overflow: hidden; }
-  .km-barw2 i { display: block; width: 100%; background: #5aa9ff; border-radius: 6px 6px 0 0; }
-  .km-val2 { font-size: 12px; }
-  .km-m2 { font-size: 11px; color: #b9b9bc; }
-  .km-mom2 { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 8px; background: rgba(255,255,255,0.08); color: #b9b9bc; white-space: nowrap; }
-  .km-mom2.up2 { background: rgba(111,224,166,0.16); color: #6fe0a6; }
-  .km-empty2 { font-size: 12px; color: #9a9aa0; margin: 8px 0 0; }
+  .kg-box2 { border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 16px 18px 14px; }
+  .kg-head2 { display: flex; align-items: baseline; gap: 10px; }
+  .kg-head2 b { font-size: 18px; }
+  .kg-wrap2 { max-width: 420px; margin: 4px auto 0; }
+  .kg-svg2 { display: block; width: 100%; height: auto; }
+  .kg-nums2 { justify-content: center; font-size: 14px; margin-top: 4px; }
+  .kt-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: start; }
+  .kt-tile2 { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  .kt-tile2.kt-mom2 { grid-column: 1 / -1; }
+  .kt-h2 { font-size: 12px; color: #b9b9bc; }
+  .kt-big2 { font-size: 30px; font-weight: 800; line-height: 1.15; margin-top: 6px; color: #fff; }
+  .kt-big2 small { font-size: 15px; margin-left: 1px; }
+  .kt-big2.up2 { color: #6fe0a6; } .kt-big2.down2 { color: #ff8a8a; }
+  .kt-sub2 { font-size: 11px; color: #8a8a90; margin-bottom: 8px; }
+  .kt-amt2 { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; }
+  .kt-amt2 em { font-style: normal; color: #b9b9bc; font-size: 12px; margin-right: 5px; }
+  .kt-amt2 .n-win2 b { color: #8cc4ff; } .kt-amt2 .n-fc2 b { color: #b9dcff; }
+  .kt-flow2 { color: #d6d6da; }
+  .kt-sig2 { font-size: 12px; font-weight: 700; margin-top: 8px; }
+  .kt-sig2.ok2 { color: #6fe0a6; } .kt-sig2.ng2 { color: #ff8a8a; }
+  .kb-needle2 { background: #fff; width: 3px !important; height: 12px !important; border-radius: 1px !important; }
   .kd-tabs2 { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
   .kd-tab2 { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.25); background: transparent; color: #d6d6da; cursor: pointer; }
   .kd-tab2.on2 { background: #fff; color: #15171c; border-color: #fff; }
@@ -695,7 +704,7 @@
   .kd-table2 .muted2 { color: #8a8a90; }
   .kd-table2 td.ok2 { color: #6fe0a6; }
   .kd-table2 tr.sum2 td { font-weight: 700; background: rgba(255,255,255,0.05); }
-  @media (max-width: 900px) { .kb-wrap2 { grid-template-columns: 1fr; gap: 18px; } }
+  @media (max-width: 900px) { .kb-wrap2 { grid-template-columns: 1fr; gap: 14px; } .kt-big2 { font-size: 26px; } .kt-tile2 { padding: 12px 14px; } }
   .kpi-pipe2 { margin-top: 16px; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.22); font-size: 12px; color: #b9b9bc; display: flex; flex-wrap: wrap; gap: 6px 18px; }
   .kpi-pipe2 b { color: #ffffff; font-size: 14px; }
   @media (max-width: 560px) { .app-tab2 { padding: 8px 9px; font-size: 12px; } .data-search2 { width: 100%; } }
@@ -3035,43 +3044,93 @@
       prev = actual; return o;
     });
   }
-  function kpiMonthlyBlock(key, goal) {
-    const box = el("div", "km-box2");
-    const h = el("div", "km-head2"); h.appendChild(elText("b", null, "월별 트래킹")); h.appendChild(elText("span", null, "누적 확정 실적 · 전월 대비")); box.appendChild(h);
-    const ms = kpiMonthly(key);
-    if (!ms.length) { box.appendChild(elText("p", "km-empty2", "월별 기록이 아직 없습니다.")); return box; }
-    const max = Math.max(goal || 0, ...ms.map(m => m.actual), 0.0001);
-    const cols = el("div", "km-cols2");
-    ms.forEach(m => {
-      const c = el("div", "km-col2");
-      c.appendChild(elText("span", "km-mom2" + (m.mom == null ? " none2" : m.mom > 0 ? " up2" : " flat2"), m.mom == null ? (m.first ? "시작" : "—") : (m.mom > 0 ? "▲ " : "") + (m.mom >= 0 ? "+" : "") + fmtAch(m.mom) + "%"));
-      const barw = el("div", "km-barw2"); const bi = el("i", null); bi.style.height = Math.max(2, m.actual / max * 100) + "%"; barw.appendChild(bi); c.appendChild(barw);
-      c.appendChild(elText("b", "km-val2", fmtAmt(m.actual) + "억"));
-      c.appendChild(elText("span", "km-m2", m.month));
-      cols.appendChild(c);
-    });
-    box.appendChild(cols);
-    if (ms.length === 1) box.appendChild(elText("p", "km-empty2", "전월 기록이 쌓이면 상승률이 표시됩니다."));
+  // 전체: 반원 게이지 + 목표 바늘 (2026-12 시각화 개편)
+  function kpiGauge(goal, actual, fcAmt) {
+    const f = fcAmt == null ? 0 : fcAmt;
+    const max = Math.max((goal || 0) * 1.2, actual + f, 0.0001);
+    const cx = 160, cy = 150, r = 118, sw = 26;
+    const ang = v => Math.PI + Math.PI * Math.min(Math.max(v, 0), max) / max;
+    const pt = (rr, a) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)].map(n => n.toFixed(2));
+    const arc = (a0, a1) => { const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1); return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`; };
+    let svg = `<svg class="kg-svg2" viewBox="0 0 320 178" role="img" aria-label="전체 목표 달성률 게이지"><defs><pattern id="kgHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(160,205,255,0.72)"/><rect width="3.5" height="7" fill="rgba(160,205,255,0.95)"/></pattern></defs>`;
+    svg += `<path class="kg-rest2" d="${arc(Math.PI, 2 * Math.PI)}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="${sw}"/>`;
+    if (f > 0) svg += `<path class="kg-fc2" d="${arc(ang(actual), ang(actual + f))}" fill="none" stroke="url(#kgHatch)" stroke-width="${sw}"><title>전망 ${fmtAmt(f)}억</title></path>`;
+    if (actual > 0) svg += `<path class="kg-win2" d="${arc(Math.PI, ang(actual))}" fill="none" stroke="#5aa9ff" stroke-width="${sw}"><title>확정 ${fmtAmt(actual)}억</title></path>`;
+    if (goal) {
+      const a = ang(goal), [x0, y0] = pt(r - sw / 2 - 10, a), [x1, y1] = pt(r + sw / 2 + 6, a), [lx, ly] = pt(r + sw / 2 + 20, a);
+      svg += `<line class="kg-needle2" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
+      svg += `<text x="${lx}" y="${ly}" fill="#fff" font-size="11" text-anchor="middle" dominant-baseline="middle">목표 ${fmtAmt(goal)}</text>`;
+    }
+    const ach = kpiPct(actual, goal);
+    svg += `<text class="kg-pct2" x="${cx}" y="${cy - 26}" fill="#5aa9ff" font-size="38" font-weight="800" text-anchor="middle">${ach != null ? fmtAch(ach) + "%" : "–"}</text>`;
+    svg += `<text x="${cx}" y="${cy - 4}" fill="#b9b9bc" font-size="12" text-anchor="middle">확정 달성률</text>`;
+    svg += `<text x="${cx - r}" y="${cy + 18}" fill="#8a8a90" font-size="10.5" text-anchor="middle">0</text><text x="${cx + r}" y="${cy + 18}" fill="#8a8a90" font-size="10.5" text-anchor="middle">${fmtAmt(max)}</text></svg>`;
+    const box = el("div", "kg-box2");
+    const h = el("div", "kg-head2"); h.appendChild(elText("b", null, "전체")); h.appendChild(elText("span", "kb-goal2", goal != null ? `목표 ${fmtAmt(goal)}억` : "목표 미설정")); box.appendChild(h);
+    const g = el("div", "kg-wrap2"); g.innerHTML = svg; box.appendChild(g);
+    const nums = el("div", "kb-nums2 kg-nums2");
+    const add = (cls, k, v) => { const sp = el("span", cls); sp.appendChild(elText("em", null, k)); sp.appendChild(elText("b", null, v)); nums.appendChild(sp); };
+    add("n-win2", "확정", `${fmtAmt(actual)}억`);
+    if (fcAmt != null) { add("n-fc2", "전망", `${fmtAmt(f)}억`); const a2 = kpiPct(actual + f, goal); add("n-sum2", "확정+전망", `${fmtAmt(actual + f)}억` + (a2 != null ? ` (${fmtAch(a2)}%)` : "")); }
+    if (goal != null) { const rest = goal - actual - f; add(rest > 0 ? "n-rest2" : "n-over2", rest > 0 ? "남은 KPI" : (fcAmt != null ? "초과 달성 전망" : "초과 달성"), rest > 0 ? `${fmtAmt(rest)}억` : `+${fmtAmt(-rest)}억`); }
+    box.appendChild(nums);
     return box;
+  }
+  // 파트: KPI 타일(스파크라인 없음)
+  function kpiTile(name, goal, actual, fcAmt) {
+    const t = el("div", "kt-tile2"); t.dataset.part = name;
+    t.appendChild(elText("div", "kt-h2", `${name} · ` + (goal != null ? `목표 ${fmtAmt(goal)}억` : "목표 미설정")));
+    const ach = kpiPct(actual, goal);
+    const big = el("div", "kt-big2"); big.appendChild(document.createTextNode(ach != null ? fmtAch(ach) : "–")); if (ach != null) big.appendChild(elText("small", null, "%")); t.appendChild(big);
+    t.appendChild(elText("div", "kt-sub2", "확정 달성률"));
+    const f = fcAmt == null ? 0 : fcAmt;
+    const row = el("div", "kt-amt2");
+    const add = (cls, k, v) => { const sp = el("span", cls); sp.appendChild(elText("em", null, k)); sp.appendChild(elText("b", null, v)); row.appendChild(sp); };
+    add("n-win2", "확정", `${fmtAmt(actual)}억`);
+    if (fcAmt != null) add("n-fc2", "전망", `${fmtAmt(f)}억`);
+    t.appendChild(row);
+    if (goal != null) {
+      const rest = goal - actual - f, ok = rest <= 0, wf = fcAmt != null ? "전망 포함 " : "";
+      t.appendChild(elText("div", "kt-sig2 " + (ok ? "ok2" : "ng2"), ok ? `▲ ${wf}목표 달성` + (rest < 0 ? ` (+${fmtAmt(-rest)}억)` : "") : `▼ ${wf}${fmtAmt(rest)}억 부족`));
+    }
+    return t;
+  }
+  // 전월 대비 타일: 이 주차가 속한 달의 누적 확정 vs 전월
+  function kpiMomTile(key) {
+    const t = el("div", "kt-tile2 kt-mom2");
+    const ms = kpiMonthly(key), cur = ms[ms.length - 1], prev = ms[ms.length - 2];
+    t.appendChild(elText("div", "kt-h2", cur ? `${cur.month} 전월 대비` : "전월 대비"));
+    const big = el("div", "kt-big2" + (cur && cur.mom != null ? (cur.mom > 0 ? " up2" : cur.mom < 0 ? " down2" : "") : ""));
+    if (cur && cur.mom != null) { big.appendChild(document.createTextNode((cur.mom > 0 ? "+" : "") + fmtAch(cur.mom))); big.appendChild(elText("small", null, "%")); }
+    else big.appendChild(document.createTextNode("–"));
+    t.appendChild(big);
+    t.appendChild(elText("div", "kt-sub2", "누적 확정 실적 증가율"));
+    if (cur && prev) t.appendChild(elText("div", "kt-amt2 kt-flow2", `${prev.month} ${fmtAmt(prev.actual)}억 → ${cur.month} ${fmtAmt(cur.actual)}억`));
+    else t.appendChild(elText("div", "kt-amt2 kt-flow2", cur ? "전월 기록이 쌓이면 증가율이 표시됩니다." : "월별 기록이 아직 없습니다."));
+    return t;
   }
   function kpiMainBody(key, status) {
     const basis = kpiBasis();
-    const wrap = el("div", "kb-wrap2");
+    const box = el("div", "kb-box2");
     const lines = kpiLines(key, status);
-    const left = el("div", "kb-left2");
     const cap = el("div", "kb-cap2");
     cap.appendChild(elText("span", "basis-chip2 " + (basis === "STRETCH" ? "s2" : "b2"), basis));
     cap.appendChild(elText("span", null, `${CFG_YEAR}년 목표 기준 · 단위 억원`));
-    left.appendChild(cap);
-    lines.forEach((ln, i) => left.appendChild(kpiBarRow(ln.name, kpiGoalOf(ln.p, basis), ln.p.actual, ln.f ? ln.f.krw : null, { total: i === 0 })));
+    box.appendChild(cap);
+    const wrap = el("div", "kb-wrap2");
+    const tot = lines[0];
+    wrap.appendChild(kpiGauge(kpiGoalOf(tot.p, basis), tot.p.actual, tot.f ? tot.f.krw : null));
+    const tiles = el("div", "kt-grid2");
+    lines.slice(1).forEach(ln => tiles.appendChild(kpiTile(ln.name, kpiGoalOf(ln.p, basis), ln.p.actual, ln.f ? ln.f.krw : null)));
+    tiles.appendChild(kpiMomTile(key));
+    wrap.appendChild(tiles);
+    box.appendChild(wrap);
     const lg = el("div", "kb-legend2");
-    [["kb-win2", "확정(실적 반영)"], ["kb-fc2", "전망(실적 반영 대기 + 보고 진행 중)"], ["kb-rest2", "남은 KPI"]].forEach(([c, t]) => { const sp = el("span", null); sp.appendChild(el("i", c)); sp.appendChild(document.createTextNode(t)); lg.appendChild(sp); });
-    left.appendChild(lg);
-    if (!kpiCurrent(key)) left.appendChild(elText("p", "kb-note2", "지난 주차는 그 주 기록 기준 확정 실적만 표시합니다(전망은 최신 주차에서 표시)."));
-    else { const f = kpiCurrent(key).forecast["전체"]; if (f && f.missing) left.appendChild(elText("p", "kb-note2", `※ 전망 중 KPI 환율 미등록 등으로 금액을 환산하지 못한 ${f.missing}건은 제외했습니다.`)); }
-    wrap.appendChild(left);
-    wrap.appendChild(kpiMonthlyBlock(key, kpiGoalOf(lines[0].p, basis)));
-    return wrap;
+    [["kb-win2", "확정(실적 반영)"], ["kb-fc2", "전망(실적 반영 대기 + 보고 진행 중)"], ["kb-rest2", "남은 KPI"], ["kb-needle2", "목표"]].forEach(([c, t]) => { const sp = el("span", null); sp.appendChild(el("i", c)); sp.appendChild(document.createTextNode(t)); lg.appendChild(sp); });
+    box.appendChild(lg);
+    if (!kpiCurrent(key)) box.appendChild(elText("p", "kb-note2", "지난 주차는 그 주 기록 기준 확정 실적만 표시합니다(전망은 최신 주차에서 표시)."));
+    else { const f = kpiCurrent(key).forecast["전체"]; if (f && f.missing) box.appendChild(elText("p", "kb-note2", `※ 전망 중 KPI 환율 미등록 등으로 금액을 환산하지 못한 ${f.missing}건은 제외했습니다.`)); }
+    return box;
   }
   function kpiDetailBody(key, status) {
     const basis = kpiBasis();
