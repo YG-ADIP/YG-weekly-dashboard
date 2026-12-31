@@ -217,7 +217,7 @@ var DB_TABLES = {
       { key: 'brand', label: '브랜드', type: 'text' },
       { key: 'item', label: '품목', type: 'text' },
       { key: 'region', label: '권역 번호', type: 'number' },
-      { key: 'state', label: '상태', type: 'text' }, // 후보·제외·태핑·미성사·취소
+      { key: 'state', label: '상태', type: 'text' }, // 컨택예정·제외·태핑·미성사·취소
       { key: 'owner', label: '담당자', type: 'text' },
       { key: 'reason', label: '미성사 사유', type: 'text' },
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
@@ -260,7 +260,7 @@ var DB_TABLES = {
       { key: 'regions', label: '권역(빈칸=전체)', type: 'text' },
       { key: 'fans', label: '선호 멤버', type: 'text' },
       { key: 'point', label: '매칭 포인트', type: 'text' },
-      { key: 'status', label: '진행 상태', type: 'text' }, // 컨택예정·컨택중·검토중
+      { key: 'status', label: '진행 상태', type: 'text' }, // 이관한 값(컨택예정·컨택중·검토중) — 매칭 탭에서 표시를 남기면 그 기록이 우선
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
     ],
