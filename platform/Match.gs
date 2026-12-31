@@ -21,7 +21,6 @@ var MATCH_REGIONS = ['한국', '일본', '중화권', '동남아', '북미', '�
 var MATCH_BAN = { BABYMONSTER: ['주류'] }; // 미성년 멤버가 있어 제안하지 않는 품목
 var MATCH_DRINKS = ['생수', '탄산음료', '커피', '차·주스', '에너지·스포츠음료'];
 var MATCH_STATUSES = ['컨택예정', '컨택중', '검토중'];
-var MATCH_HOLD_DAYS = 28; // 제안 예정 만료: 제안 예정일 + 28일
 
 // ---- 카테고리: 기본 분류(MATCH_TAX) + 관리자가 바꾼 내용(매칭_카테고리) ----
 // 저장·판정은 처음 이름(key)으로, 화면에는 표시 이름(name)으로. 이름을 바꿔도 기존 기록을 고치지 않음
@@ -238,7 +237,7 @@ function matchContracts_(notes, fresh, history) {
   var today = matchToday_(), groups = matchGroups_();
   var deals = readTable_('deals').filter(function (d) { return d.part === '광고' && d.ckind === '광고' && groups.indexOf(d.group) >= 0; });
   var saved = {}; readTable_('matchScope').forEach(function (x) { saved[x.key] = x; });
-  var started = readTable_('matchPicks').filter(function (p) { return p.state === '논의' || p.state === '원장'; }); // 매칭 탭에서 논의를 시작한 건
+  var started = readTable_('matchPicks').filter(function (p) { return p.state === '태핑'; });
   var total = matchTotalRows_(notes, fresh), used = {}, out = [];
   var kOf = function (a) { return a.slice().sort().join(','); };
   var open = deals.filter(function (d) { return isActiveStage_(d.stage) || isConfirmedStage_(d.stage); });
@@ -362,12 +361,20 @@ function matchFees_(history, contracts) {
   return rows;
 }
 
-// 논의 중이던 건이 사업 원장에 올라왔는지: 논의 시작 뒤 등록됐거나, 같은 인원으로 진행 중인 건이 있으면 원장 기준으로 표시
+// 태핑 중이던 건이 사업 원장에 올라왔는지: 태핑 표시 뒤 등록됐거나, 같은 인원으로 진행 중인 건이 있으면 원장 기준으로 표시
 function matchInLedger_(p) {
   return readTable_('deals').some(function (d) {
     if (d.part !== '광고' || d.ckind !== '광고' || d.group !== p.group || !sameBrand_(d.brand, p.brand)) return false;
     return String(d.createdAt || '') >= String(p.updatedAt) || (isActiveStage_(d.stage) && !isConfirmedStage_(d.stage) && matchMembers_(d.group, d.artist).join(',') === p.who);
   });
+}
+// 성사되지 않은 건과 사유: 매칭 탭의 미성사 + 사업 원장의 불발(최근 순)
+function matchLost_() {
+  return readTable_('matchPicks').filter(function (p) { return p.state === '미성사'; }).map(function (p) {
+    return { g: p.group, who: p.who, b: p.brand, why: p.reason, at: String(p.updatedAt).slice(0, 10), owner: p.owner };
+  }).concat(readTable_('deals').filter(function (d) { return d.part === '광고' && d.ckind === '광고' && d.reason && /불발/.test(d.stage); }).map(function (d) {
+    return { g: d.group, who: matchMembers_(d.group, d.artist).join(','), b: d.brand, why: d.reason, at: matchDate_(d.decidedDate) || String(d.stageDate || d.year || '').slice(0, 10), owner: d.owner || '' };
+  })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
 }
 function matchData_(fresh, isAdmin) {
   if (fresh) { bumpMatchVer_(); MATCH_TAX_MEMO_ = null; readTable_('members', true); readTable_('deals', true); } // 주간 대시보드 캐시는 비우지 않음
@@ -376,7 +383,7 @@ function matchData_(fresh, isAdmin) {
   var history = readTable_('dealHistory').map(stripRow_);
   var contracts = matchContracts_(notes, fresh, history), fees = matchFees_(history, contracts), tax = matchTax_();
   contracts.forEach(matchShow_);
-  var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '원장' && !(p.state === '제안 예정' && p.expireDate && p.expireDate < today) && !(p.state === '논의' && matchInLedger_(p)); }).filter(function (p) { var k = matchItemKey_(p.item); var going = p.state === '제안 예정' || p.state === '논의'; if (!k) return going; var on = tax.item['$' + k].on; p.item = tax.item['$' + k].name; return on || going; });
+  var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '미성사' && !(p.state === '태핑' && matchInLedger_(p)); }).filter(function (p) { var k = matchItemKey_(p.item); var going = p.state === '태핑'; if (!k) return going; var on = tax.item['$' + k].on; p.item = tax.item['$' + k].name; return on || going; });
   readTable_('deals').forEach(function (d) { // 협업 이력: 원장 확정 건(행사·화보·시딩 포함)도 함께
     if (d.part !== '광고' || !isConfirmedStage_(d.stage)) return;
     if (history.some(function (h) { return h.group === d.group && h.kind === d.ckind && String(h.year) === String(d.startDate || d.year).slice(0, 4) && sameBrand_(h.brand, d.brand); })) return;
@@ -393,7 +400,7 @@ function matchData_(fresh, isAdmin) {
       return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).map(matchItemKey_).map(matchItemName_).filter(Boolean), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, status: b.status };
     }),
     contacts: matchContacts_(notes, fresh), statuses: MATCH_STATUSES,
-    contracts: contracts, picks: picks, fees: fees, history: history,
+    contracts: contracts, picks: picks, lost: matchLost_(), failReasons: codes.failReasons || [], fees: fees, history: history,
   };
 }
 
@@ -432,9 +439,9 @@ function matchTaxSave_(p, user) {
     if (p.op === 'off') { // 진행 중인 건이 화면에서 사라지지 않게 막음
       var keys = isCat ? T.items.filter(function (x) { return x.cat === cur.key; }).map(function (x) { return x.key; }) : [cur.key], today = matchToday_();
       var busy = matchContracts_([], false, []).filter(function (x) { return x.c.some(function (k) { return keys.indexOf(k) >= 0; }) || (isCat && x.cat === cur.key); }).map(function (x) { return x.b; })
-        .concat(readTable_('matchPicks').filter(function (x) { return (x.state === '논의' || x.state === '제안 예정' && !(x.expireDate && x.expireDate < today)) && keys.indexOf(matchItemKey_(x.item)) >= 0; }).map(function (x) { return x.brand; }));
+        .concat(readTable_('matchPicks').filter(function (x) { return x.state === '태핑' && keys.indexOf(matchItemKey_(x.item)) >= 0; }).map(function (x) { return x.brand; }));
       busy = busy.filter(function (b, k) { return busy.indexOf(b) === k; });
-      if (busy.length) return bad(cur.name + ': 진행 중인 계약·논의·제안이 있어 숨길 수 없습니다(' + busy.slice(0, 3).join(', ') + (busy.length > 3 ? ' 외 ' + (busy.length - 3) + '건' : '') + ').');
+      if (busy.length) return bad(cur.name + ': 계약 중이거나 태핑 중인 브랜드가 있어 숨길 수 없습니다(' + busy.slice(0, 3).join(', ') + (busy.length > 3 ? ' 외 ' + (busy.length - 3) + '건' : '') + ').');
     }
     cur.off = p.op === 'off';
     if (!cur.off && !isCat) cur.since = nowStamp_(); // 다시 표시하면 숨긴 동안의 계약과 경합하는지 다시 확인
@@ -514,18 +521,17 @@ function matchSave_(p, user, isAdmin) {
     if (p.id) { old = picks.filter(function (x) { return x.id === p.id; })[0]; if (!old) return bad('이미 바뀐 항목입니다.'); }
     else {
       if (!brand || !p.item || !(Number(p.region) >= 0 && Number(p.region) < 6)) return bad('브랜드·품목·권역을 확인해 주십시오.');
-      old = picks.filter(function (x) { return x.group === p.group && x.who === who && x.item === p.item && Number(x.region) === Number(p.region) && x.state !== '취소' && x.state !== '논의' && x.state !== '원장' && x.state !== '제안 예정' && brandKey_(x.brand) === brandKey_(brand); })[0];
+      old = picks.filter(function (x) { return x.group === p.group && x.who === who && x.item === p.item && Number(x.region) === Number(p.region) && x.state !== '취소' && x.state !== '미성사' && brandKey_(x.brand) === brandKey_(brand); })[0];
     }
-    if (['후보', '제외', '제안 예정', '논의', '원장', '취소'].indexOf(p.state) < 0 || (!old && (p.state === '논의' || p.state === '원장'))) return bad('상태를 확인해 주십시오.');
-    var rec = old ? stripRow_(old) : { group: p.group, who: who, brand: brand, item: p.item, region: Number(p.region), owner: '', planDate: '', expireDate: '', memo: '' };
+    if (['후보', '제외', '태핑', '미성사', '취소'].indexOf(p.state) < 0) return bad('상태를 확인해 주십시오.');
+    var tapped = old && old.state === '태핑', why = matchText_(p.reason, 300);
+    if (p.state === '미성사' ? !tapped : tapped && p.state !== '태핑' && !(p.state === '취소' && String(old.updatedAt).slice(0, 10) === today)) return bad(tapped ? '태핑을 끝내려면 성사되지 않은 사유를 입력해 주십시오.' : '태핑 중인 건만 미성사로 저장할 수 있습니다.'); // 잘못 누른 건은 당일에만 취소
+    if (p.state === '미성사' && ((dbCodes_().failReasons || []).indexOf(p.reasonType) < 0 || why.replace(/[^0-9A-Za-z가-힣]/g, '').length < 5)) return bad('사유 구분을 고르고, 구체적인 내용을 다섯 글자 이상 입력해 주십시오.');
+    var rec = old ? stripRow_(old) : { group: p.group, who: who, brand: brand, item: p.item, region: Number(p.region), owner: '', reason: '' };
     rec.state = p.state;
-    if (p.extend) rec.expireDate = matchPlus_(rec.expireDate > today ? rec.expireDate : today, MATCH_HOLD_DAYS);
-    else if (p.state === '제안 예정') {
-      rec.owner = matchText_(p.owner, 20); rec.planDate = /^\d{4}-\d{2}-\d{2}$/.test(p.planDate || '') ? p.planDate : ''; rec.memo = matchText_(p.memo, 200);
-      if (!rec.owner || !rec.planDate) return bad('담당자와 제안 예정일을 입력해 주십시오.');
-      rec.expireDate = matchPlus_(rec.planDate, MATCH_HOLD_DAYS);
-    }
-    matchWrite_('matchPicks', rec, old, user, [rec.brand, matchItemName_(rec.item) || rec.item, MATCH_REGIONS[rec.region], rec.state].join(' · '));
+    if (p.state === '태핑') { if (old && old.state === '태핑') return { ok: true }; rec.owner = matchText_(p.owner, 20); } // 이미 태핑 중이면 그대로
+    if (p.state === '미성사') rec.reason = p.reasonType + ' | ' + why;
+    matchWrite_('matchPicks', rec, old, user, [rec.brand, matchItemName_(rec.item) || rec.item, MATCH_REGIONS[rec.region], rec.state].concat(rec.state === '미성사' ? rec.reason : []).join(' · '));
     return { ok: true };
   }, true);
 }

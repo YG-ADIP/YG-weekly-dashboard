@@ -217,11 +217,9 @@ var DB_TABLES = {
       { key: 'brand', label: '브랜드', type: 'text' },
       { key: 'item', label: '품목', type: 'text' },
       { key: 'region', label: '권역 번호', type: 'number' },
-      { key: 'state', label: '상태', type: 'text' }, // 후보·제외·제안 예정·논의·원장(사업 원장에 등록함)·취소
+      { key: 'state', label: '상태', type: 'text' }, // 후보·제외·태핑·미성사·취소
       { key: 'owner', label: '담당자', type: 'text' },
-      { key: 'planDate', label: '제안 예정일', type: 'text' },
-      { key: 'expireDate', label: '자동 해제일', type: 'text' },
-      { key: 'memo', label: '메모', type: 'text' },
+      { key: 'reason', label: '미성사 사유', type: 'text' },
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
     ],

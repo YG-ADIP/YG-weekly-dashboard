@@ -5403,7 +5403,6 @@
     }
     await window.BrandMatch.render(card, {
       call: callDb, user: COLLAB.user === ADMIN_TEMP_USER ? "" : COLLAB.user,
-      openDeal: (p, done) => openRecordForm("deals", null, done, { defaults: { part: "광고", group: p.group, artist: p.who ? p.who.split(",").join(", ") : p.group, brand: p.brand, ckind: "광고", note: p.memo || "" } }),
     });
   }
   async function renderDataView(viewKey) {
