@@ -360,13 +360,15 @@ function matchSave_(p, user) {
       matchWrite_('matchUnits', { group: p.group, members: same ? same.members : mem.join(','), off: p.off ? 'Y' : '' }, same, user, (same ? same.members : mem.join(',')) + (p.off ? ' 해제' : ''));
       return { ok: true };
     }
-    if (p.kind === 'brand') { // 영업 브랜드 추가, 선호 멤버·매칭 포인트·진행 상태 수정
+    if (p.kind === 'brand') { // 영업 브랜드 추가·수정(items·regions·fans·point는 보낸 값으로 바꿈, 안 보낸 칸은 그대로)
       var name = matchText_(p.brand, 60), rows = readTable_('matchBrands'), row = rows.filter(function (x) { return p.id ? x.id === p.id : x.group === p.group && brandKey_(x.brand) === brandKey_(name); })[0];
-      if (p.id ? !row : !name || !matchCat_(p.item)) return bad('브랜드를 다시 선택해 주십시오.');
-      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: p.item, regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', status: '' };
-      if (row && matchCat_(p.item) && String(b.items).split(/\s*,\s*/).indexOf(p.item) < 0) b.items = b.items ? b.items + ', ' + p.item : p.item;
-      if (p.add && row && b.regions && String(b.regions).indexOf(MATCH_REGIONS[Number(p.region)]) < 0) b.regions += ', ' + MATCH_REGIONS[Number(p.region)];
-      if (p.fans) b.fans = (codes.members[b.group] || []).filter(function (m) { return p.fans.indexOf(m) >= 0; }).join(', ');
+      if (p.id ? !row : !brandKey_(name)) return bad('브랜드명을 입력해 주십시오.');
+      var items = (Array.isArray(p.items) ? p.items : row ? [] : [p.item]).filter(function (x, n, a) { return matchCat_(x) && a.indexOf(x) === n; });
+      if (!items.length && (Array.isArray(p.items) || !row)) return bad('품목을 하나 이상 선택해 주십시오.');
+      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: '', regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', status: '' };
+      if (items.length) b.items = items.join(', ');
+      if (Array.isArray(p.regions)) { var rs = MATCH_REGIONS.filter(function (x, n) { return p.regions.map(Number).indexOf(n) >= 0; }); b.regions = rs.length === MATCH_REGIONS.length ? '' : rs.join(', '); }
+      if (Array.isArray(p.fans)) b.fans = (codes.members[b.group] || []).filter(function (m) { return p.fans.indexOf(m) >= 0; }).join(', ');
       if (p.point !== undefined) b.point = matchText_(p.point, 200);
       if (p.status !== undefined) b.status = MATCH_STATUSES.indexOf(p.status) >= 0 ? p.status : '';
       matchWrite_('matchBrands', b, row, user, b.brand + ' · ' + (b.status || '상태 없음'));
