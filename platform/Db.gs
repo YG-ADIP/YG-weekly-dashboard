@@ -217,7 +217,7 @@ var DB_TABLES = {
       { key: 'brand', label: '브랜드', type: 'text' },
       { key: 'item', label: '품목', type: 'text' },
       { key: 'region', label: '권역 번호', type: 'number' },
-      { key: 'state', label: '상태', type: 'text' }, // 후보·제외·제안 예정·논의·취소
+      { key: 'state', label: '상태', type: 'text' }, // 후보·제외·제안 예정·논의·원장(사업 원장에 등록함)·취소
       { key: 'owner', label: '담당자', type: 'text' },
       { key: 'planDate', label: '제안 예정일', type: 'text' },
       { key: 'expireDate', label: '자동 해제일', type: 'text' },
@@ -531,6 +531,28 @@ function bumpDbVer_() {
   DB_VER_ = String(new Date().getTime()) + Math.random().toString(36).slice(2, 6);
   try { CacheService.getScriptCache().put('dbver', DB_VER_, 21600); } catch (e) {}
 }
+// 브랜드 매칭 표(restricted)는 버전을 따로 씀 — 매칭 탭의 저장·새로고침이 주간 대시보드 캐시를 비우지 않게
+var MATCH_VER_ = null;
+function matchVer_() {
+  if (MATCH_VER_) return MATCH_VER_;
+  var c = CacheService.getScriptCache(), v = c.get('matchver');
+  if (!v) { v = 'm' + new Date().getTime(); c.put('matchver', v, 21600); }
+  return (MATCH_VER_ = v);
+}
+function bumpMatchVer_() {
+  Object.keys(TBL_MEMO_).forEach(function (k) { if (k === 'log' || matchRestricted_(k)) delete TBL_MEMO_[k]; });
+  MATCH_VER_ = 'm' + new Date().getTime() + Math.random().toString(36).slice(2, 6);
+  try { CacheService.getScriptCache().put('matchver', MATCH_VER_, 21600); } catch (e) {}
+}
+function matchRestricted_(tableKey) { return !!(DB_TABLES[tableKey] && DB_TABLES[tableKey].restricted); }
+// 변경 이력에서 매칭 탭 기록은 광고 파트·관리자에게만 보임
+function matchFilterLog_(rows) {
+  var hide = {};
+  Object.keys(DB_TABLES).forEach(function (k) { if (DB_TABLES[k].restricted) hide[DB_TABLES[k].sheet] = 1; });
+  return rows.filter(function (r) { return !hide[r.table]; });
+}
+var MATCH_DENIED_ = { ok: false, error: 'forbidden', message: '광고 파트 전용 화면입니다. 팀원 명단의 파트를 확인해 주십시오.' };
+function matchReady_() { return typeof matchApi_ === 'function'; } // Match.gs가 빠져도 주간 대시보드는 그대로 동작
 function cacheGetBig_(cache, key) {
   var head = cache.get(key);
   if (!head) return null;
@@ -549,15 +571,15 @@ function cachePutBig_(cache, key, text, ttl) {
   cache.putAll(map, ttl);
   cache.put(key, 'N:' + n, ttl);
 }
-function readTable_(key) {
+function readTable_(key, fresh) { // fresh: 이 표만 시트에서 다시 읽어 캐시를 새 값으로 바꿈
   if (IN_LOCK_) return readTableRaw_(key);
-  if (TBL_MEMO_[key]) return JSON.parse(TBL_MEMO_[key]);
+  if (!fresh && TBL_MEMO_[key]) return JSON.parse(TBL_MEMO_[key]);
   var cache = null, ck = null;
   if (!TBL_CACHE_SKIP[key]) {
     try {
       cache = CacheService.getScriptCache();
-      ck = 'tbl:' + String(cfg_().sources.dbSheet).slice(0, 16) + ':' + key + ':' + dbVer_(); // 읽기 전에 버전 확정(경합 시에도 옛 버전 키에만 저장)
-      var hit = cacheGetBig_(cache, ck);
+      ck = 'tbl:' + String(cfg_().sources.dbSheet).slice(0, 16) + ':' + key + ':' + (matchRestricted_(key) ? matchVer_() : dbVer_()); // 읽기 전에 버전 확정(경합 시에도 옛 버전 키에만 저장)
+      var hit = fresh ? null : cacheGetBig_(cache, ck);
       if (hit) { TBL_MEMO_[key] = hit; return JSON.parse(hit); }
     } catch (e) { ck = null; }
   }
@@ -760,12 +782,12 @@ function nextId_(key, rec, rows) {
   return p + ('0000' + (m2 + 1)).slice(-5);
 }
 
-function withLock_(fn) {
+function withLock_(fn, matchOnly) { // matchOnly: 매칭 표만 쓰는 작업
   if (IN_LOCK_) return fn(); // 이미 잠금 안(여러 건 저장 등) — 안쪽에서 잠금을 다시 잡거나 먼저 풀지 않음
   var lock = LockService.getScriptLock();
   waitLockOrBusy_(lock, 30000); // 30초 넘게 기다려야 하면 'busy'로 안내(아무것도 저장하지 않음)
   IN_LOCK_++;
-  try { return fn(); } finally { IN_LOCK_--; if (!IN_LOCK_) bumpDbVer_(); lock.releaseLock(); }
+  try { return fn(); } finally { IN_LOCK_--; if (!IN_LOCK_) { if (matchOnly) bumpMatchVer_(); else bumpDbVer_(); } lock.releaseLock(); }
 }
 
 // 레코드 하나 저장. input.id가 있으면 수정(baseUpdatedAt이 현재 값과 다르면 충돌), 없으면 추가.
@@ -2626,7 +2648,7 @@ function dbApi(action, password, user, payloadJson) {
   try {
     var res;
     switch (action) {
-      case 'matchData': case 'matchSave': case 'matchSuggest': case 'matchTop': case 'matchTopSave': case 'matchTopSearch': res = matchApi_(action, payload, user, isAdmin); break;
+      case 'matchScreen': case 'matchData': case 'matchSave': case 'matchSuggest': case 'matchTop': case 'matchTopSave': case 'matchTopSearch': res = !matchReady_() ? { ok: false, error: 'not_ready', message: '브랜드 매칭 파일(Match)이 설치되어 있지 않습니다.' } : matchApi_(action, payload, user, isAdmin); break;
       case 'adminCheck': res = { ok: true }; break;
       case 'approve': res = dbApprove_(payload.ids, payload.approve !== false, user); break;
       case 'setBasis': res = dbSetBasis_(payload.ids, payload.basis, user); break;
@@ -2666,7 +2688,7 @@ function dbApi(action, password, user, payloadJson) {
         break;
       case 'list':
         res = { ok: true, rows: readTable_(payload.table).map(stripRow_) };
-        if (payload.table === 'log' && !matchAllowed_(user, isAdmin)) res.rows = matchFilterLog_(res.rows);
+        if (payload.table === 'log' && !(matchReady_() && matchAllowed_(user, isAdmin))) res.rows = matchFilterLog_(res.rows);
         break;
       case 'save': res = dbSave_(payload.table, payload.record || {}, user, payload.baseUpdatedAt, isAdmin, !!payload.allowBlank); break;
       case 'saveMany': res = dbSaveMany_(payload.table, payload.records, user, isAdmin, !!payload.allowBlank); break;

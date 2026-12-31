@@ -4822,7 +4822,7 @@
 
 
   // 협업 DB 호출: 읽기는 일시 오류면 재시도, 저장은 '서버가 실행 전에 거절'했거나 'busy'(잠금 대기 초과·아무것도 안 씀)일 때만 재시도
-  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck", "matchData", "matchTop"]);
+  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck", "matchScreen", "matchData", "matchTop"]);
   let metaInflight = null;
   async function callDb(action, payload) {
     if (action === "meta" && !payload) { // 동시에 여러 곳에서 부르면 한 번만 요청
@@ -5385,7 +5385,22 @@
   // 브랜드 매칭 탭(광고 파트 전용): 팀원 명단의 파트로 메뉴를 보이고, 데이터는 서버가 한 번 더 확인
   function matchAllowed() { return isAdminMode() || !!(COLLAB.meta && COLLAB.meta.members || []).find(m => m.name === COLLAB.user && /광고|통합/.test(m.part || "")); }
   async function renderMatchView(card) {
-    if (!window.BrandMatch) { card.appendChild(elText("p", "state-msg2 err2", "브랜드 매칭 화면을 불러오지 못했습니다.")); return; }
+    if (!window.BrandMatch) { // 화면 파일은 이 탭을 처음 열 때만 받음(첫 화면 속도와 무관)
+      const wait = elText("p", "muted", "불러오는 중입니다…"); card.appendChild(wait);
+      let msg = "";
+      try {
+        const res = await callDb("matchScreen");
+        if (!res.ok) msg = res.message || res.error;
+        else if (!window.BrandMatch) {
+          const t = document.createElement("template"); t.innerHTML = res.html;
+          t.content.querySelectorAll("style").forEach(n => document.head.appendChild(n));
+          t.content.querySelectorAll("script").forEach(n => { const s = document.createElement("script"); s.textContent = n.textContent; document.body.appendChild(s); });
+        }
+      } catch (e) { msg = e.message; }
+      wait.remove();
+      if (!window.BrandMatch) { card.appendChild(elText("p", "state-msg2 err2", "브랜드 매칭 화면을 불러오지 못했습니다" + (msg ? ": " + msg : "."))); return; }
+      if (!card.isConnected) return; // 불러오는 동안 다른 탭으로 옮긴 경우
+    }
     await window.BrandMatch.render(card, {
       call: callDb, user: COLLAB.user === ADMIN_TEMP_USER ? "" : COLLAB.user,
       openDeal: (p, done) => openRecordForm("deals", null, done, { defaults: { part: "광고", group: p.group, artist: p.who ? p.who.split(",").join(", ") : p.group, brand: p.brand, ckind: "광고", note: p.memo || "" } }),
@@ -7824,6 +7839,5 @@
     try { const meta = await callDb("meta"); if (meta.ok) { COLLAB.meta = meta; renderYearOptions(); } } catch (e) {}
   }
 </script>
-<? if (!shareView) { ?><?!= HtmlService.createHtmlOutputFromFile('Match').getContent() ?><? } ?>
 </body>
 </html>

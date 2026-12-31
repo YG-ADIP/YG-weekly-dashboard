@@ -1,4 +1,4 @@
-<!-- 브랜드 매칭 화면(광고 파트 전용) — Index.html에 끼워 넣음. 데이터·판정은 Match.gs, 여기서는 표시와 입력만.
+<!-- 브랜드 매칭 화면(광고 파트 전용) — 탭을 처음 열 때 Index.html이 불러옴(matchScreen). 데이터·판정은 Match.gs, 여기서는 표시와 입력만.
      실제 브랜드·금액·유닛 구성은 이 파일에 쓰지 않는다(공개 저장소). -->
 <style>
 .mt{--ml:#e1e5ee;--ms:#5f687b;--dp:#2456c8;font-size:14px;line-height:1.5;word-break:keep-all;color:#1d2433}
@@ -36,7 +36,7 @@
 </style>
 <script>
 (function () {
-  const VIEWS = ["카테고리 현황", "브랜드 매칭 추천", "제안 예정", "모델료", "경합 범위"], TAXV = "카테고리 관리";
+  const VIEWS = ["카테고리 현황", "브랜드 매칭 추천", "제안 현황", "모델료", "경합 범위"], TAXV = "카테고리 관리";
   const FEE_N = [["1개국", n => n === 1], ["2~5개국", n => n >= 2 && n <= 5], ["6~10개국", n => n >= 6 && n <= 10], ["11개국 이상", n => n >= 11 && n !== "G"], ["글로벌", n => n === "G"]];
   let DB = null, ctx = null, root = null, dlg = null, R = [], ITEMS = {}, CATOF = {}, PATH = {}, SG = {}, OPEN = {}, DRAFT = {}, TOP = {}, err = "";
   const S = { a: "", v: VIEWS[0], m: 0, c: "", r: 0, g: "", t: "전원", w: [], u: "전원", p: "12", x: "권역별", f: "", i: "" };
@@ -76,6 +76,7 @@
     return { x, k, tg };
   }
   const conf = (i, r) => mine().filter(x => !x.neg && x.r.includes(r) && holds(x, i)).map(x => state(x, r, i));
+  const GO = { "제안 예정": "제안 예정", "논의": "논의 중" }, going = p => !!GO[p.state];
   const nego = (i, r) => mine().filter(x => x.neg && x.r.includes(r) && x.c.includes(i));
   const gconf = (g, r) => mine().filter(x => !x.neg && x.r.includes(r)).flatMap(x => {
     if (x.none) return x.cat === g ? [{ x, k: "non", tg: "비경합", lb: "비경합" }] : [];
@@ -98,7 +99,7 @@
   const history = b => { const k = S.a + b; if (!HIST[k]) { const x = info(b); HIST[k] = DB.history.filter(h => same(h.brand, b) || (x && named(x, h.brand))).sort((p, q) => q.year - p.year); } return HIST[k]; };
   const hbtn = b => { const n = history(b).length; return n ? `<button type="button" class="hs" data-act="hist" data-b="${esc(b)}">협업 이력 ${n}건</button>` : ""; };
   function clash(b) {
-    const l = DB.picks.filter(p => p.state === "제안 예정" && same(p.brand, b)).map(p => `${gname(p.group)} ${who(pw(p))} 제안 예정 (${p.owner})`)
+    const l = DB.picks.filter(p => going(p) && same(p.brand, b)).map(p => `${gname(p.group)} ${who(pw(p))} ${GO[p.state]} (${p.owner})`)
       .concat(DB.contracts.filter(x => same(x.b, b)).map(x => `${gname(x.g)} ${who(x.mem)} ${x.neg ? "논의 중" : "계약 중"}`));
     return l.filter((x, n) => l.indexOf(x) === n);
   }
@@ -134,7 +135,7 @@
   const spill = (b, g, i, r, x) => `<select class="pl" data-bf="status" data-g="${esc(g)}" data-id="${x ? x.id : ""}" data-b="${esc(b)}" ${at(i, r)} aria-label="${esc(b)} 진행 상태"><option value="">상태 없음</option>${DB.statuses.map(o => `<option${x && o === x.status ? " selected" : ""}>${o}</option>`).join("")}</select>`;
   const pills = (b, i, r, x) => `<div class="pls">${cpill(b, x, r)}${spill(b, S.a, i, r, x)}</div>`;
   function recs(i, r, n) {
-    const s = SG[sk(CATOF[i], r)], skip = DB.contracts.filter(x => x.g === S.a).map(x => x.b).concat(DB.picks.filter(p => p.group === S.a && p.item === i && +p.region === r && (p.state === "제안 예정" || sameWho(p))).map(p => p.brand));
+    const s = SG[sk(CATOF[i], r)], skip = DB.contracts.filter(x => x.g === S.a).map(x => x.b).concat(DB.picks.filter(p => p.group === S.a && p.item === i && +p.region === r && (going(p) || sameWho(p))).map(p => p.brand));
     let mineB = DB.brands.filter(x => x.g === S.a && x.items.includes(i) && (!x.r.length || x.r.includes(r)) && !skip.some(b => named(x, b))).sort((a, b) => likes(b) - likes(a) || b.fans.length - a.fans.length);
     let ai = ((s && s.items && s.items[i]) || []).filter(x => !skip.some(b => same(b, x.b)) && !(info(x.b) && info(x.b).items.includes(i)));
     if (S.f) { mineB = mineB.filter(x => contact(x.b, x, r).ok); ai = ai.filter(x => contact(x.b, info(x.b), r).ok); }
@@ -169,14 +170,14 @@
   function itemCell(i, r) {
     if (banned(i)) return `<div class="ic no">제안 제외</div>`;
     const l = conf(i, r), seen = [], ln = l.map(z => `<span class="t ${z.k}"><b>${esc(tag(z.x.mem) || "전원")}</b> <small>${WORD[z.k]}${z.tg ? " · " + esc(z.tg) : ""}</small></span>`).filter(h => !seen.includes(h) && seen.push(h)).join("");
-    const open = !active(l).length, sub = [nego(i, r).length ? "논의 중" : "", picks("제안 예정", i, r).length ? "제안 예정" : ""].filter(Boolean).join(" · ");
+    const open = !active(l).length, sub = [nego(i, r).length || picks("논의", i, r).length ? "논의 중" : "", picks("제안 예정", i, r).length ? "제안 예정" : ""].filter(Boolean).join(" · ");
     const h = (open ? `<span class="ok">제안 가능${sub ? ` <small>${sub}</small>` : ""}</span>` : "") + ln + (rest(i, r).length ? `<span class="ok">그 외 멤버 제안 가능</span>` : "");
     return `<button type="button" class="ic${open ? " free" : ""}${turned("i" + i + r, h)}" data-act="${l.length ? "detail" : "go"}" ${at(i, r)} aria-label="${esc(i)} ${R[r]}">${h}</button>`;
   }
   function board() {
     const front = (g, r) => {
       const seen = new Set(), one = z => { const k = z.x.b + z.x.mem; return !seen.has(k) && seen.add(k); };
-      const h = gconf(g, r).filter(one).map(chip).join("") + gnego(g, r).map(nchip).join("") + ITEMS[g].map(i => picks("제안 예정", i, r).map(bchip).join("") + picks("후보", i, r).map(p => `<span class="t cand">${esc(p.brand)}</span>`).join("")).join("") || `<span class="e">제안 가능</span>`;
+      const h = gconf(g, r).filter(one).map(chip).join("") + gnego(g, r).map(nchip).join("") + ITEMS[g].map(i => picks("논의", i, r).map(p => nchip({ b: p.brand, mem: pw(p) })).join("") + picks("제안 예정", i, r).map(bchip).join("") + picks("후보", i, r).map(p => `<span class="t cand">${esc(p.brand)}</span>`).join("")).join("") || `<span class="e">제안 가능</span>`;
       return `<button type="button" class="cell${turned("g" + g + r, h)}" data-act="cat" data-g="${esc(g)}" tabindex="-1" aria-label="${esc(g)} ${R[r]}">${h}</button>`;
     };
     const row = g => {
@@ -198,7 +199,7 @@
   }
   function openDetail(i, r) {
     const sec = (t, b) => b ? `<section><h4>${t}</h4>${b}</section>` : "", left = rest(i, r), soon = w => { const z = conf(i, r).find(q => q.k === "fut" && (!q.x.mem.length || q.x.mem.some(m => w.includes(m)))); return z ? ` <small>${esc(z.tg)} 계약 예정</small>` : ""; }, us = DB.units.filter(u => u.g === S.a && u.mem.every(m => left.includes(m))), to = w => `<button type="button" data-act="go" data-w="${esc(w.join(","))}" ${at(i, r)}>${esc(w.join("·"))}${soon(w)}</button>`;
-    openDlg(dhead(`${i} · ${R[r]}`, `${G().name} · ${dateAt(S.m)} 기준`) + `<div class="mt">${sec("계약", conf(i, r).map(crow).join(""))}${sec("논의 중", nego(i, r).map(nrow).join(""))}${sec("제안 가능한 유닛", us.length ? `<div class="fr">${us.map(u => to(u.mem)).join("")}</div>` : "")}${sec("제안 가능한 멤버", left.length ? `<div class="fr">${left.map(m => to([m])).join("")}</div>` : "")}${active(conf(i, r)).length ? "" : `<button type="button" class="sv" data-act="go" ${at(i, r)}>브랜드 매칭 추천 보기</button>`}</div>`);
+    openDlg(dhead(`${i} · ${R[r]}`, `${G().name} · ${dateAt(S.m)} 기준`) + `<div class="mt">${sec("계약", conf(i, r).map(crow).join(""))}${sec("논의 중", nego(i, r).map(nrow).concat(picks("논의", i, r).map(p => `<div class="row"><div><b>${esc(p.brand)}</b><span>${esc(who(pw(p)))}</span><span>담당 ${esc(p.owner)}</span></div></div>`)).join(""))}${sec("제안 가능한 유닛", us.length ? `<div class="fr">${us.map(u => to(u.mem)).join("")}</div>` : "")}${sec("제안 가능한 멤버", left.length ? `<div class="fr">${left.map(m => to([m])).join("")}</div>` : "")}${active(conf(i, r)).length ? "" : `<button type="button" class="sv" data-act="go" ${at(i, r)}>브랜드 매칭 추천 보기</button>`}</div>`);
   }
   // ---- 브랜드 매칭 추천 ----
   function matching() {
@@ -209,9 +210,9 @@
   // ---- 제안 예정 ----
   const binfo = p => DB.brands.find(x => x.g === p.group && named(x, p.brand));
   function booking() {
-    const l = DB.picks.filter(p => p.state === "제안 예정").sort((x, y) => x.planDate < y.planDate ? -1 : 1);
-    if (!l.length) return "<p>제안 예정으로 등록된 브랜드가 없습니다. 브랜드 매칭 추천에서 [제안 등록]을 누르십시오.</p>";
-    return `<div class="scroll"><table class="ls bo"><thead><tr><th>브랜드</th><th>아티스트</th><th>카테고리 · 권역</th><th>담당자</th><th>진행 상태</th><th>제안 예정일</th><th>만료일</th><th></th></tr></thead><tbody>${l.map(p => `<tr><td><b>${esc(p.brand)}</b><div class="pls">${cpill(p.brand, binfo(p), +p.region)}</div>${p.memo ? `<span class="s">${esc(p.memo)}</span>` : ""}</td><td>${esc(gname(p.group))}<span class="s">${esc(who(pw(p)))}</span></td><td>${esc(p.item)}<span class="s">${R[p.region]}</span></td><td>${esc(p.owner)}</td><td>${spill(p.brand, p.group, p.item, +p.region, binfo(p))}</td><td>${esc(p.planDate)}</td><td>${esc(p.expireDate)}</td><td><div class="yn"><button type="button" class="k" data-act="start" data-id="${p.id}">논의 전환</button><button type="button" class="x" data-act="extend" data-id="${p.id}">기한 연장</button><button type="button" class="x" data-act="drop" data-id="${p.id}">등록 취소</button></div></td></tr>`).join("")}</tbody></table></div>`;
+    const l = DB.picks.filter(going).sort((x, y) => x.state !== y.state ? (x.state === "논의" ? -1 : 1) : x.planDate < y.planDate ? -1 : 1);
+    if (!l.length) return "<p>제안 예정이거나 논의 중인 브랜드가 없습니다. 브랜드 매칭 추천에서 [제안 등록]을 누르십시오.</p>";
+    return `<p class="muted">논의 중인 건은 이 화면에만 기록됩니다. 보고하거나 확정할 때 [사업 원장 등록]을 누르십시오.</p><div class="scroll"><table class="ls bo"><thead><tr><th>구분</th><th>브랜드</th><th>아티스트</th><th>카테고리 · 권역</th><th>담당자</th><th>진행 상태</th><th>제안 예정일</th><th>만료일</th><th></th></tr></thead><tbody>${l.map(p => `<tr><td><span class="t ${p.state === "논의" ? "neg" : "bk"}">${GO[p.state]}</span></td><td><b>${esc(p.brand)}</b><div class="pls">${cpill(p.brand, binfo(p), +p.region)}</div>${p.memo ? `<span class="s">${esc(p.memo)}</span>` : ""}</td><td>${esc(gname(p.group))}<span class="s">${esc(who(pw(p)))}</span></td><td>${esc(p.item)}<span class="s">${R[p.region]}</span></td><td>${esc(p.owner)}</td><td>${spill(p.brand, p.group, p.item, +p.region, binfo(p))}</td><td>${esc(p.planDate)}</td><td>${p.state === "논의" ? "" : esc(p.expireDate)}</td><td><div class="yn">${p.state === "논의" ? `<button type="button" class="k" data-act="ledger" data-id="${p.id}">사업 원장 등록</button><button type="button" class="x" data-act="drop" data-id="${p.id}">논의 종료</button>` : `<button type="button" class="k" data-act="start" data-id="${p.id}">논의 시작</button><button type="button" class="x" data-act="extend" data-id="${p.id}">기한 연장</button><button type="button" class="x" data-act="drop" data-id="${p.id}">등록 취소</button>`}</div></td></tr>`).join("")}</tbody></table></div>`;
   }
   // ---- 모델료 ----
   const feeRows = () => DB.fees.filter(x => x.g === S.a && (!x.mem.length ? "전원" : x.mem.length > 1 ? "유닛" : "개인") === S.u && x.m && (x.m >= 12 ? "12" : x.m > 3 ? "6" : "3") === S.p);
@@ -437,7 +438,8 @@
       case "no": pick(d, "제외"); break;
       case "undo": case "drop": change(d.id, "취소"); break;
       case "extend": change(d.id, "제안 예정", { extend: true }); break;
-      case "start": { const p = DB.picks.find(x => x.id === d.id); if (ctx.openDeal) ctx.openDeal(p, () => change(d.id, "논의")); break; }
+      case "start": change(d.id, "논의"); break;
+      case "ledger": { const p = DB.picks.find(x => x.id === d.id); if (ctx.openDeal) ctx.openDeal(p, () => change(d.id, "원장")); break; }
       case "ans": answer(d.id, d.w, d.v, d.y); break;
       case "scopesave": { const x = DB.contracts.find(c => c.id === d.id), q = DRAFT[d.id]; save({ kind: "scope", key: x.id, brand: x.b, block: q.c.concat(x.hid || []), regions: q.rset ? q.r : null, sell: q.sell, text: x.q }).then(ok => { if (ok) { delete DRAFT[d.id]; draw(); } }); break; }
     }
@@ -461,8 +463,8 @@
     if (S.v === VIEWS[0]) { S.t = "전원"; S.w = []; } // 현황은 전원·유닛·개인 계약을 한 화면에 함께 표시
     if (S.v === TAXV && !DB.taxAll) S.v = VIEWS[0];
     if (S.v !== "모델료" && !DB.groups.some(g => g.key === S.a)) { S.a = DB.groups[0].key; setTarget(); } // 모델료 이력만 있는 그룹은 모델료에서만 선택
-    const body = { "카테고리 현황": board, "브랜드 매칭 추천": matching, "제안 예정": booking, "모델료": fees, "경합 범위": scope, [TAXV]: taxes }[S.v]();
-    root.innerHTML = `<div class="bar">${S.v === "제안 예정" || S.v === TAXV ? "" : seg("a", DB.groups.concat(S.v === "모델료" ? DB.past : []).map(g => [g.key, g.name]))}${seg("v", VIEWS.concat(DB.taxAll ? TAXV : []).map(v => [v, v]))}<button type="button" class="lk" data-act="reload">새로고침</button></div>${[err].concat(DB.notes).filter(Boolean).map(m => `<div class="msg" role="alert">${esc(m)}</div>`).join("")}${body}`;
+    const body = { "카테고리 현황": board, "브랜드 매칭 추천": matching, "제안 현황": booking, "모델료": fees, "경합 범위": scope, [TAXV]: taxes }[S.v]();
+    root.innerHTML = `<div class="bar">${S.v === "제안 현황" || S.v === TAXV ? "" : seg("a", DB.groups.concat(S.v === "모델료" ? DB.past : []).map(g => [g.key, g.name]))}${seg("v", VIEWS.concat(DB.taxAll ? TAXV : []).map(v => [v, v]))}<button type="button" class="lk" data-act="reload">새로고침</button></div>${[err].concat(DB.notes).filter(Boolean).map(m => `<div class="msg" role="alert">${esc(m)}</div>`).join("")}${body}`;
   }
   async function load(fresh) {
     if (!DB || fresh) { root.classList.toggle("busy", !!DB); if (!DB) root.innerHTML = `<p class="muted">불러오는 중입니다…</p>`; }
@@ -471,7 +473,7 @@
     finally { root.classList.remove("busy"); }
     draw();
   }
-  // c: { call(action, payload) → Promise, user, openDeal(제안 예정 건, 저장 후 콜백) }
+  // c: { call(action, payload) → Promise, user, openDeal(논의 중인 건, 저장 후 콜백): 담당자가 [사업 원장 등록]을 누를 때만 }
   window.BrandMatch = { render(host, c) {
     ctx = c; DB = null; DRAFT = {}; TOP = {}; TS = null; root = document.createElement("div"); root.className = "mt"; host.appendChild(root);
     if (dlg) dlg.remove(); dlg = document.createElement("dialog"); dlg.className = "mt-d"; host.appendChild(dlg);

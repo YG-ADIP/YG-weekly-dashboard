@@ -668,7 +668,7 @@ function keepCodes_(config) { config.codes = JSON.parse(JSON.stringify(cfg_().co
 function clearDataCaches_(config) {
   var keys = ['kpiByWeek', 'insightByWeek'];
   if (config.sources.totalList) keys.push('totalList_' + config.sources.totalList); // 토탈리스트 주소를 바꾸거나 저장하면 바로 새로 읽음
-  if (config.sources.contactSheet) keys.push(matchContactKey_(config.sources.contactSheet));
+  if (config.sources.contactSheet && matchReady_()) keys.push(matchContactKey_(config.sources.contactSheet));
   var y = config.general.year;
   [y - 1, y, y + 1].forEach(function (yy) { for (var m = 1; m <= 12; m++) keys.push('teamCal_' + yy + '_' + m); });
   try { CacheService.getScriptCache().removeAll(keys); } catch (e) {}
