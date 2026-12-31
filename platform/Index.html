@@ -876,6 +876,7 @@
   body:not(.admin-mode2) .app-tab2[data-view="kpi"],
   body:not(.admin-mode2) .app-tab2[data-view="members"] { display: none; }
   body.admin-mode2 .app-tab2[data-view="guide"] { display: none; }
+  body:not(.admin-mode2):not(.match-on2) .app-tab2[data-view="match"] { display: none; } /* 브랜드 매칭: 광고 파트·관리자만(서버도 확인) */
   body:not(.admin-mode2) .app-tab2[data-view="analysis"] { display: none; } /* 분석: 우선 관리자 모드에서만(2026-12) */
   /* 분석 > 진행 불발 */
   .an-bar2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
@@ -4729,6 +4730,7 @@
     { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태, KPI 연도와 상관없이). '진행 단계'는 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
     { key: "settings", title: "기준 정보", tables: [], desc: "운영 연도와 진행 단계·드롭다운 목록입니다. 관리자 모드에서 바꿀 수 있습니다." },
     { key: "analysis", title: "분석", tables: [], adminOnly: true, desc: "사업 원장을 확정·예상(보고 진행 중)·불발로 나눠 봅니다(관리자 모드 전용). 금액은 계약금액 × KPI 고정환율로 환산한 원화(계약 기준, 억원)입니다." },
+    { key: "match", title: "브랜드 매칭", tables: [], desc: "아티스트별 카테고리·권역 점유 현황과 제안 브랜드를 관리합니다(광고 파트 전용)." }, // 화면: Match.html, 서버: Match.gs
     { key: "guide", title: "가이드", tables: [], desc: "입력 방법과 입력 기준을 정리한 사용 가이드입니다. 전략목표 공식 평가 기준은 관리자가 등록한 내용이 그대로 표시됩니다." },
     { key: "admin", title: "관리자 설정", tables: [], adminOnly: true, desc: "대시보드 제목·데이터 연결·화면 구성·비밀번호를 바꿉니다. 각 칸의 ? 에 마우스를 올리면 무엇을 넣는지와 영향이 나옵니다." },
   ];
@@ -4820,7 +4822,7 @@
 
 
   // 협업 DB 호출: 읽기는 일시 오류면 재시도, 저장은 '서버가 실행 전에 거절'했거나 'busy'(잠금 대기 초과·아무것도 안 씀)일 때만 재시도
-  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck"]);
+  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck", "matchData"]);
   let metaInflight = null;
   async function callDb(action, payload) {
     if (action === "meta" && !payload) { // 동시에 여러 곳에서 부르면 한 번만 요청
@@ -5092,6 +5094,7 @@
   // 상단 메뉴 구성(2026-11): 대시보드 · 보고 진행 현황 · 입력하기 ▾ · 관리 ▾
   const NAV_LAYOUT = [
     "dashboard", "report",
+    "match", // 광고 파트·관리자 모드에서만 보임(2026-12)
     "analysis", // 관리자 모드 전용(2026-12)
     { key: "input", title: "입력하기", views: ["deals", "agenda", "trend"] },
     "guide", // 사용자 화면 전용(관리자 모드에서는 숨김)
@@ -5112,6 +5115,8 @@
     });
   }
   function updateUserChip() {
+    document.body.classList.toggle("match-on2", matchAllowed());
+    if (COLLAB.view === "match") { if (matchAllowed()) renderDataView("match"); else switchView("dashboard"); } // 이름을 바꾸면 권한을 다시 확인
     const chip = document.getElementById("userChip");
     const ww = currentWriteWeek();
     if (chip) chip.textContent = "\u{1F464} " + (COLLAB.user || "이름 선택") + (COLLAB.user && ww ? ` · ${weekTitle(ww.key)} 작성` : "");
@@ -5377,6 +5382,15 @@
       slot.appendChild(b);
     });
   }
+  // 브랜드 매칭 탭(광고 파트 전용): 팀원 명단의 파트로 메뉴를 보이고, 데이터는 서버가 한 번 더 확인
+  function matchAllowed() { return isAdminMode() || !!(COLLAB.meta && COLLAB.meta.members || []).find(m => m.name === COLLAB.user && /광고|통합/.test(m.part || "")); }
+  async function renderMatchView(card) {
+    if (!window.BrandMatch) { card.appendChild(elText("p", "state-msg2 err2", "브랜드 매칭 화면을 불러오지 못했습니다.")); return; }
+    await window.BrandMatch.render(card, {
+      call: callDb, user: COLLAB.user === ADMIN_TEMP_USER ? "" : COLLAB.user,
+      openDeal: (p, done) => openRecordForm("deals", null, done, { defaults: { part: "광고", group: p.group, artist: p.who ? p.who.split(",").join(", ") : p.group, brand: p.brand, ckind: "광고", note: p.memo || "" } }),
+    });
+  }
   async function renderDataView(viewKey) {
     const host = document.getElementById("dataView");
     const view = DATA_VIEWS.find(v => v.key === viewKey);
@@ -5399,6 +5413,7 @@
     }
     if (viewKey === "settings") { card.appendChild(renderSettingsView()); return; }
     if (viewKey === "report") { await renderReportView(card); return; }
+    if (viewKey === "match") { await renderMatchView(card); return; }
     if (viewKey === "analysis") { if (!isAdminMode()) { card.appendChild(elText("p", "state-msg2", "관리자 모드에서만 볼 수 있습니다.")); return; } await renderAnalysisView(card); return; }
     if (viewKey === "kpi") { const fxBox = el("div", "fx-panel2"); card.appendChild(fxBox); renderFxPanel(fxBox); }
     for (const t of view.tables) {
@@ -7808,5 +7823,6 @@
     try { const meta = await callDb("meta"); if (meta.ok) { COLLAB.meta = meta; renderYearOptions(); } } catch (e) {}
   }
 </script>
+<? if (!shareView) { ?><?!= HtmlService.createHtmlOutputFromFile('Match').getContent() ?><? } ?>
 </body>
 </html>
