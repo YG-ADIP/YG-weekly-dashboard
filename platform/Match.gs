@@ -20,6 +20,7 @@ var MATCH_TAX = [
 var MATCH_REGIONS = ['한국', '일본', '중화권', '동남아', '북미', '유럽·기타'];
 var MATCH_BAN = { BABYMONSTER: ['주류'] }; // 미성년 멤버가 있어 제안하지 않는 품목
 var MATCH_DRINKS = ['생수', '탄산음료', '커피', '차·주스', '에너지·스포츠음료'];
+var MATCH_CONTACTS = ['있음', '담당자만', '없음'], MATCH_STATUSES = ['컨택예정', '컨택중', '검토중'];
 var MATCH_HOLD_DAYS = 28; // 부킹 자동 해제: 제안 예정일 + 28일
 
 function matchCat_(item) {
@@ -273,6 +274,10 @@ function matchData_(fresh) {
     ok: true, today: today, tax: MATCH_TAX, regions: MATCH_REGIONS, notes: notes,
     groups: groups.map(function (g) { return { key: g, name: ko[g] || g, members: codes.members[g] || [], ban: MATCH_BAN[g] || [] }; }),
     units: readTable_('matchUnits').map(stripRow_).filter(function (u) { return u.off !== 'Y'; }).map(function (u) { return { id: u.id, g: u.group, mem: String(u.members).split(',') }; }),
+    brands: readTable_('matchBrands').filter(function (b) { return b.group && b.brand; }).map(function (b) {
+      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).filter(matchCat_), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, contact: b.contact, status: b.status };
+    }),
+    contacts: MATCH_CONTACTS, statuses: MATCH_STATUSES,
     contracts: contracts, picks: picks, fees: matchFees_(readTable_('dealHistory'), contracts), history: history,
   };
 }
@@ -305,6 +310,15 @@ function matchSave_(p, user) {
       if (!p.id && mem.length < 2) return bad('유닛은 두 명 이상 골라 주십시오.');
       if (p.id && !same) return bad('이미 바뀐 유닛입니다.');
       matchWrite_('matchUnits', { group: p.group, members: same ? same.members : mem.join(','), off: p.off ? 'Y' : '' }, same, user, (same ? same.members : mem.join(',')) + (p.off ? ' 해제' : ''));
+      return { ok: true };
+    }
+    if (p.kind === 'brand') { // 연락처 유무·진행 상태(목록에 없던 브랜드면 새로 추가)
+      var name = matchText_(p.brand, 60), rows = readTable_('matchBrands'), row = rows.filter(function (x) { return p.id ? x.id === p.id : x.group === p.group && brandKey_(x.brand) === brandKey_(name); })[0];
+      if (p.id ? !row : !name || !matchCat_(p.item)) return bad('브랜드를 다시 선택해 주십시오.');
+      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: p.item, regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', contact: '', status: '' };
+      if (p.contact !== undefined) b.contact = MATCH_CONTACTS.indexOf(p.contact) >= 0 ? p.contact : '';
+      if (p.status !== undefined) b.status = MATCH_STATUSES.indexOf(p.status) >= 0 ? p.status : '';
+      matchWrite_('matchBrands', b, row, user, b.brand + ' · 연락처 ' + (b.contact || '미확인') + ' · ' + (b.status || '상태 없음'));
       return { ok: true };
     }
     if (p.kind !== 'pick') return bad('알 수 없는 요청입니다.');
