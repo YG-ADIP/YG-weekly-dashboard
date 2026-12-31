@@ -4822,7 +4822,7 @@
 
 
   // 협업 DB 호출: 읽기는 일시 오류면 재시도, 저장은 '서버가 실행 전에 거절'했거나 'busy'(잠금 대기 초과·아무것도 안 씀)일 때만 재시도
-  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck", "matchData"]);
+  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck", "matchData", "matchTop"]);
   let metaInflight = null;
   async function callDb(action, payload) {
     if (action === "meta" && !payload) { // 동시에 여러 곳에서 부르면 한 번만 요청

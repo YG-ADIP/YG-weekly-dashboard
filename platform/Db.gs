@@ -283,6 +283,18 @@ var DB_TABLES = {
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
     ],
   },
+  matchTop: { // 톱 10 브랜드: 품목 × 권역(또는 나라) 하나가 한 줄
+    sheet: '매칭_톱10', idPrefix: 'MT', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'item', label: '품목(처음 이름)', type: 'text' },
+      { key: 'area', label: '권역·나라', type: 'text' },
+      { key: 'list', label: '순위 내용(화면에서 수정)', type: 'text' },
+      { key: 'asOf', label: 'AI 갱신일', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
   dealHistory: { // 플랫폼 이전 계약(협업 이력·단가 참고용) — KPI에는 집계하지 않음
     sheet: '계약_이력', idPrefix: 'DH', editable: false, restricted: true,
     cols: [
@@ -2392,7 +2404,7 @@ var AI_METRICS = {
   paidKrw: '실입금액(원)',
 };
 var GEMINI_FALLBACK_MODEL = 'gemini-flash-lite-latest'; // 기본 모델이 혼잡할 때 예비
-function geminiCall_(system, user, json) {
+function geminiCall_(system, user, json, search) { // search: 구글 검색을 함께 쓰고 { text, src, sug }로 돌려줌(약관상 결과를 저장하지 않음)
   var props = PropertiesService.getScriptProperties();
   var key = props.getProperty('GEMINI_API_KEY');
   if (!key) throw new Error('NO_KEY');
@@ -2402,6 +2414,7 @@ function geminiCall_(system, user, json) {
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: json ? { temperature: 0, responseMimeType: 'application/json' } : { temperature: 0.2 },
   };
+  if (search) body.tools = [{ google_search: {} }];
   // 혼잡(503)·한도(429)·일시 오류(500·504)면 2~3초 간격으로 최대 2번 더 → 그래도 안 되면 예비 모델로 한 번 더
   var models = [model].concat(model === GEMINI_FALLBACK_MODEL ? [] : [GEMINI_FALLBACK_MODEL]);
   var code = 0, text = '', busy = false;
@@ -2424,9 +2437,10 @@ function geminiCall_(system, user, json) {
     var msg = ''; try { msg = JSON.parse(text).error.message; } catch (e) { msg = String(text).slice(0, 200); }
     throw new Error('Gemini 호출 실패(' + code + '): ' + msg);
   }
-  var data = JSON.parse(text), parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  var data = JSON.parse(text), cand = (data.candidates || [])[0] || {}, parts = (cand.content || {}).parts || [];
   var out = parts.map(function (p) { return p.text || ''; }).join('').trim();
   if (!out) throw new Error('Gemini 응답이 비어 있습니다. 질문을 조금 바꿔 다시 시도해 주십시오.');
+  if (search) { var gm = cand.groundingMetadata || {}; return { text: out, src: (gm.groundingChunks || []).map(function (c) { return c.web || {}; }).filter(function (w) { return w.uri; }).map(function (w) { return { t: w.title || w.uri, u: w.uri }; }), sug: (gm.searchEntryPoint || {}).renderedContent || '' }; }
   return out;
 }
 function aiParseJson_(t) {
@@ -2600,7 +2614,7 @@ function dbApi(action, password, user, payloadJson) {
   try { ensureCtypesV2_(); } catch (e) {} // 계약유형 목록에 권역확장·소재연장 추가 — 한 번만
   var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, setNotice: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
-  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1, matchSave: 1 };
+  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1, matchSave: 1, matchTopSave: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
     var active = readTable_('members').filter(function (m) { return m.active !== '중지'; }).map(function (m) { return String(m.name).trim(); });
     if (active.length && active.indexOf(user) < 0) return JSON.stringify({ ok: false, error: 'unknown_user', message: '팀원 명단에 없는 이름(' + user + ')입니다. 이름을 다시 고르거나 관리자에게 팀원 등록을 요청해 주십시오.' });
@@ -2612,7 +2626,7 @@ function dbApi(action, password, user, payloadJson) {
   try {
     var res;
     switch (action) {
-      case 'matchData': case 'matchSave': case 'matchSuggest': res = matchApi_(action, payload, user, isAdmin); break;
+      case 'matchData': case 'matchSave': case 'matchSuggest': case 'matchTop': case 'matchTopSave': case 'matchTopSearch': res = matchApi_(action, payload, user, isAdmin); break;
       case 'adminCheck': res = { ok: true }; break;
       case 'approve': res = dbApprove_(payload.ids, payload.approve !== false, user); break;
       case 'setBasis': res = dbSetBasis_(payload.ids, payload.basis, user); break;

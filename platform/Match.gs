@@ -386,7 +386,7 @@ function matchData_(fresh, isAdmin) {
   return {
     ok: true, today: today, tax: tax.cats.filter(function (c) { return c.on; }).map(function (c) { return [c.name, tax.items.filter(function (x) { return x.on && x.cat === c.key; }).map(function (x) { return [x.name, x.path]; })]; }),
     taxAll: isAdmin ? tax.cats.map(function (c) { return { key: c.key, name: c.name, off: c.off, items: tax.items.filter(function (x) { return x.cat === c.key; }).map(function (x) { return { key: x.key, name: x.name, off: x.off, base: x.base, words: x.words, path: x.path }; }) }; }) : null,
-    regions: MATCH_REGIONS, notes: notes,
+    regions: MATCH_REGIONS, nations: MATCH_NATIONS, notes: notes,
     groups: groups.map(function (g) { return { key: g, name: ko[g] || g, members: codes.members[g] || [], ban: matchBan_(g).map(matchItemName_).filter(Boolean) }; }),
     past: matchPast_(history).map(function (g) { return { key: g, name: MATCH_PAST_KO[g] || g }; }),
     units: readTable_('matchUnits').map(stripRow_).filter(function (u) { return u.off !== 'Y'; }).map(function (u) { return { id: u.id, g: u.group, mem: String(u.members).split(',') }; }),
@@ -561,10 +561,128 @@ function matchSuggest_(p) {
   return out();
 }
 
+// ---- 톱 10 브랜드: 품목 × 권역(또는 나라)별 종합(o)·인지도(a)·매출(m) 순위 ----
+// 칸마다 근거 구분(k): 'doc' 출처가 있는 자료, 'man' 담당자가 정한 순위, 'ai' AI 추정(검색 없이 만든 값).
+// 구글 검색을 쓴 결과는 약관상 저장·재사용할 수 없어 요청한 화면에만 보여주고, 저장은 담당자가 확인해 입력한 것만 한다.
+var MATCH_NATIONS = { 2: ['중국', '대만', '홍콩'], 3: ['인도네시아', '태국', '베트남', '필리핀', '말레이시아', '싱가포르'], 4: ['미국', '캐나다'], 5: ['영국', '프랑스', '독일', '호주', '인도', '아랍에미리트', '멕시코', '브라질'] };
+var MATCH_TOP_KEYS = { o: '종합', a: '인지도', m: '매출' };
+var MATCH_TOP_DAYS = 28;
+function matchTopArea_(v) {
+  if (MATCH_REGIONS.indexOf(v) >= 0) return v;
+  return Object.keys(MATCH_NATIONS).some(function (r) { return MATCH_NATIONS[r].indexOf(v) >= 0; }) ? v : '';
+}
+function matchTopParse_(s) { var x = {}; try { x = JSON.parse(s || '{}') || {}; } catch (e) {} return { o: x.o || [], a: x.a || [], m: x.m || [], off: x.off || [] }; }
+function matchTopRow_(rows, item, area) { return rows.filter(function (r) { return matchItemKey_(r.item) === item && r.area === area; })[0]; }
+function matchTopGet_(p) {
+  var area = matchTopArea_(p.area), one = p.item ? matchOpenItem_(p.item) : '', items = one ? [one] : matchItems_(matchCatKey_(p.cat)), rows = readTable_('matchTop'), out = {};
+  if (!area || !items.length) return { ok: false, error: 'invalid', message: '품목과 권역을 다시 선택해 주십시오.' };
+  items.forEach(function (i) { var r = matchTopRow_(rows, i, area); if (r) { var l = matchTopParse_(r.list); l.asOf = r.asOf; out[matchItemName_(i)] = l; } });
+  return { ok: true, area: area, lists: out };
+}
+// 새 AI 순위를 합침: 자료·담당자 순위는 제자리에 두고 빈 순위만 채움. 뺀 브랜드는 다시 넣지 않음
+function matchTopMerge_(old, fresh) {
+  var res = { off: old.off }, has = function (l, b) { return l.some(function (x) { return x && brandKey_(x.b) === brandKey_(b); }); }, off = old.off;
+  Object.keys(MATCH_TOP_KEYS).forEach(function (k) {
+    var out = []; old[k].forEach(function (x, n) { if (x.k !== 'ai') out[n] = x; });
+    var next = (fresh[k] || []).filter(function (x) { return !has(out.filter(Boolean), x.b) && !has(off, x.b); });
+    for (var n = 0; n < 10; n++) if (!out[n] && next.length) out[n] = next.shift();
+    res[k] = out.filter(Boolean).slice(0, 10);
+  });
+  return res;
+}
+function matchTopWrite_(item, area, user, asOf, change, what) {
+  return withLock_(function () {
+    var row = matchTopRow_(readTable_('matchTop'), item, area), l = change(matchTopParse_(row && row.list));
+    if (l.error) return l;
+    matchWrite_('matchTop', { item: item, area: area, list: JSON.stringify(l), asOf: asOf || (row ? row.asOf : '') }, row, user, matchItemName_(item) + ' · ' + area + ' · ' + what);
+    return { ok: true };
+  });
+}
+function matchTopMake_(item, area, user) {
+  var sys = [
+    '너는 소비재 시장 분석가다. 지정한 나라 또는 권역에서 지정 품목의 상위 브랜드를 세 기준(종합, 인지도, 매출)으로 각각 최대 10개, 1위부터 순서대로 정리한다.',
+    '규칙: 그 지역에서 현재 판매·운영 중인 실재 브랜드만 쓴다. 회사명이 아니라 소비자가 아는 브랜드명으로 쓴다. 순위를 알기 어려운 기준은 확실한 만큼만 쓰고 개수를 억지로 채우지 않는다.',
+    'why는 근거를 한국어 25자 이내 명사형으로 쓴다. 매출액·점유율 같은 숫자는 쓰지 않는다.',
+    '출력은 JSON만: {"종합":[{"b":"브랜드명(한국어 통용 표기)","why":""}],"인지도":[],"매출":[]}',
+  ].join('\n');
+  var res = aiParseJson_(geminiCall_(sys, JSON.stringify({ 품목: matchItemName_(item), 분류: matchCatName_(matchCat_(item)), 지역: area }), true)), fresh = {}, n = 0;
+  Object.keys(MATCH_TOP_KEYS).forEach(function (k) {
+    var seen = {}; fresh[k] = [];
+    (Array.isArray(res && res[MATCH_TOP_KEYS[k]]) ? res[MATCH_TOP_KEYS[k]] : []).forEach(function (x) { var b = matchText_(x && x.b, 40), bk = brandKey_(b); if (bk && !seen[bk]) { seen[bk] = 1; n++; fresh[k].push({ b: b, why: matchText_(x.why, 60), k: 'ai' }); } });
+  });
+  if (!n) throw new Error('AI가 순위를 만들지 못했습니다. 잠시 후 다시 시도해 주십시오.');
+  return matchTopWrite_(item, area, user, matchToday_(), function (old) { return matchTopMerge_(old, fresh); }, 'AI 갱신');
+}
+function matchAiError_(e) { return { ok: false, error: 'ai', message: /NO_KEY/.test(e.message) ? 'Gemini API 키가 없어 만들 수 없습니다. 브랜드를 직접 입력할 수 있습니다.' : (e.message || String(e)) }; }
+function matchTopSave_(p, user) {
+  var bad = function (m) { return { ok: false, error: 'invalid', message: m }; }, item = matchOpenItem_(p.item), area = matchTopArea_(p.area), b = matchText_(p.brand, 40), k = brandKey_(b), res;
+  if (!item || !area) return bad('품목과 권역을 다시 선택해 주십시오.');
+  var not = function (x) { return brandKey_(x.b || x) !== k; };
+  if (p.op === 'make') { try { res = matchTopMake_(item, area, user); } catch (e) { return matchAiError_(e); } }
+  else if (!k) return bad('브랜드명을 입력해 주십시오.');
+  else if (p.op === 'set') {
+    var rank = Number(p.rank), basis = MATCH_TOP_KEYS[p.basis] ? p.basis : '', url = String(p.u || '').trim(), was = brandKey_(p.was || '');
+    if (!basis || !(rank >= 1 && rank <= 10)) return bad('기준과 순위를 선택해 주십시오.');
+    if (url && !/^https?:\/\/[^\s"'<>]+$/i.test(url)) return bad('출처 주소는 http 또는 https로 시작해야 합니다.');
+    if (url && !matchText_(p.t, 100)) return bad('출처 제목을 입력해 주십시오.');
+    var rec = { b: b, why: matchText_(p.why, 80), k: url ? 'doc' : 'man' };
+    if (url) { rec.t = matchText_(p.t, 100); rec.u = url.slice(0, 500); rec.y = matchText_(p.y, 20); }
+    res = matchTopWrite_(item, area, user, '', function (l) { l[basis] = l[basis].filter(function (x) { return not(x) && brandKey_(x.b) !== was; }); l[basis].splice(rank - 1, 0, rec); l[basis] = l[basis].slice(0, 10); l.off = l.off.filter(not); return l; }, MATCH_TOP_KEYS[basis] + ' ' + rank + '위 ' + b);
+  } else if (p.op === 'off') res = matchTopWrite_(item, area, user, '', function (l) { var rec = { b: b }; Object.keys(MATCH_TOP_KEYS).forEach(function (x) { l[x].forEach(function (y, n) { if (!not(y)) rec[x] = [n, y]; }); l[x] = l[x].filter(not); }); l.off = l.off.filter(not).concat(rec); return l; }, b + ' 제외');
+  else if (p.op === 'on') res = matchTopWrite_(item, area, user, '', function (l) { var rec = l.off.filter(function (x) { return !not(x); })[0] || {}; Object.keys(MATCH_TOP_KEYS).forEach(function (x) { if (rec[x] && l[x].every(not)) { l[x].splice(rec[x][0], 0, rec[x][1]); l[x] = l[x].slice(0, 10); } }); l.off = l.off.filter(not); return l; }, b + ' 제외 취소');
+  else return bad('알 수 없는 요청입니다.');
+  return res.ok ? matchTopGet_({ item: p.item, area: area }) : res;
+}
+// 최신 자료 검색: 구글 검색 결과를 요청한 사람의 화면에만 표시(저장·캐시하지 않음)
+function matchTopSearch_(p) {
+  var item = matchOpenItem_(p.item), area = matchTopArea_(p.area), basis = MATCH_TOP_KEYS[p.basis] || '종합', year = Number(matchToday_().slice(0, 4));
+  if (!item || !area) return { ok: false, error: 'invalid', message: '품목과 권역을 다시 선택해 주십시오.' };
+  var sys = [
+    '웹을 검색해 지정한 지역·품목의 상위 브랜드를 지정 기준 순서로 최대 10개 정리한다.',
+    '규칙: ' + (year - 1) + '~' + year + '년 자료를 우선한다. 검색한 자료에서 확인되는 브랜드와 수치만 쓰고, 확인되지 않으면 개수를 채우지 않는다. 기준에 맞는 자료가 없으면 "자료 없음"이라고만 쓴다.',
+    '한 줄에 하나씩, 다른 말 없이 이 형식으로만 쓴다: 순위 | 브랜드명(한국어 통용 표기) | 확인한 수치와 근거 | 기준 연도',
+  ].join('\n'), r;
+  try { r = geminiCall_(sys, JSON.stringify({ 품목: matchItemName_(item), 지역: area, 기준: basis === '종합' ? '매출과 인지도를 함께 고려한 시장 지위' : basis }), false, true); } catch (e) { return matchAiError_(e); }
+  var list = []; r.text.split('\n').forEach(function (s) { var c = s.replace(/\*\*/g, '').replace(/^\s*\|/, '').split('|').map(function (x) { return x.trim(); }), n = parseInt(c[0], 10); if (c.length >= 3 && n >= 1 && n <= 10 && brandKey_(c[1])) list.push({ n: n, b: c[1].slice(0, 40), why: c[2].slice(0, 120), y: (c[3] || '').slice(0, 20) }); });
+  return { ok: true, list: list.slice(0, 10), src: r.src.filter(function (x) { return /^https?:\/\//i.test(x.u); }).slice(0, 12), sug: r.sug };
+}
+// 자동 갱신: 매일 아침 오래된 목록부터 나눠 다시 만듦(품목 × 6개 권역 + 조회한 적 있는 나라). 설치: 편집기에서 setupMatchTop 한 번 실행
+function matchTopJob() {
+  if (!isEditorRun_()) { // 외부 반복 호출 무력화(weeklySnapshotJob과 같은 방식)
+    var props = PropertiesService.getScriptProperties(), at = Number(props.getProperty('MATCH_TOP_AT') || 0), now = new Date().getTime();
+    if (now - at < 6 * 3600000) return;
+    props.setProperty('MATCH_TOP_AT', String(now));
+  }
+  matchTopRun_();
+}
+function matchTopRun_() {
+  if (!dbReady_()) return 0;
+  MATCH_TAX_MEMO_ = null;
+  var t0 = new Date().getTime(), rows = readTable_('matchTop'), old = matchPlus_(matchToday_(), -MATCH_TOP_DAYS), todo = [], done = 0, fail = 0;
+  matchTax_().items.filter(function (x) { return x.on; }).forEach(function (x) {
+    MATCH_REGIONS.forEach(function (a) { var r = matchTopRow_(rows, x.key, a); if (!r || !r.asOf || r.asOf <= old) todo.push([x.key, a, r ? r.asOf || '' : '']); });
+    rows.forEach(function (r) { if (matchItemKey_(r.item) === x.key && MATCH_REGIONS.indexOf(r.area) < 0 && r.asOf && r.asOf <= old) todo.push([x.key, r.area, r.asOf]); });
+  });
+  todo.sort(function (a, b) { return a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0; });
+  for (var i = 0; i < todo.length && i < 15 && fail < 3 && new Date().getTime() - t0 < 200000; i++) {
+    try { matchTopMake_(todo[i][0], todo[i][1], '자동 갱신'); done++; } catch (e) { fail++; if (/NO_KEY/.test(e.message)) break; }
+  }
+  return done;
+}
+function setupMatchTop() {
+  if (!isEditorRun_()) return '편집기에서만 실행할 수 있습니다.';
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'matchTopJob') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('matchTopJob').timeBased().everyDays(1).atHour(5).inTimezone('Asia/Seoul').create();
+  return '톱 10 자동 갱신 예약 완료: 매일 새벽 5시(서울), 목록마다 약 한 달에 한 번';
+}
+
 function matchApi_(action, payload, user, isAdmin) {
   if (!matchAllowed_(user, isAdmin)) return MATCH_DENIED_;
   MATCH_TAX_MEMO_ = null;
   if (action === 'matchData') return matchData_(!!payload.fresh, isAdmin);
   if (action === 'matchSave') { var res = matchSave_(payload, user, isAdmin); return res.ok ? matchData_(false, isAdmin) : res; }
+  if (action === 'matchTop') return matchTopGet_(payload);
+  if (action === 'matchTopSave') return matchTopSave_(payload, user);
+  if (action === 'matchTopSearch') return matchTopSearch_(payload);
   return matchSuggest_(payload);
 }
