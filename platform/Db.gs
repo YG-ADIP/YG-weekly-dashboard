@@ -251,7 +251,7 @@ var DB_TABLES = {
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
     ],
   },
-  matchBrands: { // 영업 대상 브랜드·멤버 선호도 — 연락처는 있는지만 적고 이름·번호·메일은 넣지 않음
+  matchBrands: { // 영업 대상 브랜드·멤버 선호도 — 연락처 유무는 컨택포인트 시트에서 확인하므로 여기 적지 않음
     sheet: '매칭_브랜드', idPrefix: 'MB', editable: false, restricted: true,
     cols: [
       { key: 'id', label: 'ID', type: 'auto' },
@@ -262,7 +262,6 @@ var DB_TABLES = {
       { key: 'regions', label: '권역(빈칸=전체)', type: 'text' },
       { key: 'fans', label: '선호 멤버', type: 'text' },
       { key: 'point', label: '매칭 포인트', type: 'text' },
-      { key: 'contact', label: '연락처 유무', type: 'text' }, // 있음·담당자만·없음, 빈칸=미확인
       { key: 'status', label: '진행 상태', type: 'text' }, // 컨택예정·컨택중·검토중
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },

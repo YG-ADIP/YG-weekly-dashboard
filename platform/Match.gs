@@ -20,7 +20,7 @@ var MATCH_TAX = [
 var MATCH_REGIONS = ['한국', '일본', '중화권', '동남아', '북미', '유럽·기타'];
 var MATCH_BAN = { BABYMONSTER: ['주류'] }; // 미성년 멤버가 있어 제안하지 않는 품목
 var MATCH_DRINKS = ['생수', '탄산음료', '커피', '차·주스', '에너지·스포츠음료'];
-var MATCH_CONTACTS = ['있음', '담당자만', '없음'], MATCH_STATUSES = ['컨택예정', '컨택중', '검토중'];
+var MATCH_STATUSES = ['컨택예정', '컨택중', '검토중'];
 var MATCH_HOLD_DAYS = 28; // 제안 예정 만료: 제안 예정일 + 28일
 
 function matchCat_(item) {
@@ -161,6 +161,54 @@ function matchTotalRows_(notes, fresh) {
   return rows;
 }
 
+// ---- 컨택포인트 시트(읽기 전용): 브랜드별 연락처 유무만. 이름·번호·메일은 캐시·화면 어디에도 넘기지 않음 ----
+function matchContactKey_(id) { return 'matchContact:' + String(id).slice(0, 20); }
+function matchContactArea_(s) { // 권역 표기 → 권역 번호, 글로벌·표기 없음은 [](전 권역)
+  if (/글로벌|global/i.test(s)) return { hit: true, r: [] };
+  if (/APAC|아시아/i.test(s)) return { hit: true, r: [1, 2, 3] };
+  if (/\bSEA\b/i.test(s)) return { hit: true, r: [3] };
+  if (/^미주$|북미/.test(s.trim())) return { hit: true, r: [4] };
+  var a = matchArea_(s); return { hit: a.r.length > 0, r: a.r };
+}
+function readContactPoints_(id) {
+  var sh = SpreadsheetApp.openById(id).getSheetByName('컨택포인트');
+  if (!sh) throw new Error("'컨택포인트' 탭을 찾지 못했습니다");
+  var v = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), Math.max(1, sh.getLastColumn())).getDisplayValues(), col = null, out = [];
+  v.forEach(function (row) {
+    if (!col) {
+      var find = function (re) { for (var c = 0; c < row.length; c++) if (re.test(String(row[c]).replace(/\s/g, ''))) return c; return -1; };
+      var h = { kind: find(/^소속유형/), b: find(/^파트너사/), n: find(/^이름/), p: find(/휴대폰|전화|연락처/), m: find(/이메일|메일/) };
+      if (h.b >= 0 && h.n >= 0 && (h.p >= 0 || h.m >= 0)) col = h;
+      return;
+    }
+    if (col.kind >= 0 && String(row[col.kind]).trim() !== '브랜드') return;
+    var raw = String(row[col.b] || '').replace(/\s+/g, ' ').trim(); if (!raw) return;
+    var ok = (col.p >= 0 && /\d{4}/.test(row[col.p])) || (col.m >= 0 && /\S@\S/.test(row[col.m]));
+    if (!ok && !String(row[col.n] || '').trim()) return;
+    var inside = (raw.match(/\(([^)]*)\)/) || [])[1] || '', body = raw.replace(/\([^)]*\)/g, ' ').trim(), area = matchContactArea_(inside), names = body.split('/');
+    if (!area.hit) { names = names.concat(inside.split(/[,\/]/)); area = body.split(' ').map(function (w) { // 회사명 속 글자(예: 섬 이름)를 나라로 읽지 않게 낱말 전체가 나라·권역일 때만
+      w = w.replace(/지사$/, ''); return /^(한국|일본|APAC|SEA|글로벌)$/i.test(w) || matchFindCountries_(w).some(function (x) { return x.name === w; }) ? matchContactArea_(w) : { hit: false, r: [] };
+    }).filter(function (x) { return x.hit; })[0] || area; }
+    names = names.map(function (n) { return n.replace(/\s*(등|코리아|APAC|SEA)\s*$/, '').trim(); }).filter(function (n) { return brandKey_(n).length >= 2; });
+    out.push({ n: names, r: area.r, ok: ok });
+  });
+  if (!col) throw new Error("'컨택포인트' 탭에서 파트너사명·이름·휴대폰·이메일 제목줄을 찾지 못했습니다");
+  return out;
+}
+function matchContacts_(notes, fresh) { // 연결 안 됨·읽기 실패면 null(미확인)
+  var id = cfg_().sources.contactSheet;
+  if (!id) { notes.push('브랜드·컨택포인트 관리 시트가 연결되어 있지 않아 연락처 유무를 확인하지 못했습니다(관리자 설정 ② 데이터 연결).'); return null; }
+  var cache = CacheService.getScriptCache(), ck = matchContactKey_(id);
+  if (!fresh) { try { var hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {} }
+  var by = {}, list;
+  try {
+    readContactPoints_(id).forEach(function (x) { var k = x.n.join('|') + '#' + x.r.join(','); if (!by[k]) by[k] = x; else by[k].ok = by[k].ok || x.ok; });
+    list = Object.keys(by).map(function (k) { return by[k]; });
+  } catch (e) { notes.push('브랜드·컨택포인트 관리 시트를 읽지 못했습니다: ' + (e && e.message || e)); return null; }
+  try { cache.put(ck, JSON.stringify(list), TBL_CACHE_TTL); } catch (e) {}
+  return list;
+}
+
 function matchContracts_(notes, fresh, history) {
   var today = matchToday_(), groups = matchGroups_();
   var deals = readTable_('deals').filter(function (d) { return d.part === '광고' && d.ckind === '광고' && groups.indexOf(d.group) >= 0; });
@@ -275,9 +323,9 @@ function matchData_(fresh) {
     groups: groups.map(function (g) { return { key: g, name: ko[g] || g, members: codes.members[g] || [], ban: MATCH_BAN[g] || [] }; }),
     units: readTable_('matchUnits').map(stripRow_).filter(function (u) { return u.off !== 'Y'; }).map(function (u) { return { id: u.id, g: u.group, mem: String(u.members).split(',') }; }),
     brands: readTable_('matchBrands').filter(function (b) { return b.group && b.brand; }).map(function (b) {
-      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).filter(matchCat_), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, contact: b.contact, status: b.status };
+      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).filter(matchCat_), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, status: b.status };
     }),
-    contacts: MATCH_CONTACTS, statuses: MATCH_STATUSES,
+    contacts: matchContacts_(notes, fresh), statuses: MATCH_STATUSES,
     contracts: contracts, picks: picks, fees: matchFees_(readTable_('dealHistory'), contracts), history: history,
   };
 }
@@ -312,13 +360,16 @@ function matchSave_(p, user) {
       matchWrite_('matchUnits', { group: p.group, members: same ? same.members : mem.join(','), off: p.off ? 'Y' : '' }, same, user, (same ? same.members : mem.join(',')) + (p.off ? ' 해제' : ''));
       return { ok: true };
     }
-    if (p.kind === 'brand') { // 연락처 유무·진행 상태(목록에 없던 브랜드면 새로 추가)
+    if (p.kind === 'brand') { // 영업 브랜드 추가, 선호 멤버·매칭 포인트·진행 상태 수정
       var name = matchText_(p.brand, 60), rows = readTable_('matchBrands'), row = rows.filter(function (x) { return p.id ? x.id === p.id : x.group === p.group && brandKey_(x.brand) === brandKey_(name); })[0];
       if (p.id ? !row : !name || !matchCat_(p.item)) return bad('브랜드를 다시 선택해 주십시오.');
-      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: p.item, regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', contact: '', status: '' };
-      if (p.contact !== undefined) b.contact = MATCH_CONTACTS.indexOf(p.contact) >= 0 ? p.contact : '';
+      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: p.item, regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', status: '' };
+      if (row && matchCat_(p.item) && String(b.items).split(/\s*,\s*/).indexOf(p.item) < 0) b.items = b.items ? b.items + ', ' + p.item : p.item;
+      if (p.add && row && b.regions && String(b.regions).indexOf(MATCH_REGIONS[Number(p.region)]) < 0) b.regions += ', ' + MATCH_REGIONS[Number(p.region)];
+      if (p.fans) b.fans = (codes.members[b.group] || []).filter(function (m) { return p.fans.indexOf(m) >= 0; }).join(', ');
+      if (p.point !== undefined) b.point = matchText_(p.point, 200);
       if (p.status !== undefined) b.status = MATCH_STATUSES.indexOf(p.status) >= 0 ? p.status : '';
-      matchWrite_('matchBrands', b, row, user, b.brand + ' · 연락처 ' + (b.contact || '미확인') + ' · ' + (b.status || '상태 없음'));
+      matchWrite_('matchBrands', b, row, user, b.brand + ' · ' + (b.status || '상태 없음'));
       return { ok: true };
     }
     if (p.kind !== 'pick') return bad('알 수 없는 요청입니다.');
