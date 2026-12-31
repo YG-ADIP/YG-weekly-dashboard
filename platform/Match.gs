@@ -23,13 +23,44 @@ var MATCH_DRINKS = ['생수', '탄산음료', '커피', '차·주스', '에너�
 var MATCH_STATUSES = ['컨택예정', '컨택중', '검토중'];
 var MATCH_HOLD_DAYS = 28; // 제안 예정 만료: 제안 예정일 + 28일
 
-function matchCat_(item) {
-  for (var i = 0; i < MATCH_TAX.length; i++) if (MATCH_TAX[i][1].some(function (x) { return x[0] === item; })) return MATCH_TAX[i][0];
-  return '';
+// ---- 카테고리: 기본 분류(MATCH_TAX) + 관리자가 바꾼 내용(매칭_카테고리) ----
+// 저장·판정은 처음 이름(key)으로, 화면에는 표시 이름(name)으로. 이름을 바꿔도 기존 기록을 고치지 않음
+var MATCH_TAX_MEMO_ = null;
+function matchTax_() {
+  if (MATCH_TAX_MEMO_) return MATCH_TAX_MEMO_;
+  var t = { cats: [], items: [], cat: {}, item: {} };
+  var put = function (list, map, o) { list.push(o); map['$' + o.key] = o; return o; };
+  MATCH_TAX.forEach(function (c, n) {
+    put(t.cats, t.cat, { key: c[0], name: c[0], order: (n + 1) * 10, off: false, base: true, uid: 'B' + n });
+    c[1].forEach(function (x, m) { put(t.items, t.item, { key: x[0], name: x[0], cat: c[0], order: (m + 1) * 10, path: x[1], words: '', off: false, base: true, since: '' }); });
+  });
+  readTable_('matchTax').forEach(function (r) {
+    if (!r.key) return;
+    var isCat = r.type === '대분류', map = isCat ? t.cat : t.item, o = map['$' + r.key];
+    if (!o) o = put(isCat ? t.cats : t.items, map, { key: r.key, order: 9999, path: '', base: false, uid: r.id });
+    o.name = r.name || r.key; o.order = Number(r.order) || o.order; o.off = r.off === 'Y';
+    if (!isCat) { o.cat = r.cat || o.cat; o.words = r.words || ''; o.since = r.since || ''; }
+  });
+  var by = function (a, b) { return a.order - b.order; };
+  t.cats.sort(by); t.items.sort(by);
+  t.items.forEach(function (x) { var c = t.cat['$' + x.cat]; x.on = !x.off && !!c && !c.off; });
+  t.cats.forEach(function (c) { c.on = !c.off && t.items.some(function (x) { return x.cat === c.key && x.on; }); });
+  return (MATCH_TAX_MEMO_ = t);
 }
-function matchItems_(cat) {
-  var t = MATCH_TAX.filter(function (x) { return x[0] === cat; })[0];
-  return t ? t[1].map(function (x) { return x[0]; }) : [];
+function matchCat_(item) { var o = matchTax_().item['$' + item]; return o ? o.cat : ''; } // 숨긴 품목도 포함(판정용)
+function matchItems_(cat) { return matchTax_().items.filter(function (x) { return x.on && x.cat === cat; }).map(function (x) { return x.key; }); }
+// 화면에서 온 이름(또는 처음 이름) → 처음 이름. 표시 이름은 다른 항목의 처음 이름과 겹치지 않게 저장하므로 하나로 정해짐
+function matchKeyOf_(list, v) { var s = String(v == null ? '' : v).trim(), o = list.filter(function (x) { return x.name === s; })[0] || list.filter(function (x) { return x.key === s; })[0]; return o ? o.key : ''; }
+function matchItemKey_(v) { return matchKeyOf_(matchTax_().items, v); }
+function matchCatKey_(v) { return matchKeyOf_(matchTax_().cats, v); }
+function matchOpenItem_(v) { var k = matchItemKey_(v); return k && matchTax_().item['$' + k].on ? k : ''; } // 보이는 품목만
+function matchItemName_(k) { var o = matchTax_().item['$' + k]; return o && o.on ? o.name : ''; }
+function matchCatName_(k) { var o = matchTax_().cat['$' + k]; return o && o.on ? o.name : ''; }
+function matchWords_(s) { return String(s || '').split(',').map(function (w) { return w.toLowerCase().replace(/\s/g, ''); }).filter(function (w) { return w.length >= 2; }); }
+function matchBan_(group) { // 제안하지 않는 품목: 주류를 막은 그룹은 새로 추가한 주류 계열 품목도 함께
+  var ban = MATCH_BAN[group] || [];
+  if (ban.indexOf('주류') < 0) return ban;
+  return matchTax_().items.filter(function (x) { return ban.indexOf(x.key) >= 0 || (!x.base && /주류|맥주|소주|와인|위스키|막걸리|하이볼|칵테일|전통주|사케|보드카/.test(x.name + x.words)); }).map(function (x) { return x.key; });
 }
 
 // ---- 접근 제한: 관리자 모드 또는 팀원 명단의 파트가 '광고'·'통합'인 사람 ----
@@ -123,6 +154,8 @@ function matchScope_(text) {
     (r[2] || []).forEach(function (x) { put(q, x); });
     if (r[3]) s = s.replace(r[3], ' ');
   });
+  var raw = String(text).replace(/\([^)]*제외\s*\)/g, ' ').toLowerCase().replace(/\s/g, '');
+  matchTax_().items.forEach(function (x) { if (x.words && matchWords_(x.words).some(function (w) { return raw.indexOf(w) >= 0; })) put(c, x.key); }); // 관리자가 적은 경합 키워드
   if (/럭셔리|명품/.test(s)) put(c.length ? q : c, '명품 패션'); // 다른 업종 문구에 섞여 있으면 명품 브랜드까지 막는지 확인
   if (!c.length) return null;
   return { c: c, q: q.filter(function (x) { return c.indexOf(x) < 0; }) };
@@ -155,7 +188,7 @@ function matchTotalRows_(notes, fresh) {
   var rows = t.rows.filter(function (x) { return /광고/.test(x.kind) && !/IP/.test(x.kind); }).map(function (x) {
     var parts = x.name.replace(/\s+/g, ' ').split(/\s+[-–]\s+/), g = groupOf_(x.artist.replace(/\s+/g, ''));
     var so = String(x.note || '').match(/(?:sell\s*-?\s*off|재고)[\s\S]*?~\s*(\d{4}[.\-\/]\s*\d{1,2}(?:[.\-\/]\s*\d{1,2})?)/i);
-    return { g: g, b: parts[0].trim(), mem: parts[1] ? matchMembers_(g, parts.slice(1).join(' ')) : [], s: matchDate_(x.start), e: matchDate_(x.end, true), so: so ? matchDate_(so[1], true) : '', t: x.area || x.count || '', cnt: x.count || '', q: String(x.scope || '').replace(/\s+/g, ' ').trim(), f: Number(x.eok) || null, cat: MATCH_TAX.some(function (m) { return m[0] === x.cat; }) ? x.cat : '' };
+    return { g: g, b: parts[0].trim(), mem: parts[1] ? matchMembers_(g, parts.slice(1).join(' ')) : [], s: matchDate_(x.start), e: matchDate_(x.end, true), so: so ? matchDate_(so[1], true) : '', t: x.area || x.count || '', cnt: x.count || '', q: String(x.scope || '').replace(/\s+/g, ' ').trim(), f: Number(x.eok) || null, cat: String(x.cat || '') };
   });
   try { cachePutBig_(cache, ck, JSON.stringify(rows), TBL_CACHE_TTL); } catch (e) {}
   return rows;
@@ -245,7 +278,7 @@ function matchContracts_(notes, fresh, history) {
   });
   total.forEach(function (t, n) { // 원장에 확정·진행 중 건이 없는 운영 계약
     if (used[n] || groups.indexOf(t.g) < 0 || (t.e && (t.so || t.e) < today)) return;
-    out.push(matchFinish_({ id: 'TL:' + t.g + ':' + brandKey_(t.b) + ':' + t.s, g: t.g, b: t.b, mem: t.mem, s: t.s, e: t.e, so: t.so, f: t.f, cat: t.cat, t: t.t, item: '', q: t.q, neg: false, stage: '', i: ['사업 원장에 없음'] }, null, saved['TL:' + t.g + ':' + brandKey_(t.b) + ':' + t.s]));
+    out.push(matchFinish_({ id: 'TL:' + t.g + ':' + brandKey_(t.b) + ':' + t.s, g: t.g, b: t.b, mem: t.mem, s: t.s, e: t.e, so: t.so, f: t.f, cat: matchCatKey_(t.cat), t: t.t, item: '', q: t.q, neg: false, stage: '', i: ['사업 원장에 없음'] }, null, saved['TL:' + t.g + ':' + brandKey_(t.b) + ':' + t.s]));
   });
   return out;
 }
@@ -274,59 +307,94 @@ function matchFinish_(x, t, sv) {
     if (sv.sell === '종료') x.so = ''; else if (sv.sell === '유지') x.sk = true;
     if (String(sv.text || '') !== x.q) x.i.push('확인 이후 토탈리스트 경합 문구가 바뀜');
   }
+  if (!x.neg && !x.none && !x.wide) matchTax_().items.forEach(function (a) { // 새로 추가한 품목: 같은 대분류 계약과 경합하는지 담당자가 확인할 때까지 '검토 필요'
+    if (!a.since || !a.on || x.c.indexOf(a.key) >= 0 || x.cq.indexOf(a.key) >= 0 || (sv && String(sv.updatedAt) >= a.since)) return;
+    if (x.cat === a.cat || x.c.some(function (k) { return matchCat_(k) === a.cat; })) x.cq.push(a.key);
+  });
   x.r.sort();
   if (!x.neg && !x.e) x.i.push('계약 종료일 미정');
   if (!x.r.length) x.i.push('국가 미입력');
   return x;
 }
+// 처음 이름 → 표시 이름. 숨긴 품목은 hid로 따로 보내 경합 범위를 다시 저장해도 기록이 남게 함
+function matchShow_(x) {
+  var names = function (a) { return a.map(matchItemName_).filter(Boolean); };
+  var hid = x.c.filter(function (k) { return !matchItemName_(k); });
+  x.hid = hid.map(function (k) { return matchTax_().item['$' + k] ? matchTax_().item['$' + k].name : k; });
+  x.cat = matchCatName_(x.cat); x.c = names(x.c); x.cq = names(x.cq);
+  if (hid.length) { x.i.push('숨긴 품목: ' + x.hid.join(', ')); if (!x.c.length && !x.cq.length) x.cat = ''; } // 현황 아래 '카테고리·국가 미지정'에 표시
+  return x;
+}
 function matchGroups_() { return dbCodes_().groups.filter(function (g) { return g !== '기타'; }); }
+
+// 모델료 집계용 인원: 명단에 없는 이름(활동 종료 그룹·탈퇴 멤버)도 적힌 이름 그대로 개인·유닛으로 구분
+var MATCH_PERSON = { GD: '지드래곤', 'G-DRAGON': '지드래곤' };
+function matchPeople_(group, artist) {
+  var s = String(artist || '').replace(/\([^)]*\)/g, ' ').trim();
+  var flat = function (v) { return String(v).toUpperCase().replace(/[^A-Z0-9가-힣]/g, ''); };
+  if (!s || flat(s) === flat(group) || GROUP_KO[s] === group || /단체|전원|전체|완전체/.test(s)) return [];
+  var list = s.split(/\s*[,&·\/]\s*/).filter(Boolean).map(function (n) { return MATCH_PERSON[n.toUpperCase()] || n; }), known = dbCodes_().members[group] || [];
+  var hit = matchMembers_(group, list.join(', '));
+  if (known.length && known.every(function (m) { return list.indexOf(m) >= 0; })) return [];
+  return hit.length >= list.length ? hit : list;
+}
+var MATCH_PAST_KO = { BLACKPINK: '블랙핑크' };
+function matchPast_(history) { // 현재 영업 대상(아티스트 그룹 목록)은 아니지만 모델료 이력이 있는 그룹. 최근 계약 순
+  var last = {}, cur = dbCodes_().groups;
+  history.forEach(function (h) { if (h.group && cur.indexOf(h.group) < 0 && h.kind === '광고' && typeof h.eok === 'number' && h.eok) last[h.group] = Math.max(last[h.group] || 0, Number(h.year) || 0); });
+  return Object.keys(last).sort(function (a, b) { return last[b] - last[a]; });
+}
 
 // 단가 계산용 계약: 과거 이력 + 사업 원장 확정 광고 건(같은 그룹·브랜드·연도는 원장 우선, 단 원장이 추가계약이면 본계약 금액이 있는 이력 우선)
 function matchFees_(history, contracts) {
-  var groups = matchGroups_(), rows = [], cats = {};
+  var groups = matchGroups_().concat(matchPast_(history)), rows = [], cats = {};
   contracts.forEach(function (x) { cats[x.id] = x.cat; });
   readTable_('deals').forEach(function (d) {
     if (d.part !== '광고' || d.ckind !== '광고' || !isConfirmedStage_(d.stage) || typeof d.kpiKrw !== 'number' || !d.kpiKrw || groups.indexOf(d.group) < 0) return;
     if (/추가계약|권역확장/.test(d.ctype) && history.some(function (h) { return h.group === d.group && h.kind === '광고' && typeof h.eok === 'number' && (String(h.year) === String(d.startDate).slice(0, 4)) && sameBrand_(h.brand, d.brand); })) return;
     var li = MATCH_LEDGER_ITEM[d.item] || [], s = matchDate_(d.startDate), e = matchDate_(d.endDate, true);
     var m = s && e ? Math.max(1, Math.round((Date.parse(e) - Date.parse(s)) / 2629800000)) : Number(d.months) || 0;
-    rows.push({ g: d.group, y: Number(String(s).slice(0, 4)) || Number(d.year), ky: Number(d.year), b: d.brand, mem: matchMembers_(d.group, d.artist), m: m, t: d.country, f: Math.round(d.kpiKrw / 1e6) / 100, cat: cats[d.id] || li[0] || '기타' });
+    rows.push({ g: d.group, y: Number(String(s).slice(0, 4)) || Number(d.year), ky: Number(d.year), b: d.brand, mem: matchPeople_(d.group, d.artist), m: m, t: d.country, f: Math.round(d.kpiKrw / 1e6) / 100, cat: cats[d.id] || li[0] || '기타' });
   });
   var ledger = rows.slice();
   history.forEach(function (h) {
     if (h.kind !== '광고' || typeof h.eok !== 'number' || !h.eok || groups.indexOf(h.group) < 0) return;
     if (ledger.some(function (x) { return x.g === h.group && (x.y === h.year || x.ky === h.year) && sameBrand_(x.b, h.brand); })) return;
-    rows.push({ g: h.group, y: h.year, b: h.brand, mem: matchMembers_(h.group, h.artist), m: Number(h.months) || 0, t: h.country, f: h.eok, cat: h.cat || '기타' });
+    rows.push({ g: h.group, y: h.year, b: h.brand, mem: matchPeople_(h.group, h.artist), m: Number(h.months) || 0, t: h.country, f: h.eok, cat: matchCatKey_(h.cat) });
   });
   contracts.forEach(function (x) { // 원장에 없는 운영 계약(토탈리스트 금액)
     if (x.stage || !x.f || !x.s || rows.some(function (y) { return y.g === x.g && y.y === Number(x.s.slice(0, 4)) && sameBrand_(y.b, x.b); })) return;
     rows.push({ g: x.g, y: Number(x.s.slice(0, 4)), b: x.b, mem: x.mem, m: x.e ? Math.max(1, Math.round((Date.parse(x.e) - Date.parse(x.s)) / 2629800000)) : 0, t: x.t, f: x.f, cat: x.cat || '기타' });
   });
-  rows.forEach(function (x) { var a = matchArea_(x.t); x.n = a.n; x.rg = !x.t ? '' : a.n !== 'G' && a.r.length === 1 ? MATCH_REGIONS[a.r[0]] : '다권역·글로벌'; delete x.ky; });
+  rows.forEach(function (x) { var a = matchArea_(x.t); x.cat = matchCatName_(x.cat) || '기타'; x.n = a.n; x.rg = !x.t ? '' : a.n !== 'G' && a.r.length === 1 ? MATCH_REGIONS[a.r[0]] : '다권역·글로벌'; delete x.ky; });
   return rows;
 }
 
-function matchData_(fresh) {
-  if (fresh) bumpDbVer_();
+function matchData_(fresh, isAdmin) {
+  if (fresh) { bumpDbVer_(); MATCH_TAX_MEMO_ = null; }
   var notes = [], codes = dbCodes_(), groups = matchGroups_(), today = matchToday_();
   var ko = {}; Object.keys(GROUP_KO).forEach(function (k) { if (/[가-힣]/.test(k)) ko[GROUP_KO[k]] = k; });
   var history = readTable_('dealHistory').map(stripRow_);
-  var contracts = matchContracts_(notes, fresh, history);
-  var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '논의' && !(p.state === '제안 예정' && p.expireDate && p.expireDate < today); });
+  var contracts = matchContracts_(notes, fresh, history), fees = matchFees_(history, contracts), tax = matchTax_();
+  contracts.forEach(matchShow_);
+  var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '논의' && !(p.state === '제안 예정' && p.expireDate && p.expireDate < today); }).filter(function (p) { var k = matchItemKey_(p.item); if (!k) return p.state === '제안 예정'; var on = tax.item['$' + k].on; p.item = tax.item['$' + k].name; return on || p.state === '제안 예정'; });
   readTable_('deals').forEach(function (d) { // 협업 이력: 원장 확정 건(행사·화보·시딩 포함)도 함께
     if (d.part !== '광고' || !isConfirmedStage_(d.stage)) return;
     if (history.some(function (h) { return h.group === d.group && h.kind === d.ckind && String(h.year) === String(d.startDate || d.year).slice(0, 4) && sameBrand_(h.brand, d.brand); })) return;
     history.push({ id: d.id, year: Number(String(d.startDate || d.year).slice(0, 4)), group: d.group, artist: d.artist, kind: d.ckind, brand: d.brand, months: d.months, country: d.country, eok: typeof d.kpiKrw === 'number' ? Math.round(d.kpiKrw / 1e6) / 100 : '' });
   });
   return {
-    ok: true, today: today, tax: MATCH_TAX, regions: MATCH_REGIONS, notes: notes,
-    groups: groups.map(function (g) { return { key: g, name: ko[g] || g, members: codes.members[g] || [], ban: MATCH_BAN[g] || [] }; }),
+    ok: true, today: today, tax: tax.cats.filter(function (c) { return c.on; }).map(function (c) { return [c.name, tax.items.filter(function (x) { return x.on && x.cat === c.key; }).map(function (x) { return [x.name, x.path]; })]; }),
+    taxAll: isAdmin ? tax.cats.map(function (c) { return { key: c.key, name: c.name, off: c.off, items: tax.items.filter(function (x) { return x.cat === c.key; }).map(function (x) { return { key: x.key, name: x.name, off: x.off, base: x.base, words: x.words, path: x.path }; }) }; }) : null,
+    regions: MATCH_REGIONS, notes: notes,
+    groups: groups.map(function (g) { return { key: g, name: ko[g] || g, members: codes.members[g] || [], ban: matchBan_(g).map(matchItemName_).filter(Boolean) }; }),
+    past: matchPast_(history).map(function (g) { return { key: g, name: MATCH_PAST_KO[g] || g }; }),
     units: readTable_('matchUnits').map(stripRow_).filter(function (u) { return u.off !== 'Y'; }).map(function (u) { return { id: u.id, g: u.group, mem: String(u.members).split(',') }; }),
     brands: readTable_('matchBrands').filter(function (b) { return b.group && b.brand; }).map(function (b) {
-      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).filter(matchCat_), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, status: b.status };
+      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).map(matchItemKey_).map(matchItemName_).filter(Boolean), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, status: b.status };
     }),
     contacts: matchContacts_(notes, fresh), statuses: MATCH_STATUSES,
-    contracts: contracts, picks: picks, fees: matchFees_(readTable_('dealHistory'), contracts), history: history,
+    contracts: contracts, picks: picks, fees: fees, history: history,
   };
 }
 
@@ -340,14 +408,81 @@ function matchWrite_(key, rec, existing, user, what) {
   sh.getRange(existing ? existing._row : sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]); // 글자 서식: '7-11' 같은 이름이 날짜로 바뀌지 않게
   appendLogs_([{ user: user, table: key, recordId: rec.id, action: existing ? '수정' : '추가', field: '', before: existing ? existing.state || '' : '', after: what }]);
 }
-function matchSave_(p, user) {
+// 카테고리 편집(관리자): 추가·이름·대분류·키워드·순서·숨김. 삭제는 없음
+function matchTaxSave_(p, user) {
+  var bad = function (m) { return { ok: false, error: 'invalid', message: m }; };
+  MATCH_TAX_MEMO_ = null;
+  var T = matchTax_(), isCat = p.type === '대분류', list = isCat ? T.cats : T.items, cur = p.key ? list.filter(function (x) { return x.key === p.key; })[0] : null;
+  if (p.key && !cur) return bad('이미 바뀐 항목입니다. 새로고침한 뒤 다시 시도해 주십시오.');
+  var write = function (type, o, what) {
+    var ex = readTable_('matchTax').filter(function (r) { return r.type === type && r.key === o.key; })[0];
+    matchWrite_('matchTax', { type: type, key: o.key, name: o.name, cat: o.cat || '', order: o.order, words: o.words || '', off: o.off ? 'Y' : '', since: o.since || '' }, ex, user, type + ' · ' + what);
+    MATCH_TAX_MEMO_ = null;
+  };
+  var sibs = isCat ? T.cats : T.items.filter(function (x) { return x.cat === (cur ? cur.cat : ''); });
+  if (p.op === 'move') { // 보이는 바로 옆 항목과 순서를 바꿈
+    if (!cur) return bad('항목을 다시 선택해 주십시오.');
+    var vis = sibs.filter(function (x) { return !x.off; }), n = vis.indexOf(cur), o = vis[n + (p.dir < 0 ? -1 : 1)];
+    if (n < 0 || !o) return { ok: true };
+    var t = cur.order; cur.order = o.order; o.order = t;
+    write(p.type, cur, cur.name + ' 순서'); write(p.type, o, o.name + ' 순서');
+    return { ok: true };
+  }
+  if (p.op === 'off' || p.op === 'on') {
+    if (!cur) return bad('항목을 다시 선택해 주십시오.');
+    if (p.op === 'off') { // 진행 중인 건이 화면에서 사라지지 않게 막음
+      var keys = isCat ? T.items.filter(function (x) { return x.cat === cur.key; }).map(function (x) { return x.key; }) : [cur.key], today = matchToday_();
+      var busy = matchContracts_([], false, []).filter(function (x) { return x.c.some(function (k) { return keys.indexOf(k) >= 0; }) || (isCat && x.cat === cur.key); }).map(function (x) { return x.b; })
+        .concat(readTable_('matchPicks').filter(function (x) { return x.state === '제안 예정' && !(x.expireDate && x.expireDate < today) && keys.indexOf(matchItemKey_(x.item)) >= 0; }).map(function (x) { return x.brand; }));
+      busy = busy.filter(function (b, k) { return busy.indexOf(b) === k; });
+      if (busy.length) return bad(cur.name + ': 진행 중인 계약·논의·제안이 있어 숨길 수 없습니다(' + busy.slice(0, 3).join(', ') + (busy.length > 3 ? ' 외 ' + (busy.length - 3) + '건' : '') + ').');
+    }
+    cur.off = p.op === 'off';
+    if (!cur.off && !isCat) cur.since = nowStamp_(); // 다시 표시하면 숨긴 동안의 계약과 경합하는지 다시 확인
+    write(p.type, cur, cur.name + (cur.off ? ' 숨김' : ' 다시 표시'));
+    return { ok: true };
+  }
+  if (p.op !== 'save') return bad('알 수 없는 요청입니다.');
+  var check = function (l, self, name, what) {
+    if (!name) return what + ' 이름을 입력해 주십시오.';
+    if (/[,\/|]/.test(name)) return what + ' 이름에는 쉼표(,)와 빗금(/)을 쓸 수 없습니다. 가운뎃점(·)을 사용해 주십시오.';
+    var flat = function (v) { return String(v).replace(/\s/g, '').toLowerCase(); };
+    var hit = l.filter(function (x) { return x !== self && (flat(x.name) === flat(name) || flat(x.key) === flat(name)); })[0];
+    return hit ? (hit.off ? "숨긴 항목에 같은 이름이 있습니다. 아래 '숨긴 항목'에서 다시 표시해 주십시오." : "'" + hit.name + "'와 겹치는 이름입니다. 다른 이름을 입력해 주십시오.") : '';
+  };
+  var name = matchText_(p.name, 20), top = function (l) { return l.reduce(function (a, x) { return Math.max(a, x.order < 9999 ? x.order : 0); }, 0) + 10; }, m;
+  if (isCat) {
+    if (!cur) return bad('대분류는 품목을 추가할 때 함께 만들 수 있습니다.');
+    m = check(T.cats, cur, name, '대분류') || (name === '기타' ? "'기타'는 모델료 집계에서 쓰는 이름입니다." : ''); if (m) return bad(m);
+    var was = cur.name; cur.name = name; write('대분류', cur, was + ' → ' + name);
+    return { ok: true };
+  }
+  m = check(T.items, cur, name, '품목'); if (m) return bad(m);
+  var words = matchText_(p.words, 200).split(',').map(function (w) { return w.trim(); }).filter(Boolean);
+  if (words.some(function (w) { return w.replace(/\s/g, '').length < 2; })) return bad('경합 키워드는 두 글자 이상으로 입력해 주십시오.');
+  if (!cur && !words.length) return bad('경합 키워드를 하나 이상 입력해 주십시오.');
+  var cat = matchCatKey_(p.cat), nc = null;
+  if (p.newCat !== undefined && p.newCat !== null) {
+    var cn = matchText_(p.newCat, 20);
+    m = check(T.cats, null, cn, '대분류') || (cn === '기타' ? "'기타'는 모델료 집계에서 쓰는 이름입니다." : ''); if (m) return bad(m);
+    nc = { key: cn, name: cn, order: top(T.cats) }; cat = cn;
+  } else if (!cat || T.cat['$' + cat].off) return bad('대분류를 선택해 주십시오.');
+  var o2 = cur || { key: name, order: 0, since: nowStamp_() }, before = cur ? cur.name : '';
+  if (!cur || cur.cat !== cat) o2.order = top(T.items.filter(function (x) { return x.cat === cat; }));
+  o2.name = name; o2.cat = cat; o2.words = words.join(', ');
+  if (nc) write('대분류', nc, nc.name + ' 추가');
+  write('품목', o2, cur ? (before === name ? name + ' 수정' : before + ' → ' + name) : name + ' 추가');
+  return { ok: true };
+}
+function matchSave_(p, user, isAdmin) {
   var bad = function (m) { return { ok: false, error: 'invalid', message: m }; };
   var groups = matchGroups_(), codes = dbCodes_();
   var memOf = function (g, list) { var all = codes.members[g] || []; var hit = all.filter(function (m) { return (list || []).indexOf(m) >= 0; }); return hit.length === all.length ? [] : hit; };
   return withLock_(function () {
+    if (p.kind === 'tax') return isAdmin ? matchTaxSave_(p, user) : { ok: false, error: 'forbidden', message: '카테고리 관리는 관리자 모드에서만 할 수 있습니다.' };
     if (p.kind === 'scope') {
       var key = matchText_(p.key, 120); if (!key) return bad('계약을 찾지 못했습니다.');
-      var block = (p.block || []).filter(matchCat_), ex = readTable_('matchScope').filter(function (r) { return r.key === key; })[0];
+      var block = (p.block || []).map(matchItemKey_).filter(function (k, n, a) { return k && a.indexOf(k) === n; }), ex = readTable_('matchScope').filter(function (r) { return r.key === key; })[0];
       var rg = p.regions ? p.regions.map(Number).filter(function (r) { return r >= 0 && r < 6; }).map(function (r) { return MATCH_REGIONS[r]; }).join(' / ') : (ex ? ex.regions : '');
       matchWrite_('matchScope', { key: key, brand: matchText_(p.brand, 80), block: block.join(','), regions: rg, sell: ['유지', '종료'].indexOf(p.sell) >= 0 ? p.sell : (ex ? ex.sell : ''), text: String(p.text || '').slice(0, 500) }, ex, user, matchText_(p.brand, 80) + ' · ' + (block.join('·') || '비경합'));
       return { ok: true };
@@ -363,10 +498,10 @@ function matchSave_(p, user) {
     if (p.kind === 'brand') { // 영업 브랜드 추가·수정(items·regions·fans·point는 보낸 값으로 바꿈, 안 보낸 칸은 그대로)
       var name = matchText_(p.brand, 60), rows = readTable_('matchBrands'), row = rows.filter(function (x) { return p.id ? x.id === p.id : x.group === p.group && brandKey_(x.brand) === brandKey_(name); })[0];
       if (p.id ? !row : !brandKey_(name)) return bad('브랜드명을 입력해 주십시오.');
-      var items = (Array.isArray(p.items) ? p.items : row ? [] : [p.item]).filter(function (x, n, a) { return matchCat_(x) && a.indexOf(x) === n; });
+      var items = (Array.isArray(p.items) ? p.items : row ? [] : [p.item]).map(matchOpenItem_).filter(function (x, n, a) { return x && a.indexOf(x) === n; });
       if (!items.length && (Array.isArray(p.items) || !row)) return bad('품목을 하나 이상 선택해 주십시오.');
       var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: '', regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', status: '' };
-      if (items.length) b.items = items.join(', ');
+      if (items.length) b.items = items.concat(String(b.items).split(/\s*,\s*/).map(matchItemKey_).filter(function (k) { return k && !matchItemName_(k); })).join(', '); // 숨긴 품목은 그대로 둠
       if (Array.isArray(p.regions)) { var rs = MATCH_REGIONS.filter(function (x, n) { return p.regions.map(Number).indexOf(n) >= 0; }); b.regions = rs.length === MATCH_REGIONS.length ? '' : rs.join(', '); }
       if (Array.isArray(p.fans)) b.fans = (codes.members[b.group] || []).filter(function (m) { return p.fans.indexOf(m) >= 0; }).join(', ');
       if (p.point !== undefined) b.point = matchText_(p.point, 200);
@@ -375,10 +510,11 @@ function matchSave_(p, user) {
       return { ok: true };
     }
     if (p.kind !== 'pick') return bad('알 수 없는 요청입니다.');
+    if (!p.id) p.item = matchOpenItem_(p.item);
     var picks = readTable_('matchPicks'), today = matchToday_(), brand = matchText_(p.brand, 60), who = memOf(p.group, p.who).join(','), old;
     if (p.id) { old = picks.filter(function (x) { return x.id === p.id; })[0]; if (!old) return bad('이미 바뀐 항목입니다.'); }
     else {
-      if (!brand || !matchCat_(p.item) || !(Number(p.region) >= 0 && Number(p.region) < 6)) return bad('브랜드·품목·권역을 확인해 주십시오.');
+      if (!brand || !p.item || !(Number(p.region) >= 0 && Number(p.region) < 6)) return bad('브랜드·품목·권역을 확인해 주십시오.');
       old = picks.filter(function (x) { return x.group === p.group && x.who === who && x.item === p.item && Number(x.region) === Number(p.region) && x.state !== '취소' && x.state !== '논의' && x.state !== '제안 예정' && brandKey_(x.brand) === brandKey_(brand); })[0];
     }
     if (['후보', '제외', '제안 예정', '논의', '취소'].indexOf(p.state) < 0) return bad('상태를 확인해 주십시오.');
@@ -390,43 +526,45 @@ function matchSave_(p, user) {
       if (!rec.owner || !rec.planDate) return bad('담당자와 제안 예정일을 입력해 주십시오.');
       rec.expireDate = matchPlus_(rec.planDate, MATCH_HOLD_DAYS);
     }
-    matchWrite_('matchPicks', rec, old, user, [rec.brand, rec.item, MATCH_REGIONS[rec.region], rec.state].join(' · '));
+    matchWrite_('matchPicks', rec, old, user, [rec.brand, matchItemName_(rec.item) || rec.item, MATCH_REGIONS[rec.region], rec.state].join(' · '));
     return { ok: true };
   });
 }
 
 // ---- AI 추천: 품목·권역·인원 수만 보냄(계약 브랜드·모델료·연락처는 보내지 않고, 겹치는 브랜드는 받은 뒤 뺀다) ----
 function matchSuggest_(p) {
-  var cat = String(p.cat || ''), r = Number(p.region), items = matchItems_(cat);
+  var cat = matchCatKey_(p.cat), r = Number(p.region), items = matchItems_(cat), ban = matchBan_(p.group);
   if (!items.length || !(r >= 0 && r < 6) || matchGroups_().indexOf(p.group) < 0) return { ok: false, error: 'invalid', message: '카테고리와 권역을 다시 선택해 주십시오.' };
-  items = items.filter(function (i) { return (MATCH_BAN[p.group] || []).indexOf(i) < 0; });
-  var cache = CacheService.getScriptCache(), ck = 'matchAi:' + [p.group, MATCH_TAX.map(function (x) { return x[0]; }).indexOf(cat), r].join(':'), old = {};
+  items = items.filter(function (i) { return ban.indexOf(i) < 0; });
+  var cache = CacheService.getScriptCache(), ck = 'matchAi:' + [p.group, matchTax_().cat['$' + cat].uid, r].join(':'), old = {};
+  var out = function () { var o = {}; items.forEach(function (i) { o[matchItemName_(i)] = old[i] || []; }); return { ok: true, items: o }; }, all = items;
   try { old = JSON.parse(cacheGetBig_(cache, ck) || '{}'); } catch (e) {}
-  if (!p.more && Object.keys(old).length) return { ok: true, items: old };
+  if (!p.more) { all = items.filter(function (i) { return !old[i]; }); if (!all.length) return out(); } // 새로 추가한 품목만 추천을 만듦
   var sys = [
     '너는 K-POP 아티스트 광고 모델 영업을 돕는 리서처다. 각 품목에서 지정 권역에 실제로 판매·운영 중인 브랜드를 추천한다.',
     '규칙: 실재하는 브랜드만 쓴다. 확실하지 않으면 뺀다. 글로벌 대형 브랜드, 현지 1~3위 브랜드, 성장 중인 신흥 브랜드를 섞어 품목마다 8개를 다양하게 고른다. 같은 모회사 브랜드에 몰리지 않게 한다.',
     'why는 그 권역에서 적합한 이유를 한국어 18자 이내 명사형으로 쓴다. 모델료나 현재 광고 모델에 대해서는 추측해서 쓰지 않는다.',
     '출력은 JSON만: {"items":{"품목명":[{"b":"브랜드명(한국어 통용 표기)","why":""}]}}',
   ].join('\n');
-  var ask = { 아티스트: 'K-POP 그룹 ' + p.group, 권역: MATCH_REGIONS[r], 품목: items, 제외: Object.keys(old).reduce(function (a, k) { return a.concat(old[k].map(function (x) { return x.b; })); }, []).slice(-150) };
+  var ask = { 아티스트: 'K-POP 그룹 ' + p.group, 권역: MATCH_REGIONS[r], 품목: all.map(matchItemName_), 제외: Object.keys(old).reduce(function (a, k) { return a.concat(old[k].map(function (x) { return x.b; })); }, []).slice(-150) };
   var res;
   try { res = aiParseJson_(geminiCall_(sys, JSON.stringify(ask), true)); }
   catch (e) { return { ok: false, error: 'ai', message: /NO_KEY/.test(e.message) ? 'Gemini API 키가 없어 추천을 만들 수 없습니다. 브랜드를 직접 추가할 수 있습니다.' : (e.message || String(e)) }; }
-  items.forEach(function (i) {
-    var list = res && res.items && Array.isArray(res.items[i]) ? res.items[i] : [], cur = old[i] || [], seen = {};
+  all.forEach(function (i) {
+    var nm = matchItemName_(i), list = res && res.items && Array.isArray(res.items[nm]) ? res.items[nm] : [], cur = old[i] || [], seen = {};
     cur.forEach(function (x) { seen[brandKey_(x.b)] = 1; });
     var fresh = [];
     list.forEach(function (x) { var b = matchText_(x && x.b, 40), k = brandKey_(b); if (b && k && !seen[k]) { seen[k] = 1; fresh.push({ b: b, why: matchText_(x.why, 40) }); } });
     old[i] = fresh.concat(cur).slice(0, 40); // 새 추천을 앞에
   });
   try { cachePutBig_(cache, ck, JSON.stringify(old), 21600); } catch (e) {}
-  return { ok: true, items: old };
+  return out();
 }
 
 function matchApi_(action, payload, user, isAdmin) {
   if (!matchAllowed_(user, isAdmin)) return MATCH_DENIED_;
-  if (action === 'matchData') return matchData_(!!payload.fresh);
-  if (action === 'matchSave') { var res = matchSave_(payload, user); return res.ok ? matchData_() : res; }
+  MATCH_TAX_MEMO_ = null;
+  if (action === 'matchData') return matchData_(!!payload.fresh, isAdmin);
+  if (action === 'matchSave') { var res = matchSave_(payload, user, isAdmin); return res.ok ? matchData_(false, isAdmin) : res; }
   return matchSuggest_(payload);
 }

@@ -267,6 +267,22 @@ var DB_TABLES = {
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
     ],
   },
+  matchTax: { // 카테고리 편집(관리자) — 기본 분류(Match.gs MATCH_TAX)에서 바꾸거나 추가한 것만 저장
+    sheet: '매칭_카테고리', idPrefix: 'MC', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'type', label: '구분', type: 'text' }, // 대분류·품목
+      { key: 'key', label: '처음 이름(고정)', type: 'text' }, // 다른 매칭 탭에는 이 이름으로 저장
+      { key: 'name', label: '표시 이름', type: 'text' },
+      { key: 'cat', label: '대분류(처음 이름)', type: 'text' },
+      { key: 'order', label: '순서', type: 'number' },
+      { key: 'words', label: '경합 키워드(쉼표로 구분)', type: 'text' },
+      { key: 'off', label: '숨김', type: 'text' },
+      { key: 'since', label: '추가·재표시 일시', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
   dealHistory: { // 플랫폼 이전 계약(협업 이력·단가 참고용) — KPI에는 집계하지 않음
     sheet: '계약_이력', idPrefix: 'DH', editable: false, restricted: true,
     cols: [
