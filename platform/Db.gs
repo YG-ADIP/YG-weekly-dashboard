@@ -260,6 +260,7 @@ var DB_TABLES = {
       { key: 'regions', label: '권역(빈칸=전체)', type: 'text' },
       { key: 'fans', label: '선호 멤버', type: 'text' },
       { key: 'point', label: '매칭 포인트', type: 'text' },
+      { key: 'proof', label: '선호 근거(한 줄에 하나: 멤버 | 근거 | 날짜 | 링크)', type: 'text' },
       { key: 'status', label: '진행 상태', type: 'text' }, // 이관한 값(컨택예정·컨택중·검토중) — 매칭 탭에서 표시를 남기면 그 기록이 우선
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },

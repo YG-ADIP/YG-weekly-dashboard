@@ -420,11 +420,17 @@ function matchData_(fresh, isAdmin) {
     past: matchPast_(history).map(function (g) { return { key: g, name: MATCH_PAST_KO[g] || g }; }),
     units: readTable_('matchUnits').map(stripRow_).filter(function (u) { return u.off !== 'Y'; }).map(function (u) { return { id: u.id, g: u.group, mem: String(u.members).split(',') }; }),
     brands: readTable_('matchBrands').filter(function (b) { return b.group && b.brand; }).map(function (b) {
-      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).map(matchItemKey_).map(matchItemName_).filter(Boolean), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, status: matchBrandState_(b, marks)};
+      return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).map(matchItemKey_).map(matchItemName_).filter(Boolean), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, pf: matchProof_(b.proof), status: matchBrandState_(b, marks) };
     }),
-    staff: matchStaff_(), contacts: matchContacts_(notes, fresh),
+    proofs: MATCH_PROOFS, staff: matchStaff_(), contacts: matchContacts_(notes, fresh),
     contracts: contracts, picks: picks, lost: matchLost_(), failReasons: codes.failReasons || [], fees: fees, history: history,
   };
+}
+
+// 멤버 선호 근거: 한 줄에 '멤버 | 근거 | 날짜 | 링크'
+var MATCH_PROOFS = ['본인 확인', '영상', 'SNS', '인터뷰', '기타'];
+function matchProof_(v) {
+  return String(v || '').split('\n').map(function (l) { var c = l.split('|').map(function (x) { return x.trim(); }); return { m: c[0], k: c[1] || '', d: c[2] || '', u: c[3] || '' }; }).filter(function (x) { return x.m && x.k; });
 }
 
 // ---- 저장(추가·수정만, 행을 지우지 않음) ----
@@ -529,11 +535,19 @@ function matchSave_(p, user, isAdmin) {
       if (p.id ? !row : !brandKey_(name)) return bad('브랜드명을 입력해 주십시오.');
       var items = (Array.isArray(p.items) ? p.items : row ? [] : [p.item]).map(matchOpenItem_).filter(function (x, n, a) { return x && a.indexOf(x) === n; });
       if (!items.length && (Array.isArray(p.items) || !row)) return bad('품목을 하나 이상 선택해 주십시오.');
-      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: '', regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', status: '' };
+      var b = row ? stripRow_(row) : { group: p.group, brand: name, alias: '', items: '', regions: MATCH_REGIONS[Number(p.region)] || '', fans: '', point: '', proof: '', status: '' };
       if (items.length) b.items = items.concat(String(b.items).split(/\s*,\s*/).map(matchItemKey_).filter(function (k) { return k && !matchItemName_(k); })).join(', '); // 숨긴 품목은 그대로 둠
       if (Array.isArray(p.regions)) { var rs = MATCH_REGIONS.filter(function (x, n) { return p.regions.map(Number).indexOf(n) >= 0; }); b.regions = rs.length === MATCH_REGIONS.length ? '' : rs.join(', '); }
       if (Array.isArray(p.fans)) b.fans = (codes.members[b.group] || []).filter(function (m) { return p.fans.indexOf(m) >= 0; }).join(', ');
       if (p.point !== undefined) b.point = matchText_(p.point, 200);
+      var pf = matchProof_(b.proof);
+      if (Array.isArray(p.proof)) {
+        pf = p.proof.map(function (x) { return { m: String(x.m || ''), k: String(x.k || ''), d: String(x.d || ''), u: String(x.u || '').trim() }; }).filter(function (x) { return x.k || x.d || x.u; });
+        if (pf.some(function (x) { return MATCH_PROOFS.indexOf(x.k) < 0; })) return bad('선호 근거의 종류를 선택해 주십시오.');
+        if (pf.some(function (x) { return (x.d && !/^\d{4}-\d{2}-\d{2}$/.test(x.d)) || (x.u && !/^https?:\/\/[^\s"'<>|]{1,490}$/i.test(x.u)); })) return bad('선호 근거의 날짜와 링크를 확인해 주십시오. 링크는 http 또는 https로 시작해야 합니다.');
+      }
+      var fl = String(b.fans).split(/\s*,\s*/);
+      b.proof = pf.filter(function (x) { return fl.indexOf(x.m) >= 0; }).map(function (x) { return [x.m, x.k, x.d, x.u].join(' | '); }).join('\n'); // 선호에서 뺀 멤버의 근거는 함께 뺌
       matchWrite_('matchBrands', b, row, user, b.brand);
       return { ok: true };
     }
@@ -600,6 +614,7 @@ function matchTopArea_(v) {
 function matchTopParse_(s) { var x = {}; try { x = JSON.parse(s || '{}') || {}; } catch (e) {} return { o: x.o || [], a: x.a || [], m: x.m || [], off: x.off || [] }; }
 function matchTopRow_(rows, item, area) { return rows.filter(function (r) { return matchItemKey_(r.item) === item && r.area === area; })[0]; }
 function matchTopGet_(p) {
+  if (p.all) return { ok: true, all: readTable_('matchTop').map(function (r) { var k = matchItemKey_(r.item), l = matchTopParse_(r.list); l.asOf = r.asOf; return { i: k && matchItemName_(k), a: r.area, l: l }; }).filter(function (x) { return x.i; }) };
   var area = matchTopArea_(p.area), one = p.item ? matchOpenItem_(p.item) : '', items = one ? [one] : matchItems_(matchCatKey_(p.cat)), rows = readTable_('matchTop'), out = {};
   if (!area || !items.length) return { ok: false, error: 'invalid', message: '품목과 권역을 다시 선택해 주십시오.' };
   items.forEach(function (i) { var r = matchTopRow_(rows, i, area); if (r) { var l = matchTopParse_(r.list); l.asOf = r.asOf; out[matchItemName_(i)] = l; } });

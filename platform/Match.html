@@ -57,6 +57,10 @@
 .mt tr.hi td{background:#fff8e8}.mt .qs>span{flex:1}.mt .fb{display:none}
 @media(max-width:900px){.mt .trk .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mt .trk .row>.bn,.mt .trk .row>.yn{grid-column:1/-1}.mt .trk .yn{justify-content:flex-start}.mt .recs .cv{display:none}.mt .recs .row{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.mt .tabs{flex-wrap:wrap;gap:0 16px}.mt .tabs button{padding:7px 1px}.mt .top{align-items:flex-start}.mt .fb{display:flex;justify-content:space-between;gap:10px;width:100%;border:1px solid var(--ml);border-radius:10px;padding:10px 12px;text-align:left}.mt .fb b{color:#173f9e;white-space:nowrap}.mt .fold:not(.open) .fs{display:none}.mt .fold .nb{margin:0}.mt .flt .lg{margin:0}.mt .brd{min-width:820px}.mt .brd .ln{grid-template-columns:84px repeat(6,minmax(0,1fr))}.mt .ln>.ch,.mt .ln>.nm{position:sticky;left:0;z-index:3;background:#fff;align-self:stretch;font-size:13.5px}.mt .ln>.ch{padding:8px 2px}.mt .ln>.nm{display:flex;align-items:center;padding:6px 2px}.mt .rw.dt .ln{grid-template-columns:76px repeat(6,minmax(0,1fr))}}
+.mt .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:#eef1f7;margin-bottom:12px}.mt .seg button{padding:6px 16px;border-radius:8px;font-size:14px;font-weight:600;color:var(--ms)}.mt .seg button[aria-pressed=true]{background:#fff;color:#1d2433;box-shadow:0 1px 3px #1d243326}
+.mt .fit{margin-top:22px}.mt .fit h3{font-size:16px;margin-bottom:4px}.mt .fit h3 small{font-size:12.5px;font-weight:400;color:var(--ms);margin-left:6px}.mt .fit .recs{border-top:1px solid var(--ml)}.mt .fit .recs.no .row b{color:#3d475c}.mt .fit .nil{padding:22px 12px;margin-top:10px}.mt .row .fan small{font-weight:400;color:var(--ms);margin-left:4px}.mt .nf .go2{color:#125a3b;font-weight:600}
+.mt .fitl{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px}.mt .fitl span{color:var(--ms)}.mt .fitl button{color:#173f9e;text-decoration:underline;text-underline-offset:3px}
+.mt-d .pfs{display:grid;gap:7px}.mt-d .pfs[hidden],.mt-d .pfs>div[hidden]{display:none}.mt-d .pfs>span{color:#5f687b;font-size:13px}.mt-d .pfs small{font-size:12px}.mt-d .pfs>div{display:grid;grid-template-columns:56px 118px 138px minmax(0,1fr);gap:6px;align-items:center}.mt-d .pfs b{font-size:13.5px}.mt-d .pfs input,.mt-d .pfs select{width:100%;min-width:0;font-size:13px;padding:7px 8px;border:1px solid #e1e5ee;border-radius:8px}@media(max-width:600px){.mt-d .pfs>div{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr)}.mt-d .pfs input[type=url]{grid-column:2/-1}}
 @media(max-width:1000px){.mt .bd{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.mt-d .tw{grid-template-columns:24px minmax(0,1fr)}.mt-d .ac{grid-column:2}.mt .tabs{gap:16px}}
 </style>
 <script>
@@ -64,7 +68,7 @@
   const VIEWS = ["계약 현황", "브랜드 추천", "컨택 현황", "모델료", "경합 확인"], TAXV = "카테고리 관리";
   const FEE_N = [["1개국", n => n === 1], ["2~5개국", n => n >= 2 && n <= 5], ["6~10개국", n => n >= 6 && n <= 10], ["11개국 이상", n => n >= 11 && n !== "G"], ["글로벌", n => n === "G"]];
   let DB = null, ctx = null, root = null, dlg = null, R = [], ITEMS = {}, CATOF = {}, PATH = {}, SG = {}, MORE = {}, OPEN = {}, DRAFT = {}, TOP = {}, err = "", toast = null, toastT = 0;
-  const S = { a: "", v: VIEWS[0], m: 0, c: "", r: 0, g: "", t: "전원", w: [], u: "전원", p: "12", x: "권역별", f: "", i: "", o: null, ga: "", fo: false };
+  const S = { a: "", v: VIEWS[0], m: 0, c: "", r: 0, g: "", t: "전원", w: [], u: "전원", p: "12", x: "권역별", f: "", i: "", o: null, ga: "", fo: false, p2: "fit", q: "", h: "" }; // p2: 브랜드 추천 보기(fit 아티스트 매칭·mkt 시장·트렌드), q·h: 아티스트 매칭의 권역·카테고리
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
   const key = s => String(s || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
   const days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
@@ -181,9 +185,9 @@
   const info = b => DB.brands.find(x => x.g === S.a && named(x, b));
   const likes = x => S.t === "전원" ? x.fans.length : x.fans.filter(m => S.w.includes(m)).length;
   // 연락처: 컨택포인트 시트의 같은 브랜드(다른 표기 포함). 고른 권역 담당자가 없으면 '타 권역'
-  function contact(b, x, r) {
+  function contact(b, x, r) { // r이 null이면 권역 구분 없이
     if (!DB.contacts) return { k: "", t: "연락처 미확인" };
-    const l = DB.contacts.filter(c => c.n.some(n => same(n, b) || (x && named(x, n)))), ok = l.filter(c => c.ok), here = c => !c.r.length || c.r.includes(r);
+    const l = DB.contacts.filter(c => c.n.some(n => same(n, b) || (x && named(x, n)))), ok = l.filter(c => c.ok), here = c => r === null || !c.r.length || c.r.includes(r);
     if (ok.some(here)) return { k: "c0", ok: true, t: "연락처 보유" };
     if (ok.length) return { k: "c1", ok: true, t: "타 권역 연락처 보유 · " + [...new Set(ok.flatMap(c => c.r))].map(n => R[n]).join(", ") };
     return l.length ? { k: "c1", t: "담당자명만 보유" } : { k: "c2", t: "연락처 미보유" };
@@ -196,24 +200,21 @@
       + (k === "컨택 중" ? `<p class="hp">성사된 건은 사업 원장에 등록하면 자동으로 확정으로 바뀝니다.</p>` : !p && !h ? `<p class="hp">컨택예정이나 컨택 시작을 누르면 내 담당으로 표시되어 중복 컨택을 막습니다. 제안 전에 이 브랜드의 현재 광고 모델을 확인해 주십시오.</p>` : "");
   };
   // 브랜드 상세: 목록을 그대로 둔 채 오른쪽에서 확인
-  function openCard(b, i, r, why, p) {
-    const x = info(b), l = topOf(i, R[r]), n = l ? l.o.findIndex(t => same(t.b, b)) : -1, t = n < 0 ? null : l.o[n], h = held(b), cl = clash(b), hs = history(b), ls = lostOf(b), sec = (n, c) => c ? `<section><h4>${n}</h4>${c}</section>` : "";
-    openDlg(dhead(b, `${p ? gname(p.group) + " " + who(pw(p)) : G().name} · ${i} · ${R[r]}`) + `<div class="mt cd">${acts(b, i, r, h, p)}${p ? sec("담당", `<p>${esc(p.owner || "미지정")} · ${esc(p.state)}${can(p) ? ` <button type="button" class="lk" data-act="own" data-id="${p.id}">담당 변경</button>` : ""}</p>`) : ""}${h ? `<p class="wn">${esc(h.t)} — 다른 담당자가 진행 중입니다.</p>` : ""}${sec("추천 근거", why ? `<p>${esc(why)}</p>` : "")}${sec("시장 순위", t ? `<p>${R[r]} ${n + 1}위${t.k === "ai" ? " (AI 추정)" : ""}${t.u ? `<br>출처: ${ulink(t.u, t.t)}${t.y ? " · " + esc(t.y) : ""}` : ""}</p>` : "")}${sec("선호 멤버", x && x.fans.length ? `<p>${esc(x.fans.join(", "))}</p>` : "")}${sec("연락처", `<p>${esc(contact(b, x, r).t)}</p>`)}${sec("YG 진행·계약 현황", cl.map(c => `<p>${esc(c)}</p>`).join(""))}${sec("미성사 이력", ls.map(lrow).join(""))}${sec("협업 이력", hs.map(hrow).join(""))}<button type="button" class="lk" data-act="edit" data-b="${esc(b)}" ${at(i, r)}>브랜드 정보 ${x ? "수정" : "등록"}</button></div>`);
+  function openCard(b, i, r, why, p, fit) {
+    const x = info(b), f = fit ? fitOf(x) : null, l = topOf(i, R[r]), n = l ? l.o.findIndex(t => same(t.b, b)) : -1, t = n < 0 ? null : l.o[n], h = held(b), cl = clash(b), hs = history(b), ls = lostOf(b), sec = (n, c) => c ? `<section><h4>${n}</h4>${c}</section>` : "";
+    openDlg(dhead(b, `${p ? gname(p.group) + " " + who(pw(p)) : G().name} · ${f ? x.items.join("·") : i + " · " + R[r]}`) + `<div class="mt cd">${f ? (f.no ? `<p class="wn">${esc(f.no)}</p>` : `<div class="yn big"><button type="button" class="k" data-act="seat" data-b="${esc(b)}">품목·권역 정하고 맡기</button></div>${sec("제안 가능", x.items.filter(k => f.l.some(z => z[0] === k)).map(k => `<p>${esc(k)}: ${rtxt(f.l.filter(z => z[0] === k).map(z => z[1]))}</p>`).join(""))}`) : acts(b, i, r, h, p)}${p ? sec("담당", `<p>${esc(p.owner || "미지정")} · ${esc(p.state)}${can(p) ? ` <button type="button" class="lk" data-act="own" data-id="${p.id}">담당 변경</button>` : ""}</p>`) : ""}${h && !f ? `<p class="wn">${esc(h.t)} — 다른 담당자가 진행 중입니다.</p>` : ""}${sec(f ? "매칭 포인트" : "추천 근거", why ? `<p>${esc(why)}</p>` : "")}${sec("시장 순위", f ? (f.rk ? `<p>${esc(f.rk.t)}</p>` : "") : t ? `<p>${R[r]} ${n + 1}위${t.k === "ai" ? " (AI 추정)" : ""}${t.u ? `<br>출처: ${ulink(t.u, t.t)}${t.y ? " · " + esc(t.y) : ""}` : ""}</p>` : "")}${sec("선호 멤버", x ? x.fans.map(m => { const z = x.pf.find(z => z.m === m); return `<p>${esc(m)} · ${z ? `${esc(z.k)}${z.d ? " · " + esc(z.d) : ""}${z.u ? " · " + ulink(z.u, "링크") : ""}` : `<span class="muted">근거 미기재</span>`}</p>`; }).join("") : "")}${sec("연락처", `<p>${esc(contact(b, x, f ? null : r).t)}</p>`)}${sec("YG 진행·계약 현황", cl.map(c => `<p>${esc(c)}</p>`).join(""))}${sec("미성사 이력", ls.map(lrow).join(""))}${sec("협업 이력", hs.map(hrow).join(""))}<button type="button" class="lk" data-act="edit" data-b="${esc(b)}" ${at(i, r)}>브랜드 정보 ${x ? "수정" : "등록"}</button></div>`);
   }
   function recs(i, r, n) {
     const s = SG[sk(CATOF[i], r)], skip = DB.contracts.filter(x => x.g === S.a).map(x => x.b).concat(DB.picks.filter(p => p.group === S.a && p.item === i && +p.region === r && (going(p) || sameWho(p))).map(p => p.brand));
     let mineB = DB.brands.filter(x => x.g === S.a && x.items.includes(i) && (!x.r.length || x.r.includes(r)) && !skip.some(b => named(x, b))).sort((a, b) => likes(b) - likes(a) || b.fans.length - a.fans.length);
-    let ai = ((s && s.items && s.items[i]) || []).filter(x => !skip.some(b => same(b, x.b)) && !(info(x.b) && info(x.b).items.includes(i)));
-    if (S.f) { mineB = mineB.filter(x => contact(x.b, x, r).ok); ai = ai.filter(x => contact(x.b, info(x.b), r).ok); }
-    const ok = OPEN[i + r], cut = ok ? mineB.length : Math.min(mineB.length, 6);
-    // 순서: 멤버 선호·영업 브랜드 → 톱 10(최소 3개) → 미리 만들어 둔 추천(4개씩 더 보기)
-    const top = ((topOf(i, R[r]) || {}).o || []).filter(x => !skip.some(b => same(b, x.b)) && !mineB.some(m => named(m, x.b)) && (!S.f || contact(x.b, info(x.b), r).ok)).slice(0, Math.max(3, n - cut));
-    ai = ai.filter(a => !top.some(t => same(t.b, a.b)));
-    const show = Math.max(0, n - cut - top.length) + (MORE[[S.a, i, r].join("|")] || 0);
-    const l = mineB.slice(0, cut).map(x => ({ x, b: x.b, why: x.why })).concat(top.concat(ai.slice(0, show)).map(a => ({ x: info(a.b), b: a.b, why: a.why })));
+    const ok = x => !skip.some(b => same(b, x.b)) && (!S.f || contact(x.b, info(x.b), r).ok), pref = x => { const y = info(x.b); return y ? likes(y) : 0; };
+    if (S.f) mineB = mineB.filter(x => contact(x.b, x, r).ok);
+    const top = ((topOf(i, R[r]) || {}).o || []).filter(ok), all = top.concat(((s && s.items && s.items[i]) || []).filter(x => ok(x) && !top.some(t => same(t.b, x.b)))).sort((a, b) => pref(b) - pref(a));
+    const show = n + (MORE[[S.a, i, r].join("|")] || 0), l = all.slice(0, show).map(a => ({ x: info(a.b), b: a.b, why: a.why }));
     l.forEach(o => { o.h = held(o.b); }); l.sort((a, b) => !!a.h - !!b.h); // 다른 담당자가 진행 중인 브랜드는 뒤로
-    if (l.length) return l.map(({ x, b, why, h }) => { const w = h ? h.t : clash(b)[0]; return `<div class="row"><div class="bn"><button type="button" data-act="card" data-b="${esc(b)}" data-why="${esc(why)}" ${at(i, r)}><b>${esc(b)}</b></button>${topBadge(b, i, r)}</div><div class="wy"><span>${esc(why)}</span>${x && x.fans.length ? `<span class="fan">${esc(x.fans.join("·"))} 선호</span>` : ""}${w ? `<span class="wn">${esc(w)}</span>` : ""}${lostBtn(b)}</div><div class="nf">${cpill(b, x, r)}${spill(x)}${hbtn(b)}</div><div class="yn">${h ? "" : `<button type="button" class="k" data-act="yes" data-b="${esc(b)}" ${at(i, r)}>+ 컨택예정</button>`}</div><i class="cv" aria-hidden="true"></i></div>`; }).join("") + (mineB.length > cut ? `<button type="button" class="lk" data-act="open" ${at(i, r)}>영업 브랜드 ${mineB.length - cut}개 더 보기</button>` : "") + (ai.length > show ? `<button type="button" class="lk" data-act="more" ${at(i, r)}>다른 브랜드 보기</button>` : "");
-    return s && s.load ? `<p class="muted">불러오는 중입니다…</p>` : "";
+    const also = mineB.filter(m => !l.some(o => named(m, o.b))), line = also.length ? `<p class="fitl"><span>아티스트 매칭</span>${also.map(x => `<button type="button" data-act="card" data-b="${esc(x.b)}" data-why="${esc(x.why)}" ${at(i, r)}>${esc(x.b)}</button>`).join("")}</p>` : "";
+    if (l.length) return l.map(({ x, b, why, h }) => { const w = h ? h.t : clash(b)[0]; return `<div class="row"><div class="bn"><button type="button" data-act="card" data-b="${esc(b)}" data-why="${esc(why)}" ${at(i, r)}><b>${esc(b)}</b></button>${topBadge(b, i, r)}</div><div class="wy"><span>${esc(why)}</span>${x && x.fans.length ? `<span class="fan">${esc(x.fans.join("·"))} 선호</span>` : ""}${w ? `<span class="wn">${esc(w)}</span>` : ""}${lostBtn(b)}</div><div class="nf">${cpill(b, x, r)}${spill(x)}${hbtn(b)}</div><div class="yn">${h ? "" : `<button type="button" class="k" data-act="yes" data-b="${esc(b)}" ${at(i, r)}>+ 컨택예정</button>`}</div><i class="cv" aria-hidden="true"></i></div>`; }).join("") + (all.length > show ? `<button type="button" class="lk" data-act="more" ${at(i, r)}>다른 브랜드 보기</button>` : "") + line;
+    return s && s.load ? `<p class="muted">불러오는 중입니다…</p>` : line;
   }
   // ---- 톱 10 브랜드 ----
   const tkey = (i, a) => i + "|" + a, topOf = (i, a) => (TOP[tkey(i, a)] || {}).list;
@@ -288,8 +289,48 @@
     const sec = (t, b) => b ? `<section><h4>${t}</h4>${b}</section>` : "", ck = active(conf(i, r)).find(z => z.k === "chk"), left = rest(i, r), soon = w => { const z = conf(i, r).find(q => q.k === "fut" && (!q.x.mem.length || q.x.mem.some(m => w.includes(m)))); return z ? ` <small>${esc(z.tg)} 계약 있음</small>` : ""; }, us = DB.units.filter(u => u.g === S.a && u.mem.every(m => left.includes(m))), to = w => `<button type="button" data-act="go" data-w="${esc(w.join(","))}" ${at(i, r)}>${esc(w.join("·"))}${soon(w)}</button>`;
     openDlg(dhead(`${i} · ${R[r]}`, `${G().name} · ${dateAt(S.m)} 기준`) + `<div class="mt">${sec("확정", conf(i, r).map(crow).join(""))}${sec("컨택 중", nego(i, r).map(nrow).concat(picks("컨택 중", i, r).map(p => `<div class="row"><div><b>${esc(p.brand)}</b><span>${esc(who(pw(p)))}${p.owner ? " · " + esc(p.owner) : ""}</span></div>${can(p) ? `<button type="button" class="lk" data-act="pk" data-id="${p.id}">상세</button>` : ""}</div>`)).join(""))}${sec("컨택예정", picks("컨택예정", i, r).map(p => `<div class="row"><div><b>${esc(p.brand)}</b><span>${esc(who(pw(p)))} · ${esc(p.owner || "담당 미지정")}</span></div></div>`).join(""))}${sec("제안 가능한 유닛", us.length ? `<div class="fr">${us.map(u => to(u.mem)).join("")}</div>` : "")}${sec("제안 가능한 멤버", left.length ? `<div class="fr">${left.map(m => to([m])).join("")}</div>` : "")}${active(conf(i, r)).length ? "" : `<button type="button" class="sv" data-act="go" ${at(i, r)}>브랜드 추천 보기</button>`}${ck ? `<button type="button" class="sv" data-act="scope" data-id="${esc(ck.x.id)}">경합 확인하기</button>` : ""}</div>`);
   }
-  // ---- 브랜드 추천 ----
-  function matching() {
+  // ---- 브랜드 추천: 아티스트 매칭(멤버 선호·영업 기회) / 시장·트렌드(순위·준비한 추천) ----
+  const seg = () => `<div class="seg" role="group" aria-label="추천 기준">${[["fit", "아티스트 매칭"], ["mkt", "시장·트렌드"]].map(([v, t]) => `<button type="button" data-k="p2" data-v="${v}" aria-pressed="${S.p2 === v}">${t}</button>`).join("")}</div>`;
+  const rtxt = l => { const u = R.map((_, n) => n).filter(n => l.includes(n)); return u.length === R.length ? "전 권역" : u.map(n => R[n]).join(", "); };
+  const ACT = "#all"; // 모든 순위를 한 번에 불러왔는지
+  function loadAllTop() {
+    if (TOP[ACT]) return; TOP[ACT] = true; const T = TOP;
+    ctx.call("matchTop", { all: true }).then(x => { if (!x.ok || T !== TOP) return; x.all.forEach(t => { if (!T[tkey(t.i, t.a)]) T[tkey(t.i, t.a)] = { list: t.l }; }); draw(); }, () => { delete T[ACT]; });
+  }
+  function rankOf(x) { // 가장 높은 시장 순위 하나
+    let z = null; const areas = R.concat(...Object.values(DB.nations));
+    x.items.forEach(i => areas.forEach(a => { const l = topOf(i, a), n = l ? l.o.findIndex(t => named(x, t.b)) : -1; if (n >= 0 && (!z || n < z.n)) z = { n, i, a, t: `${a} ${i} ${n + 1}위${l.o[n].k === "ai" ? " (AI 추정)" : ""}` }; }));
+    return z;
+  }
+  // 브랜드 하나의 상태: l 제안할 수 있는 [품목, 권역], no 지금 제안할 수 없는 이유
+  function fitOf(x) {
+    const its = x.items.filter(i => !banned(i) && (!S.h || CATOF[i] === S.h)), rs = (x.r.length ? x.r : R.map((_, n) => n)).filter(r => S.q === "" || r === +S.q);
+    const off = (i, r) => offs(i, r).some(p => named(x, p.brand)), l = its.flatMap(i => rs.filter(r => !active(conf(i, r)).length && !off(i, r)).map(r => [i, r]));
+    const c = mine().find(c => named(x, c.b)), p = DB.picks.find(p => p.group === S.a && act(p) && named(x, p.brand) && hit(pw(p))), h = held(x.b), rk = rankOf(x); let no = "";
+    if (c) no = c.neg ? `컨택 중${c.owner ? " · " + c.owner : ""}` : "현재 계약 중";
+    else if (p) no = `${p.state} · ${p.owner || "담당 미지정"} · ${p.item} · ${R[p.region]}`;
+    else if (h) no = h.t;
+    else if (!l.length) { const z = its.flatMap(i => rs.flatMap(r => active(conf(i, r)))), q = [...new Set(z.map(y => y.x.b))]; no = q.length ? `${q.slice(0, 3).join("·")} 계약${z.every(y => y.k === "chk") ? " 경합 확인 필요" : "과 경합"}` : "제안할 품목·권역 없음"; }
+    return { x, l, no, p, rk, n: likes(x) };
+  }
+  function fitRow(f) {
+    const x = f.x, c = contact(x.b, x, null), i = (f.l[0] || [x.items[0] || ""])[0], r = f.l.length ? f.l[0][1] : 0, ks = [...new Set(x.pf.map(z => z.k))], w = f.no ? "" : clash(x.b)[0];
+    return `<div class="row"><div class="bn"><button type="button" data-act="${f.p ? "pk" : "card"}" ${f.p ? `data-id="${f.p.id}"` : ""} data-fit="1" data-b="${esc(x.b)}" data-why="${esc(x.why)}" ${at(i, r)}><b>${esc(x.b)}</b></button><span>${esc(x.items.join("·"))}</span></div><div class="wy">${x.fans.length ? `<span class="fan">${esc(x.fans.join("·"))} 선호${ks.length ? ` <small>근거: ${esc(ks.join("·"))}</small>` : ""}</span>` : ""}<span>${esc(x.why)}</span>${w ? `<span class="wn">${esc(w)}</span>` : ""}${lostBtn(x.b)}</div><div class="nf">${f.no ? `<span class="wn">${esc(f.no)}</span>` : `<span class="go2">${rtxt(f.l.map(z => z[1]))} 제안 가능</span>`}${f.rk ? `<button type="button" class="hs" data-act="top" data-i="${esc(f.rk.i)}" data-r="0" data-a="${esc(f.rk.a)}">${esc(f.rk.t)}</button>` : ""}${c.ok ? `<span class="pl c0">연락처 보유</span>` : ""}${hbtn(x.b)}</div><div class="yn">${f.no ? "" : `<button type="button" class="k" data-act="seat" data-b="${esc(x.b)}">+ 컨택예정</button>`}</div><i class="cv" aria-hidden="true"></i></div>`;
+  }
+  function fitting() {
+    loadAllTop();
+    const all = DB.brands.filter(x => x.g === S.a && (!S.h || x.items.some(i => CATOF[i] === S.h)) && (S.q === "" || !x.r.length || x.r.includes(+S.q)) && (!S.f || contact(x.b, x, null).ok) && (!x.fans.length || likes(x))).map(fitOf).sort((a, b) => b.n - a.n || (a.rk ? a.rk.n : 99) - (b.rk ? b.rk.n : 99) || a.x.b.localeCompare(b.x.b, "ko"));
+    const sec = (k, t, l, nil) => { const on = l.filter(f => !f.no), no = l.filter(f => f.no), o = OPEN["fit" + k]; return `<section class="fit"><h3>${t}</h3><div class="recs">${on.map(fitRow).join("") || (no.length ? `<p class="muted">지금 제안할 수 있는 브랜드가 없습니다.</p>` : nil)}</div>${no.length ? `<button type="button" class="lk" data-act="fitno" data-v="${k}" aria-expanded="${!!o}">${o ? "접기" : "진행 중이거나 계약과 겹치는 브랜드 보기"}</button>${o ? `<div class="recs no">${no.map(fitRow).join("")}</div>` : ""}` : ""}</section>`; };
+    const any = DB.brands.some(x => x.g === S.a && x.fans.length), cut = S.h || S.q !== "" || S.f || S.t !== "전원";
+    return `<div class="flt fold${S.fo ? " open" : ""}"><button type="button" class="fb" data-act="fold" aria-expanded="${S.fo}"><span>${esc(S.h || "전체 카테고리")} · ${S.q === "" ? "전체 권역" : R[S.q]} · ${esc(S.t === "전원" ? "전원" : S.w.join("·"))} · ${S.m === 12 ? "1년 후" : S.m ? S.m + "개월 후" : "오늘"}</span><b>${S.fo ? "접기" : "조건 변경"}</b></button>${targets()}${sel("h", "카테고리", [["", "전체"]].concat(DB.tax.map(([x]) => [x, x])), "")}${sel("q", "권역", [["", "전체"]].concat(R.map((x, i) => [i, x])), "")}${months()}${sel("f", "연락처", [["", "전체"], ["1", "보유"]], "")}<button type="button" class="nb" data-act="new">+ 브랜드 추가</button></div>${unitRow()}${hint("선호하는 멤버가 많은 순서입니다. [+ 컨택예정]을 누르면 품목과 권역을 정해 내 담당으로 저장합니다.")}${sec("a", S.t === "전원" ? "멤버 선호" : esc(S.w.join("·")) + " 선호", all.filter(f => f.x.fans.length), `<div class="nil"><p>${any && cut ? "조건에 맞는 선호 브랜드가 없습니다." : "등록된 선호 브랜드가 없습니다. 멤버가 쓰거나 언급한 브랜드를 근거와 함께 등록해 주십시오."}</p>${any && cut ? "" : `<button type="button" class="sv" data-act="new">+ 브랜드 추가</button>`}</div>`)}${sec("b", "영업 기회 <small>멤버 선호 기록은 없지만 팀이 고른 브랜드</small>", all.filter(f => !f.x.fans.length), `<p class="muted">${cut ? "조건에 맞는 브랜드가 없습니다." : "등록된 브랜드가 없습니다."}</p>`)}`;
+  }
+  // 아티스트 매칭에서 담당하기: 제안할 수 있는 품목·권역만 고름
+  function openSeat(b) {
+    const x = info(b), l = fitOf(x).l;
+    openDlg(dhead(x.b, `${G().name} · ${S.t === "전원" ? "전원" : S.w.join("·")}`) + `<form data-form="seat" data-b="${esc(x.b)}"><label>품목·권역<select name="z" required>${l.length > 1 ? `<option value="">선택</option>` : ""}${x.items.filter(i => l.some(z => z[0] === i)).map(i => `<optgroup label="${esc(i)}">${l.filter(z => z[0] === i).map(z => `<option value="${z[1]}" data-i="${esc(i)}">${esc(i)} · ${R[z[1]]}</option>`).join("")}</optgroup>`).join("")}</select></label><label>상태<select name="s"><option>컨택예정</option><option>컨택 중</option><option>제외</option></select></label><p class="er" role="alert"></p><p class="hp">컨택예정과 컨택 중은 내 담당으로 표시됩니다. 제안 전에 이 브랜드의 현재 광고 모델을 확인해 주십시오.</p><button>저장</button></form>`);
+  }
+  const matching = () => seg() + (S.p2 === "fit" ? fitting() : market());
+  function market() {
     const g = S.g, r = +S.r, l = free(g, r), hold = ITEMS[g].filter(i => !banned(i) && !l.includes(i) && active(conf(i, r)).every(z => z.k === "chk"));
     loadSuggest(g, r); loadTop(g, R[r]);
     const s = SG[sk(g, r)] || {}, none = [];
@@ -447,21 +488,24 @@
       <div class="fl"><span>품목 <small>여러 개 선택할 수 있습니다</small></span><div class="tb">${DB.tax.map(([g]) => `<button type="button" data-act="bt" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>${DB.tax.map(([g]) => `<fieldset data-g="${esc(g)}" aria-label="${esc(g)}">${ITEMS[g].filter(k => !banned(k)).map(k => box("item", k, k)).join("")}</fieldset>`).join("")}<p class="pk"></p></div>
       <fieldset><legend>권역 <small>선택하지 않으면 전체 권역</small></legend>${R.map((n, k) => box("rg", k, n)).join("")}</fieldset>
       <fieldset><legend>선호 멤버 <small>선택 사항</small></legend>${G().members.map(m => box("fan", m, m)).join("")}</fieldset>
+      <div class="pfs" hidden><span>선호 근거 <small>선택 사항</small></span>${G().members.map(m => `<div data-m="${esc(m)}" hidden><b>${esc(m)}</b><select aria-label="${esc(m)} 근거 종류"><option value="">근거 미기재</option>${DB.proofs.map(k => `<option>${esc(k)}</option>`).join("")}</select><input type="date" aria-label="${esc(m)} 날짜"><input type="url" maxlength="490" placeholder="링크 https://" aria-label="${esc(m)} 링크"></div>`).join("")}</div>
       <label>추천 이유<input name="pt" maxlength="200" placeholder="예: 해외 확장 중, 멤버 이미지와 적합"></label><p class="er" role="alert"></p><button class="go">저장</button></form>`);
     const f = dlg.querySelector("form");
     if (!x && i) fillBrand(f, { items: [i], r: r == null ? [] : [r], fans: [], why: "" });
     if (!f.dataset.g) showItems(f, S.g); checkBrand(f); if (!name) f.b.focus();
   }
   const checked = (f, n) => [...f.querySelectorAll(`[name=${n}]:checked`)].map(e => e.value);
-  const readBrand = f => ({ items: checked(f, "item"), r: checked(f, "rg").map(Number), fans: checked(f, "fan"), why: f.pt.value });
+  const readBrand = f => ({ items: checked(f, "item"), r: checked(f, "rg").map(Number), fans: checked(f, "fan"), why: f.pt.value, pf: [...f.querySelectorAll(".pfs>div")].filter(e => !e.hidden).map(e => { const [a, b] = e.querySelectorAll("input"); return { m: e.dataset.m, k: e.querySelector("select").value, d: a.value, u: b.value.trim() }; }).filter(x => x.k || x.d || x.u) });
   function fillBrand(f, v) {
     [["item", v.items], ["rg", v.r.map(String)], ["fan", v.fans]].forEach(([n, l]) => f.querySelectorAll(`[name=${n}]`).forEach(e => { e.checked = l.includes(e.value); }));
+    f.querySelectorAll(".pfs>div").forEach(e => { const x = (v.pf || []).find(x => x.m === e.dataset.m) || {}, [a, b] = e.querySelectorAll("input"); e.querySelector("select").value = x.k || ""; a.value = x.d || ""; b.value = x.u || ""; });
     f.pt.value = v.why; showItems(f, v.items.length && !v.items.some(i => CATOF[i] === S.g) ? CATOF[v.items[0]] : S.g);
   }
   function showItems(f, g) { f.dataset.g = g; countBrand(f); }
   function countBrand(f) {
     const l = checked(f, "item"); f.querySelectorAll(".fl fieldset").forEach(e => { e.hidden = e.dataset.g !== f.dataset.g; });
     f.querySelectorAll(".tb button").forEach(e => { e.setAttribute("aria-pressed", e.dataset.g === f.dataset.g); e.classList.toggle("has", l.some(i => CATOF[i] === e.dataset.g)); });
+    const fs = checked(f, "fan"); f.querySelector(".pfs").hidden = !fs.length; f.querySelectorAll(".pfs>div").forEach(e => { e.hidden = !fs.includes(e.dataset.m); });
     f.querySelector(".pk").textContent = l.length ? "선택: " + l.join(", ") : "";
   }
   function checkBrand(f) { // 이름을 적으면 등록 여부·연락처·협업 이력·계약을 자동 확인
@@ -475,16 +519,15 @@
     const v = readBrand(f), b = f.b.value.trim(), er = f.querySelector(".er"), bt = f.querySelector(".go"), add = f.dataset.new; er.textContent = "";
     if (!v.items.length) { er.textContent = "품목을 하나 이상 선택해 주십시오."; return; }
     bt.disabled = true; bt.textContent = "저장하는 중입니다…";
-    if (!await save({ kind: "brand", group: S.a, id: f.dataset.id, brand: b, items: v.items, regions: v.r, fans: v.fans, point: v.why })) { er.textContent = err; bt.disabled = false; bt.textContent = "저장"; return; }
+    if (!await save({ kind: "brand", group: S.a, id: f.dataset.id, brand: b, items: v.items, regions: v.r, fans: v.fans, proof: v.pf, point: v.why })) { er.textContent = err; bt.disabled = false; bt.textContent = "저장"; err = ""; draw(); return; }
     dlg.close();
-    if (!add) return;
+    if (!add) { tell(`${b}: 저장했습니다.`); return; }
     // 새로 추가한 브랜드가 바로 보이도록: 제외했던 기록을 되돌리고 해당 품목·권역으로 이동
     for (const p of DB.picks.filter(p => p.group === S.a && p.state === "제외" && sameWho(p) && key(p.brand) === key(b) && v.items.includes(p.item) && (!v.r.length || v.r.includes(+p.region)))) await change(p.id, "취소");
-    if (v.r.length && !v.r.includes(+S.r)) S.r = v.r[0];
-    const ok = i => free(CATOF[i], +S.r).includes(i), cur = v.items.filter(i => CATOF[i] === S.g), it = cur.find(ok) || v.items.find(ok) || v.items[0]; S.g = CATOF[it];
-    S.i = it; S.f = ""; OPEN[it + S.r] = true;
-    if (!err) { if (DB.contracts.some(c => c.g === S.a && same(c.b, b))) err = `${b}: 저장했습니다. ${G().name}와 계약 또는 컨택 중인 브랜드라 추천에는 표시하지 않습니다.`; else if (!free(S.g, S.r).includes(it)) err = `${b}: 저장했습니다. ${it} · ${R[S.r]}은 현재 계약이 있어 제안 가능해지면 표시합니다.`; }
-    draw(); const el = [...root.querySelectorAll(".bd")].find(n => n.dataset.i === it); if (el) el.scrollIntoView({ block: "center" });
+    S.v = VIEWS[1]; S.p2 = "fit"; S.h = S.q = S.f = ""; if (v.fans.length && S.t !== "전원" && !v.fans.some(m => S.w.includes(m))) { S.t = "전원"; S.w = []; }
+    const x = exact(b), no = x && fitOf(x).no; if (no) OPEN["fit" + (v.fans.length ? "a" : "b")] = true;
+    if (!err) tell(`${b}: 저장했습니다.${no ? ` 지금은 제안할 수 없습니다(${no}).` : ""}`); else draw();
+    const el = [...root.querySelectorAll(".fit .bn b")].find(n => n.textContent === (x ? x.b : b)); if (el) el.scrollIntoView({ block: "center" });
   }
   function openFee(g, c) {
     const f = c ? feeCols().find(q => q[0] === c)[1] : () => true, l = feeRows().filter(x => (!g || x.cat === g) && f(x)).sort((x, y) => y.y - x.y || y.f - x.f);
@@ -511,7 +554,7 @@
       case "reload": TOP = {}; load(true); break;
       case "cat": turn(d.g); break;
       case "detail": openDetail(d.i, +d.r); break;
-      case "go": { if (dlg.open) dlg.close(); S.v = VIEWS[1]; S.g = CATOF[d.i]; S.r = +d.r; S.f = ""; S.i = d.i; S.w = d.w ? d.w.split(",") : []; S.t = S.w.length > 1 ? "유닛" : S.w.length ? "개인" : "전원"; draw(); const el = [...root.querySelectorAll(".bd")].find(n => n.dataset.i === d.i); if (el) el.scrollIntoView({ block: "center" }); break; }
+      case "go": { if (dlg.open) dlg.close(); S.v = VIEWS[1]; S.p2 = "mkt"; S.g = CATOF[d.i]; S.r = +d.r; S.f = ""; S.i = d.i; S.w = d.w ? d.w.split(",") : []; S.t = S.w.length > 1 ? "유닛" : S.w.length ? "개인" : "전원"; draw(); const el = [...root.querySelectorAll(".bd")].find(n => n.dataset.i === d.i); if (el) el.scrollIntoView({ block: "center" }); break; }
       case "mem":
         if (!S.w.includes(d.v)) S.w = G().members.filter(m => m === d.v || S.w.includes(m)); else if (S.w.length > 2) S.w = S.w.filter(m => m !== d.v);
         draw(); break;
@@ -519,8 +562,9 @@
       case "unitoff": save({ kind: "unit", group: S.a, id: d.id, off: true }); break;
       case "more": { const k = [S.a, d.i, +d.r].join("|"); MORE[k] = (MORE[k] || 0) + 4; draw(); break; }
       case "retry": delete SG[sk(d.g, +d.r)]; loadSuggest(d.g, +d.r); draw(); break;
-      case "open": OPEN[d.i + d.r] = true; draw(); break;
-      case "top": openTop(d.i || (S.i && CATOF[S.i] === S.g ? S.i : ITEMS[S.g][0]), R[+d.r]); break;
+      case "fitno": OPEN["fit" + d.v] = !OPEN["fit" + d.v]; draw(); break;
+      case "seat": openSeat(d.b); break;
+      case "top": openTop(d.i || (S.i && CATOF[S.i] === S.g ? S.i : ITEMS[S.g][0]), d.a || R[+d.r]); break;
       case "topk": TS.k = d.v; TS.edit = null; TS.msg = ""; drawTop(); break;
       case "topadd": topEdit({ n: Math.min(10, ((topOf(TS.i, TS.a) || {})[TS.k] || []).length + 1) }); break;
       case "topedit": { const x = topOf(TS.i, TS.a)[TS.k][+d.n]; topEdit(Object.assign({}, x, { was: x.b, n: +d.n + 1 })); break; }
@@ -547,7 +591,7 @@
       case "offs": openOffs(d.i, +d.r); break;
       case "fold": S.fo = !S.fo; draw(); root.querySelector(".fb").focus(); break;
       case "scope": { if (dlg.open) dlg.close(); S.v = "경합 확인"; draw(); const t = [...root.querySelectorAll("tr[data-c]")].find(n => n.dataset.c === d.id); if (t) { t.classList.add("hi"); t.scrollIntoView({ block: "center" }); } break; }
-      case "card": openCard(d.b, d.i, +d.r, d.why); break;
+      case "card": openCard(d.b, d.i, +d.r, d.why, null, !!d.fit); break;
       case "lost": openLost(d.b); break;
       case "undo": case "drop": if (dlg.open) dlg.close(); toast = null; change(d.id, "취소"); break;
       case "ans": answer(d.id, d.w, d.v, d.y); break;
@@ -560,6 +604,7 @@
     if (d.form === "top") { const e = { b: f.b.value, was: d.was, n: +f.n.value, why: f.w.value, t: f.t.value, u: f.u.value, y: f.y.value }; TS.edit = e; topCall("matchTopSave", { op: "set", basis: TS.k, brand: e.b, was: e.was, rank: e.n, why: e.why, t: e.t, u: e.u, y: e.y }); return; }
     if (d.form === "tax") { submitTax(f); return; }
     if (d.form === "take") { const b = f.querySelector("button"), x = DB.brands.find(b => b.id === d.id); b.disabled = true; save({ kind: "pick", group: x.g, who: [], brand: x.b, item: f.i.value, region: +f.r.value, state: f.s.value }).then(ok => { if (ok) { dlg.close(); tell(`${x.b}: 내 담당으로 저장했습니다.`); } else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); return; }
+    if (d.form === "seat") { const b = f.querySelector("button"), o = f.z.selectedOptions[0], q = { b: d.b, i: o.dataset.i, r: +o.value }, st = f.s.value; b.disabled = true; pick(q, st).then(ok => { if (ok) { dlg.close(); added(q, st)(ok); } else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); return; }
     if (d.form === "own") { const b = f.querySelector("button"); b.disabled = true; change(d.id, undefined, { to: f.o.value }).then(ok => { if (ok) dlg.close(); else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); return; }
     if (d.form === "end") { const b = f.querySelector("button"); b.disabled = true; change(d.id, "미성사", { reasonType: f.k.value, reason: f.w.value }).then(ok => { if (ok) dlg.close(); else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); }
   }
