@@ -113,7 +113,7 @@
   // 컨택 종료: 성사되지 않은 사유를 반드시 남김. 잘못 누른 건은 당일에만 취소
   function openEnd(id) {
     const p = DB.picks.find(x => x.id === id);
-    openDlg(dhead(p.brand + " 컨택 종료", `${gname(p.group)} ${who(pw(p))} · ${p.item} · ${R[p.region]}`) + `<form data-form="end" data-id="${esc(id)}"><label>성사되지 않은 사유<select name="k" required><option value="">선택</option>${DB.failReasons.map(x => `<option>${esc(x)}</option>`).join("")}</select></label><label>구체적인 내용<textarea name="w" required minlength="5" maxlength="300" rows="3" placeholder="누가, 어떤 이유로, 어떤 조건에서 성사되지 않았는지"></textarea></label><p class="er" role="alert"></p><button>저장</button></form>${String(p.updatedAt).slice(0, 10) === DB.today ? `<button type="button" class="lk" data-act="drop" data-id="${esc(id)}">잘못 눌렀습니다</button>` : ""}`);
+    openDlg(dhead(p.brand + " 컨택 종료", `${gname(p.group)} ${who(pw(p))} · ${p.item} · ${R[p.region]}`) + `<form data-form="end" data-id="${esc(id)}"><label>성사되지 않은 사유<select name="k" required><option value="">선택</option>${DB.failReasons.map(x => `<option>${esc(x)}</option>`).join("")}</select></label><label>구체적인 내용<textarea name="w" required minlength="5" maxlength="300" rows="3" placeholder="누가, 어떤 이유로, 어떤 조건에서 성사되지 않았는지"></textarea></label><p class="er" role="alert"></p><button>저장</button></form>${String(p.updatedAt).slice(0, 10) === DB.today ? `<button type="button" class="lk" data-act="drop" data-id="${esc(id)}">컨택 시작 취소</button>` : ""}`);
   }
   function clash(b) {
     const l = DB.picks.filter(p => (going(p) || p.state === "컨택예정") && same(p.brand, b)).map(p => `${gname(p.group)} ${who(pw(p))} ${going(p) ? "컨택 중" : p.state}${p.owner ? ` (${p.owner})` : ""}`)
