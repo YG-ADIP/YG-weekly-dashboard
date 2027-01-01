@@ -217,7 +217,7 @@ var DB_TABLES = {
       { key: 'brand', label: '브랜드', type: 'text' },
       { key: 'item', label: '품목', type: 'text' },
       { key: 'region', label: '권역 번호', type: 'number' },
-      { key: 'state', label: '상태', type: 'text' }, // 컨택예정·제외·태핑·미성사·취소
+      { key: 'state', label: '상태', type: 'text' }, // 컨택예정·제외·컨택 중·미성사·취소
       { key: 'owner', label: '담당자', type: 'text' },
       { key: 'reason', label: '미성사 사유', type: 'text' },
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },

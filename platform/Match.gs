@@ -1,7 +1,7 @@
 // ============================================================
 // 브랜드 매칭(광고 파트 전용)
 //  · 확정·진행 중 계약: 사업 원장 / 경합 범위·지역: 토탈리스트(읽기 전용)
-//  · 담당자가 확인한 경합 범위, 컨택예정·태핑·미성사, 유닛은 협업 DB의 매칭 탭에 저장
+//  · 담당자가 확인한 경합 범위, 컨택예정·컨택 중·미성사, 유닛은 협업 DB의 매칭 탭에 저장
 //  · 저장소가 공개 상태이므로 실제 브랜드·금액·유닛 구성은 코드에 쓰지 않는다.
 //  · 공유 보기(shareSection_)에는 넣지 않는다.
 // ============================================================
@@ -236,7 +236,7 @@ function matchContracts_(notes, fresh, history) {
   var today = matchToday_(), groups = matchGroups_();
   var deals = readTable_('deals').filter(function (d) { return d.part === '광고' && d.ckind === '광고' && groups.indexOf(d.group) >= 0; });
   var saved = {}; readTable_('matchScope').forEach(function (x) { saved[x.key] = x; });
-  var started = readTable_('matchPicks').filter(function (p) { return p.state === '태핑'; });
+  var started = readTable_('matchPicks').filter(function (p) { return p.state === '컨택 중'; });
   var total = matchTotalRows_(notes, fresh), used = {}, out = [];
   var kOf = function (a) { return a.slice().sort().join(','); };
   var open = deals.filter(function (d) { return isActiveStage_(d.stage) || isConfirmedStage_(d.stage); });
@@ -360,7 +360,7 @@ function matchFees_(history, contracts) {
   return rows;
 }
 
-// 태핑 중이던 건이 사업 원장에 올라왔는지: 태핑 표시 뒤 등록됐거나, 같은 인원으로 진행 중인 건이 있으면 원장 기준으로 표시
+// 컨택 중이던 건이 사업 원장에 올라왔는지: 컨택 중 표시 뒤 등록됐거나, 같은 인원으로 진행 중인 건이 있으면 원장 기준으로 표시
 function matchInLedger_(p) {
   return readTable_('deals').some(function (d) {
     if (d.part !== '광고' || d.ckind !== '광고' || d.group !== p.group || !sameBrand_(d.brand, p.brand)) return false;
@@ -375,10 +375,10 @@ function matchLost_() {
     return { g: d.group, who: matchMembers_(d.group, d.artist).join(','), b: d.brand, why: d.reason, at: matchDate_(d.decidedDate) || String(d.stageDate || d.year || '').slice(0, 10), owner: d.owner || '' };
   })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
 }
-// 이관한 진행 상태: 매칭 탭에 남긴 기록이 있으면 그 기록을 따르고, 컨택중·검토중은 '태핑 중'으로 통일
+// 이관한 진행 상태: 매칭 탭에 남긴 기록이 있으면 그 기록을 따르고, 컨택중·검토중은 '컨택 중'으로 통일
 function matchBrandState_(b, marks) {
   if (!b.status || marks.some(function (p) { return p.group === b.group && sameBrand_(p.brand, b.brand); })) return '';
-  return b.status === '컨택예정' ? '컨택예정' : '태핑 중';
+  return b.status === '컨택예정' ? '컨택예정' : '컨택 중';
 }
 function matchData_(fresh, isAdmin) {
   if (fresh) { bumpMatchVer_(); MATCH_TAX_MEMO_ = null; readTable_('members', true); readTable_('deals', true); } // 주간 대시보드 캐시는 비우지 않음
@@ -387,13 +387,13 @@ function matchData_(fresh, isAdmin) {
   var history = readTable_('dealHistory').map(stripRow_);
   var contracts = matchContracts_(notes, fresh, history), fees = matchFees_(history, contracts), tax = matchTax_();
   contracts.forEach(matchShow_);
-  var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '미성사' && !(p.state === '태핑' && matchInLedger_(p)); }).filter(function (p) { var k = matchItemKey_(p.item); var going = p.state === '태핑'; if (!k) return going; var on = tax.item['$' + k].on; p.item = tax.item['$' + k].name; return on || going; });
+  var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '미성사' && !(p.state === '컨택 중' && matchInLedger_(p)); }).filter(function (p) { var k = matchItemKey_(p.item); var going = p.state === '컨택 중'; if (!k) return going; var on = tax.item['$' + k].on; p.item = tax.item['$' + k].name; return on || going; });
   readTable_('deals').forEach(function (d) { // 협업 이력: 원장 확정 건(행사·화보·시딩 포함)도 함께
     if (d.part !== '광고' || !isConfirmedStage_(d.stage)) return;
     if (history.some(function (h) { return h.group === d.group && h.kind === d.ckind && String(h.year) === String(d.startDate || d.year).slice(0, 4) && sameBrand_(h.brand, d.brand); })) return;
     history.push({ id: d.id, year: Number(String(d.startDate || d.year).slice(0, 4)), group: d.group, artist: d.artist, kind: d.ckind, brand: d.brand, months: d.months, country: d.country, eok: typeof d.kpiKrw === 'number' ? Math.round(d.kpiKrw / 1e6) / 100 : '' });
   });
-  var marks = readTable_('matchPicks').filter(function (p) { return ['컨택예정', '태핑', '미성사'].indexOf(p.state) >= 0; });
+  var marks = readTable_('matchPicks').filter(function (p) { return ['컨택예정', '컨택 중', '미성사'].indexOf(p.state) >= 0; });
   return {
     ok: true, today: today, tax: tax.cats.filter(function (c) { return c.on; }).map(function (c) { return [c.name, tax.items.filter(function (x) { return x.on && x.cat === c.key; }).map(function (x) { return [x.name, x.path]; })]; }),
     taxAll: isAdmin ? tax.cats.map(function (c) { return { key: c.key, name: c.name, off: c.off, items: tax.items.filter(function (x) { return x.cat === c.key; }).map(function (x) { return { key: x.key, name: x.name, off: x.off, base: x.base, words: x.words, path: x.path }; }) }; }) : null,
@@ -444,9 +444,9 @@ function matchTaxSave_(p, user) {
     if (p.op === 'off') { // 진행 중인 건이 화면에서 사라지지 않게 막음
       var keys = isCat ? T.items.filter(function (x) { return x.cat === cur.key; }).map(function (x) { return x.key; }) : [cur.key], today = matchToday_();
       var busy = matchContracts_([], false, []).filter(function (x) { return x.c.some(function (k) { return keys.indexOf(k) >= 0; }) || (isCat && x.cat === cur.key); }).map(function (x) { return x.b; })
-        .concat(readTable_('matchPicks').filter(function (x) { return x.state === '태핑' && keys.indexOf(matchItemKey_(x.item)) >= 0; }).map(function (x) { return x.brand; }));
+        .concat(readTable_('matchPicks').filter(function (x) { return x.state === '컨택 중' && keys.indexOf(matchItemKey_(x.item)) >= 0; }).map(function (x) { return x.brand; }));
       busy = busy.filter(function (b, k) { return busy.indexOf(b) === k; });
-      if (busy.length) return bad(cur.name + ': 계약 중이거나 태핑 중인 브랜드가 있어 숨길 수 없습니다(' + busy.slice(0, 3).join(', ') + (busy.length > 3 ? ' 외 ' + (busy.length - 3) + '건' : '') + ').');
+      if (busy.length) return bad(cur.name + ': 계약 중이거나 컨택 중인 브랜드가 있어 숨길 수 없습니다(' + busy.slice(0, 3).join(', ') + (busy.length > 3 ? ' 외 ' + (busy.length - 3) + '건' : '') + ').');
     }
     cur.off = p.op === 'off';
     if (!cur.off && !isCat) cur.since = nowStamp_(); // 다시 표시하면 숨긴 동안의 계약과 경합하는지 다시 확인
@@ -527,13 +527,13 @@ function matchSave_(p, user, isAdmin) {
       if (!brand || !p.item || !(Number(p.region) >= 0 && Number(p.region) < 6)) return bad('브랜드·품목·권역을 확인해 주십시오.');
       old = picks.filter(function (x) { return x.group === p.group && x.who === who && x.item === p.item && Number(x.region) === Number(p.region) && x.state !== '취소' && x.state !== '미성사' && brandKey_(x.brand) === brandKey_(brand); })[0];
     }
-    if (['컨택예정', '제외', '태핑', '미성사', '취소'].indexOf(p.state) < 0) return bad('상태를 확인해 주십시오.');
-    var tapped = old && old.state === '태핑', why = matchText_(p.reason, 300);
-    if (p.state === '미성사' ? !tapped : tapped && p.state !== '태핑' && !(p.state === '취소' && String(old.updatedAt).slice(0, 10) === today)) return bad(tapped ? '태핑을 끝내려면 성사되지 않은 사유를 입력해 주십시오.' : '태핑 중인 건만 미성사로 저장할 수 있습니다.'); // 잘못 누른 건은 당일에만 취소
+    if (['컨택예정', '제외', '컨택 중', '미성사', '취소'].indexOf(p.state) < 0) return bad('상태를 확인해 주십시오.');
+    var tapped = old && old.state === '컨택 중', why = matchText_(p.reason, 300);
+    if (p.state === '미성사' ? !tapped : tapped && p.state !== '컨택 중' && !(p.state === '취소' && String(old.updatedAt).slice(0, 10) === today)) return bad(tapped ? '컨택을 끝내려면 성사되지 않은 사유를 입력해 주십시오.' : '컨택 중인 건만 미성사로 저장할 수 있습니다.'); // 잘못 누른 건은 당일에만 취소
     if (p.state === '미성사' && ((dbCodes_().failReasons || []).indexOf(p.reasonType) < 0 || why.replace(/[^0-9A-Za-z가-힣]/g, '').length < 5)) return bad('사유 구분을 고르고, 구체적인 내용을 다섯 글자 이상 입력해 주십시오.');
     var rec = old ? stripRow_(old) : { group: p.group, who: who, brand: brand, item: p.item, region: Number(p.region), owner: '', reason: '' };
     rec.state = p.state;
-    if (p.state === '태핑') { if (old && old.state === '태핑') return { ok: true }; rec.owner = matchText_(p.owner, 20); } // 이미 태핑 중이면 그대로
+    if (p.state === '컨택 중') { if (old && old.state === '컨택 중') return { ok: true }; rec.owner = matchText_(p.owner, 20); } // 이미 컨택 중이면 그대로
     if (p.state === '미성사') rec.reason = p.reasonType + ' | ' + why;
     matchWrite_('matchPicks', rec, old, user, [rec.brand, matchItemName_(rec.item) || rec.item, MATCH_REGIONS[rec.region], rec.state].concat(rec.state === '미성사' ? rec.reason : []).join(' · '));
     return { ok: true };
