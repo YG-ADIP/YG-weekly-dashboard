@@ -232,8 +232,9 @@ function matchContacts_(notes, fresh) { // 연결 안 됨·읽기 실패면 null
   return list;
 }
 
+function matchShift_(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
 function matchContracts_(notes, fresh, history) {
-  var today = matchToday_(), groups = matchGroups_();
+  var today = matchToday_(), groups = matchGroups_(), cut = matchShift_(today, -31); // 끝난 지 한 달이 안 된 계약은 '최근 종료'로 함께 보냄
   var deals = readTable_('deals').filter(function (d) { return d.part === '광고' && d.ckind === '광고' && groups.indexOf(d.group) >= 0; });
   var saved = {}; readTable_('matchScope').forEach(function (x) { saved[x.key] = x; });
   var started = readTable_('matchPicks').filter(function (p) { return p.state === '컨택 중'; });
@@ -263,12 +264,23 @@ function matchContracts_(notes, fresh, history) {
       if (prev) { if (!x.t && prev.country) { x.t = prev.country; i.push('국가는 직전 계약 기준'); } x.item = x.item || prev.item; }
     }
     if (neg) x.pick = started.filter(function (p) { return p.group === d.group && p.who === mem.join(',') && sameBrand_(p.brand, d.brand); })[0];
-    if (!neg && x.e && (x.so && x.so > x.e ? x.so : x.e) < today) return; // 끝난 계약
+    if (!neg && x.e && (x.so && x.so > x.e ? x.so : x.e) < cut) return; // 끝난 계약
     out.push(matchFinish_(x, t, saved[d.id]));
   });
   total.forEach(function (t, n) { // 원장에 확정·진행 중 건이 없는 운영 계약
-    if (used[n] || groups.indexOf(t.g) < 0 || (t.e && (t.so || t.e) < today)) return;
+    if (used[n] || groups.indexOf(t.g) < 0 || (t.e && (t.so || t.e) < cut)) return;
     out.push(matchFinish_({ id: 'TL:' + t.g + ':' + brandKey_(t.b) + ':' + t.s, g: t.g, b: t.b, mem: t.mem, s: t.s, e: t.e, so: t.so, f: t.f, cat: matchCatKey_(t.cat), t: t.t, item: '', q: t.q, neg: false, stage: '', owner: '', i: ['사업 원장에 없음'] }, null, saved['TL:' + t.g + ':' + brandKey_(t.b) + ':' + t.s]));
+  });
+  // 재계약은 따로 표기하지 않음: 같은 브랜드의 다음 계약이 등록되면 이어진 것으로 봄(rn 재계약으로 이어진 계약, nx 다음 계약이 있음)
+  var conf = deals.filter(function (d) { return isConfirmedStage_(d.stage); }).map(function (d) { return { id: d.id, g: d.group, b: d.brand, mem: matchMembers_(d.group, d.artist), s: matchDate_(d.startDate), e: matchDate_(d.endDate, true) }; });
+  var over = function (a, b) { return !a.length || !b.length || a.some(function (m) { return b.indexOf(m) >= 0; }); };
+  var after = function (a, b) { return a.id !== b.id && a.g === b.g && a.s && b.s && a.e && b.s > a.s && b.s <= matchShift_(a.e, 62) && (!b.e || b.e > a.e) && over(a.mem, b.mem) && sameBrand_(a.b, b.b); };
+  out.forEach(function (x) {
+    if (x.neg) return;
+    var all = conf.concat(out.filter(function (y) { return !y.neg && String(y.id).indexOf('TL:') === 0; }));
+    if (all.some(function (y) { return after(y, x); })) x.rn = true;
+    if (all.some(function (y) { return after(x, y); })) x.nx = true;
+    if (x.e && (x.so && x.so > x.e ? x.so : x.e) < today) x.ended = true;
   });
   return out;
 }
@@ -413,7 +425,7 @@ function matchData_(fresh, isAdmin) {
   var notes = [], codes = dbCodes_(), groups = matchGroups_(), today = matchToday_();
   var ko = {}; Object.keys(GROUP_KO).forEach(function (k) { if (/[가-힣]/.test(k)) ko[GROUP_KO[k]] = k; });
   var history = readTable_('dealHistory').map(stripRow_);
-  var contracts = matchContracts_(notes, fresh, history), fees = matchFees_(history, contracts), tax = matchTax_();
+  var every = matchContracts_(notes, fresh, history), contracts = every.filter(function (x) { return !x.ended; }), fees = matchFees_(history, contracts), tax = matchTax_();
   contracts.forEach(matchShow_);
   var picks = readTable_('matchPicks').map(stripRow_).filter(function (p) { return p.state !== '취소' && p.state !== '미성사' && !(MATCH_ACTIVE.indexOf(p.state) >= 0 && matchInLedger_(p)); }).filter(function (p) { var k = matchItemKey_(p.item); var going = p.state === '컨택 중'; if (!k) return going; var on = tax.item['$' + k].on; p.item = tax.item['$' + k].name; return on || going; });
   readTable_('deals').forEach(function (d) { // 협업 이력: 원장 확정 건(행사·화보·시딩 포함)도 함께
@@ -433,7 +445,7 @@ function matchData_(fresh, isAdmin) {
       return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).map(matchItemKey_).map(matchItemName_).filter(Boolean), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, pf: matchProof_(b.proof), o: b.owner || '', status: matchBrandState_(b, marks) };
     }),
     proofs: MATCH_PROOFS, staff: matchStaff_(), contacts: matchContacts_(notes, fresh),
-    contracts: contracts, picks: picks, lost: matchLost_(), failReasons: codes.failReasons || [], fees: fees, history: history,
+    contracts: contracts, ended: every.filter(function (x) { return x.ended && !x.nx; }), picks: picks, lost: matchLost_(), failReasons: codes.failReasons || [], fees: fees, history: history,
   };
 }
 
@@ -477,7 +489,7 @@ function matchTaxSave_(p, user) {
     if (!cur) return bad('항목을 다시 선택해 주십시오.');
     if (p.op === 'off') { // 진행 중인 건이 화면에서 사라지지 않게 막음
       var keys = isCat ? T.items.filter(function (x) { return x.cat === cur.key; }).map(function (x) { return x.key; }) : [cur.key], today = matchToday_();
-      var busy = matchContracts_([], false, []).filter(function (x) { return x.c.some(function (k) { return keys.indexOf(k) >= 0; }) || (isCat && x.cat === cur.key); }).map(function (x) { return x.b; })
+      var busy = matchContracts_([], false, []).filter(function (x) { return !x.ended && (x.c.some(function (k) { return keys.indexOf(k) >= 0; }) || (isCat && x.cat === cur.key)); }).map(function (x) { return x.b; })
         .concat(readTable_('matchPicks').filter(function (x) { return x.state === '컨택 중' && keys.indexOf(matchItemKey_(x.item)) >= 0; }).map(function (x) { return x.brand; }));
       busy = busy.filter(function (b, k) { return busy.indexOf(b) === k; });
       if (busy.length) return bad(cur.name + ': 계약 중이거나 컨택 중인 브랜드가 있어 숨길 수 없습니다(' + busy.slice(0, 3).join(', ') + (busy.length > 3 ? ' 외 ' + (busy.length - 3) + '건' : '') + ').');
