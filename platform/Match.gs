@@ -732,7 +732,7 @@ function matchImport_(p, user) {
 function matchApi_(action, payload, user, isAdmin) {
   if (!matchAllowed_(user, isAdmin)) return MATCH_DENIED_;
   MATCH_TAX_MEMO_ = null;
-  if (action === 'matchScreen') return { ok: true, html: HtmlService.createHtmlOutputFromFile('Match').getContent() }; // 탭을 열 때만 화면을 보냄
+  if (action === 'matchScreen') return { ok: true, html: HtmlService.createHtmlOutputFromFile('MatchView').getContent() }; // 탭을 열 때만 화면을 보냄
   if (action === 'matchData') return matchData_(!!payload.fresh, isAdmin);
   if (action === 'matchSave') { var res = matchSave_(payload, user, isAdmin); return res.ok ? matchData_(false, isAdmin) : res; }
   if (action === 'matchTop') return matchTopGet_(payload);
