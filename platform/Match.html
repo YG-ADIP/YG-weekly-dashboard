@@ -90,6 +90,7 @@
 .gd details>div{padding:0 2px 15px;display:grid;gap:10px;justify-items:start}.gd details p{color:#4a5367}.gd .nb{margin-left:0}
 .gd dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 14px;align-items:center}.gd dd{margin:0;color:#4a5367;font-size:13.5px}.gd .t{display:inline-block;white-space:nowrap}
 @media(max-width:600px){.mt .tl{flex-direction:column;gap:6px;align-items:flex-end}}
+.mt .bar.tb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}.imp{display:grid;gap:14px}.imp p{margin:0}.imp .io{display:grid;gap:14px;justify-items:start}.mt.imp .ls{width:100%;min-width:0}
 </style>
 <script>
 (function () {
@@ -548,7 +549,7 @@
   const mv = (type, k, n, dir, off) => `<button type="button" class="x" data-act="taxmove" data-t="${type}" data-key="${esc(k)}" data-dir="${dir}" aria-label="${esc(n)} ${dir < 0 ? "앞으로" : "뒤로"}"${off ? " disabled" : ""}>${dir < 0 ? "↑" : "↓"}</button>`;
   function taxes() {
     const cats = DB.taxAll.filter(c => !c.off), hidden = DB.taxAll.filter(c => c.off).map(c => ["대분류", c.key, c.name]).concat(cats.flatMap(c => c.items.filter(i => i.off).map(i => ["품목", i.key, `${c.name} · ${i.name}`])));
-    return `<div class="bar"><span class="muted" style="margin:0">모든 아티스트에 공통 적용됩니다.</span><button type="button" class="nb" data-act="taxnew">+ 품목 추가</button></div><div class="txs">${cats.map((c, n) => {
+    return `<div class="bar tb"><span class="muted" style="margin:0">모든 아티스트에 공통 적용됩니다.</span><button type="button" class="nb nb2" data-act="imp">자료 넣기</button><button type="button" class="nb" data-act="taxnew">+ 품목 추가</button></div><div class="txs">${cats.map((c, n) => {
       const l = c.items.filter(i => !i.off);
       return `<div class="tx"><div class="tr th"><h3>${esc(c.name)}</h3><div class="yn">${mv("대분류", c.key, c.name, -1, !n)}${mv("대분류", c.key, c.name, 1, n === cats.length - 1)}<button type="button" class="x" data-act="taxcat" data-key="${esc(c.key)}">수정</button></div></div>${l.map((i, m) => `<div class="tr"><div><b>${esc(i.name)}</b>${i.words ? `<span>키워드: ${esc(i.words)}</span>` : ""}</div><div class="yn">${mv("품목", i.key, i.name, -1, !m)}${mv("품목", i.key, i.name, 1, m === l.length - 1)}<button type="button" class="x" data-act="taxitem" data-key="${esc(i.key)}">수정</button></div></div>`).join("") || `<p class="muted">품목이 없어 화면에 표시되지 않습니다.</p>`}<button type="button" class="lk" data-act="taxnew" data-key="${esc(c.key)}">+ ${esc(c.name)} 품목 추가</button></div>`;
     }).join("")}</div>${hidden.length ? `<section><h4>숨긴 항목</h4><div class="fr">${hidden.map(([t, k, n]) => `<span class="t non">${esc(n)}<button type="button" class="bb" data-act="taxon" data-t="${t}" data-key="${esc(k)}">다시 표시</button></span>`).join("")}</div></section>` : ""}`;
@@ -643,6 +644,21 @@
     NX = openGuide; const at = back_ ? GO_ : GO_ = -1, sec = (t, c) => `<section><h4>${t}</h4>${c}</section>`;
     const row = x => { const n = GL.indexOf(x), [q, f, how, v] = x; return `<details name="mtgd"${n === at ? " open" : ""}><summary><b>${q}</b><span>${f}</span></summary><div><p>${how}</p>${v && (v !== TAXV || DB.taxAll) ? `<button type="button" class="nb nb2" data-act="gv" data-n="${n}">${x[5] ? f + " 열기" : v + " 화면 열기"}</button>` : ""}</div></details>`; };
     openDlg(dhead("브랜드 매칭 가이드", "상황을 누르면 사용 방법이 나옵니다") + `<div class="mt gd">${GUIDE.map(([t, l]) => sec(t, l.map(row).join(""))).join("")}${sec("표시의 뜻", `<dl>${MARKS.map(([k, t, x]) => `<dt><span class="t ${k}">${t}</span></dt><dd>${x}</dd>`).join("")}</dl>`)}</div>`);
+  }
+  // 자료 넣기(관리자): 파일을 고르면 먼저 건수만 확인하고, 누르면 없는 것만 추가
+  function openImport() {
+    NX = openImport; let T = null;
+    openDlg(dhead("자료 넣기", "영업 브랜드·추천 목록·톱 10·이전 계약") + `<div class="mt imp"><p>전달받은 자료 파일을 고르면 넣을 내용을 먼저 보여 드립니다. 이미 있는 자료는 바꾸지 않습니다.</p><input type="file" accept=".json,application/json" aria-label="자료 파일"><div class="io" role="status"></div></div>`);
+    const box = dlg.querySelector(".imp"), io = box.querySelector(".io"), say = m => { io.innerHTML = `<p class="wn">${esc(m)}</p>`; };
+    const send = async dry => { io.innerHTML = `<p class="muted">${dry ? "확인하는 중입니다…" : "넣는 중입니다…"}</p>`; let x; try { x = await ctx.call("matchImport", { tables: T, dry }); } catch (e) { x = { message: e.message }; } if (!x.ok) say(x.message || x.error); return x; };
+    box.querySelector("input").onchange = async e => {
+      const f = e.target.files[0]; io.innerHTML = ""; if (!f) return;
+      try { T = JSON.parse(await f.text()).tables; } catch (_) { T = null; } if (!T) { say("브랜드 매칭 자료 파일이 아닙니다."); return; }
+      const x = await send(true); if (!x.ok) return;
+      const n = x.list.reduce((s, l) => s + l.add, 0);
+      io.innerHTML = `<table class="ls"><thead><tr><th>자료</th><th>새로 넣음</th><th>이미 있음</th><th>넣을 수 없음</th></tr></thead><tbody>${x.list.map(l => `<tr><td>${esc(l.name)}</td><td>${l.add}</td><td>${l.same}</td><td>${l.bad}</td></tr>`).join("")}</tbody></table>${n ? `<button type="button" class="sv">넣기</button>` : "<p>새로 넣을 자료가 없습니다.</p>"}`;
+      const b = io.querySelector(".sv"); if (b) b.onclick = async () => { const y = await send(false); if (!y.ok) return; dlg.close(); SG = {}; TOP = {}; ORD = null; await load(true); tell("자료를 넣었습니다."); };
+    };
   }
   function guideGo(n) {
     const [, , , v, set, act] = GL[n], { slots, ...st } = set || {}; GO_ = n; dlg.close(); Object.assign(S, st); if (slots) OPEN.slots = true;
@@ -786,6 +802,7 @@
       case "topoff": topCall("matchTopSave", { op: "off", brand: d.b }); break;
       case "topon": topCall("matchTopSave", { op: "on", brand: d.b }); break;
       case "taxnew": openTax("", d.key); break;
+      case "imp": openImport(); break;
       case "taxitem": openTax(d.key); break;
       case "taxcat": openCat(d.key); break;
       case "taxmove": saveTax({ op: "move", type: d.t, key: d.key, dir: +d.dir }); break;

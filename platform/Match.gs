@@ -61,10 +61,10 @@ function matchBan_(group) { // 제안하지 않는 품목: 주류를 막은 그�
   return matchTax_().items.filter(function (x) { return ban.indexOf(x.key) >= 0 || (!x.base && /주류|맥주|소주|와인|위스키|막걸리|하이볼|칵테일|전통주|사케|보드카/.test(x.name + x.words)); }).map(function (x) { return x.key; });
 }
 
-// ---- 접근 제한: 관리자 모드 또는 팀원 명단의 파트가 '광고'·'통합'인 사람 ----
+// ---- 접근 제한: 관리자 모드. 관리자 설정에서 공개하면 팀원 명단의 파트가 '광고'·'통합'인 사람도 ----
 function matchAllowed_(user, isAdmin) {
   if (isAdmin) return true;
-  if (!dbReady_()) return false;
+  if (!cfg_().match.open || !dbReady_()) return false;
   var u = String(user || '').trim();
   return readTable_('members').some(function (m) { return m.active !== '중지' && String(m.name).trim() === u && /광고|통합/.test(String(m.part)); });
 }
@@ -615,6 +615,7 @@ function matchSave_(p, user, isAdmin) {
       if (matchStaff_().indexOf(p.owner) < 0) return bad('담당자를 다시 선택해 주십시오.');
       mover = p.owner;
     }
+    if (MATCH_ACTIVE.indexOf(p.state) >= 0 && !readTable_('members').some(function (m) { return String(m.name).trim() === mover; })) return bad('담당자를 먼저 선택해 주십시오.'); // 이름을 고르지 않은 관리자
     if (!sameAsLast && MATCH_ACTIVE.indexOf(p.state) >= 0) {
       var held = matchHolder_(old ? old.brand : brand, mover, picks);
       if (held) return dup(old ? old.brand : brand, held);
@@ -690,6 +691,44 @@ function matchTopSave_(p, user) {
   else return bad('알 수 없는 요청입니다.');
   return res.ok ? matchTopGet_({ item: p.item, area: area }) : res;
 }
+// ---- 자료 넣기(관리자): 미리 만든 파일의 브랜드·추천·톱 10·이전 계약을 시트에 추가. 이미 있는 줄은 바꾸지 않음 ----
+var MATCH_IMPORT = {
+  matchBrands: { name: '영업 브랜드', key: function (r) { return r.group && brandKey_(r.brand) ? r.group + '|' + brandKey_(r.brand) : ''; } },
+  matchIdeas: { name: '추천 목록', key: function (r) { var k = matchItemKey_(r.item); return k && MATCH_REGIONS.indexOf(r.area) >= 0 && r.list ? k + '|' + r.area : ''; } },
+  matchTop: { name: '톱 10', key: function (r) { var k = matchItemKey_(r.item); return k && matchTopArea_(r.area) && /^\{/.test(r.list) ? k + '|' + r.area : ''; } },
+  dealHistory: { name: '이전 계약', keepId: true, key: function (r) { return /^DH-\d+$/.test(r.id) && r.group && r.brand ? r.id : ''; } },
+};
+function matchImport_(p, user) {
+  var src = p.tables && typeof p.tables === 'object' ? p.tables : {}, keys = Object.keys(MATCH_IMPORT).filter(function (k) { return Array.isArray(src[k]); });
+  if (!keys.length) return { ok: false, error: 'invalid', message: '브랜드 매칭 자료 파일이 아닙니다.' };
+  if (keys.some(function (k) { return src[k].length > 3000; })) return { ok: false, error: 'too_many', message: '한 종류에 3,000줄까지 넣을 수 있습니다.' };
+  return withLock_(function () {
+    var out = keys.map(function (t) {
+      var d = MATCH_IMPORT[t], cols = DB_TABLES[t].cols, rows = readTable_(t), seen = {}, add = [], res = { name: d.name, add: 0, same: 0, bad: 0 };
+      rows.forEach(function (r) { var k = d.key(r); if (k) seen['$' + k] = 1; });
+      var no = d.keepId ? 0 : Number(nextId_(t, {}, rows).slice(DB_TABLES[t].idPrefix.length + 1));
+      src[t].forEach(function (x) {
+        var r = {};
+        cols.forEach(function (c) { var v = x && x[c.key]; v = v === undefined || v === null || typeof v === 'object' ? '' : v; r[c.key] = c.type === 'number' ? (v === '' || isNaN(Number(v)) ? '' : Number(v)) : String(v).slice(0, 20000); });
+        var k = d.key(r); if (!k) { res.bad++; return; }
+        if (seen['$' + k]) { res.same++; return; }
+        seen['$' + k] = 1; if (!d.keepId) r.id = DB_TABLES[t].idPrefix + '-' + ('0000' + (no++)).slice(-5);
+        if ('updatedBy' in r) { r.updatedBy = user; r.updatedAt = nowStamp_(); }
+        add.push(recordToRow_(t, r));
+      });
+      res.add = add.length;
+      if (add.length && !p.dry) {
+        var sh = dbSpreadsheet_().getSheetByName(DB_TABLES[t].sheet), at = sh.getLastRow() + 1, lack = at + add.length - 1 - sh.getMaxRows();
+        if (lack > 0) sh.insertRowsAfter(sh.getMaxRows(), lack);
+        cols.forEach(function (c, j) { if (c.type !== 'number') sh.getRange(at, j + 1, add.length, 1).setNumberFormat('@'); });
+        sh.getRange(at, 1, add.length, cols.length).setValues(add);
+        appendLogs_([{ user: user, table: t, recordId: '', action: '추가', field: '', before: '', after: '자료 넣기 ' + add.length + '줄' }]);
+      }
+      return res;
+    });
+    return { ok: true, list: out };
+  }, true);
+}
 function matchApi_(action, payload, user, isAdmin) {
   if (!matchAllowed_(user, isAdmin)) return MATCH_DENIED_;
   MATCH_TAX_MEMO_ = null;
@@ -697,6 +736,7 @@ function matchApi_(action, payload, user, isAdmin) {
   if (action === 'matchData') return matchData_(!!payload.fresh, isAdmin);
   if (action === 'matchSave') { var res = matchSave_(payload, user, isAdmin); return res.ok ? matchData_(false, isAdmin) : res; }
   if (action === 'matchTop') return matchTopGet_(payload);
+  if (action === 'matchImport') return isAdmin ? matchImport_(payload, user) : { ok: false, error: 'forbidden', message: '자료 넣기는 관리자 모드에서만 할 수 있습니다.' };
   if (action === 'matchTopSave') return matchTopSave_(payload, user);
   return matchSuggest_(payload);
 }

@@ -876,7 +876,7 @@
   body:not(.admin-mode2) .app-tab2[data-view="kpi"],
   body:not(.admin-mode2) .app-tab2[data-view="members"] { display: none; }
   body.admin-mode2 .app-tab2[data-view="guide"] { display: none; }
-  body:not(.admin-mode2):not(.match-on2) .app-tab2[data-view="match"] { display: none; } /* 브랜드 매칭: 광고 파트·관리자만(서버도 확인) */
+  body:not(.admin-mode2):not(.match-on2) .app-tab2[data-view="match"] { display: none; } /* 브랜드 매칭: 관리자, 공개한 뒤에는 광고 파트도(서버도 확인) */
   body:not(.admin-mode2) .app-tab2[data-view="analysis"] { display: none; } /* 분석: 우선 관리자 모드에서만(2026-12) */
   /* 분석 > 진행 불발 */
   .an-bar2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
@@ -5383,7 +5383,7 @@
     });
   }
   // 브랜드 매칭 탭(광고 파트 전용): 팀원 명단의 파트로 메뉴를 보이고, 데이터는 서버가 한 번 더 확인
-  function matchAllowed() { return isAdminMode() || !!(COLLAB.meta && COLLAB.meta.members || []).find(m => m.name === COLLAB.user && /광고|통합/.test(m.part || "")); }
+  function matchAllowed() { return isAdminMode() || !!(COLLAB.meta && COLLAB.meta.matchOpen && COLLAB.meta.members || []).find(m => m.name === COLLAB.user && /광고|통합/.test(m.part || "")); }
   async function renderMatchView(card) {
     if (!window.BrandMatch) { // 화면 파일은 이 탭을 처음 열 때만 받음(첫 화면 속도와 무관)
       const wait = elText("p", "muted", "불러오는 중입니다…"); card.appendChild(wait);
@@ -5464,6 +5464,7 @@
       { path: "sources.bisFolder", label: "BIS 업로드 폴더", id: true, help: "무엇: BIS 매출현황·진행현황 엑셀을 넣어 두는 구글 드라이브 폴더\n예: https://drive.google.com/drive/folders/…  (주소를 그대로 붙여 넣기)\n영향: 사업 원장 [BIS 업로드]가 이 폴더의 최신 파일을 자동으로 읽음\n주의: 플랫폼을 배포한 구글 계정이 이 폴더를 열 수 있어야 함(공유: 뷰어 이상)" },
       { path: "sources.totalList", label: "사업 캘린더 토탈리스트", id: true, help: "무엇: '광고IP사업 토탈리스트' 구글 시트 — 사업 캘린더의 계약 알림을 이 시트의 계약시작·계약종료일 기준으로 표시\n예: https://docs.google.com/spreadsheets/d/…  (주소를 그대로 붙여 넣기)\n탭: 이름에 '토탈리스트'가 들어간 탭 중 가장 최근 월(예: _26.12월)을 자동으로 읽음\n영향: 사업 캘린더만 바뀜(읽기 전용 — 사업 원장에는 영향 없음). 비우면 사업 원장 확정 건 기준\n주의: 플랫폼을 배포한 구글 계정이 이 시트를 열 수 있어야 함(공유: 뷰어 이상)" },
       { path: "sources.contactSheet", label: "브랜드·컨택포인트 관리", id: true, help: "무엇: 브랜드 담당자 연락처를 관리하는 구글 시트 — 브랜드 매칭 탭의 '연락처 보유' 표시를 이 시트로 확인\n예: https://docs.google.com/spreadsheets/d/…  (주소를 그대로 붙여 넣기)\n탭: '컨택포인트' 탭의 파트너사명·이름·휴대폰·이메일 칸을 읽음\n영향: 연락처 유무만 표시(이름·번호·메일은 화면에 보내지 않음). 시트 내용은 바꾸지 않음\n주의: 플랫폼을 배포한 구글 계정이 이 시트를 열 수 있어야 함(공유: 뷰어 이상)" },
+      { path: "match.open", label: "브랜드 매칭을 광고 파트에 공개", check: true, help: "무엇: 브랜드 매칭 탭을 팀원 명단의 파트가 '광고'·'통합'인 팀원에게 보여줄지\n끄면: 관리자 모드에서만 보임\n영향: 저장한 뒤 팀원이 새로고침하면 바뀜. 공유 보기에는 켜도 나오지 않음" },
       { path: "sources.teamCalendar", label: "팀 구글 캘린더", id: true, help: "무엇: 대시보드 '팀 일정 캘린더'에 보여줄 구글 캘린더\n예: …@group.calendar.google.com 또는 캘린더 공유 링크\n영향: 팀 일정 섹션·'차주엔~' 배지·사업 일정 표시" },
       { path: "sources.teamCalendarLabel", label: "캘린더 표시 이름", help: "무엇: 팀 일정 섹션에 보이는 캘린더 이름\n예: 광고 IP 사업팀 캘린더\n영향: 표시만 바뀜" },
       { path: "sources.dbSheet", label: "협업 DB 시트", id: true, advanced: true, help: "무엇: 모든 입력 데이터(사업 원장·KPI·AGENDA·트렌드·변경 이력)가 저장되는 구글 시트\n[플랫폼 시작하기]로 자동 생성·연결됩니다.\n주의: 다른 시트로 바꾸면 그 시트의 데이터를 보게 됩니다. 평소에는 바꾸지 마십시오." },

@@ -45,6 +45,7 @@ var DEFAULT_CONFIG = {
     useMark: true, mark: '◈', // 팀 캘린더 제목에 이 표시가 있으면 사업 일정
   },
   teamCal: { upcomingKeywords: ['출장', '촬영', '업로드'], upcomingDays: 10 }, // "차주엔~" 배지
+  match: { open: false }, // 브랜드 매칭 탭: false = 관리자 모드에서만, true = 광고·통합 파트 팀원에게도 공개
   sections: [
     { key: 'kpi', title: '{year} KPI 현황', visible: true },
     { key: 'strategy', title: '전략목표 현황', visible: true },
@@ -175,6 +176,7 @@ function sanitizeConfig_(input) {
       upcomingKeywords: t.upcomingKeywords === undefined ? d.teamCal.upcomingKeywords.slice() : cleanList_(t.upcomingKeywords, 20),
       upcomingDays: clampInt_(t.upcomingDays, 1, 31, d.teamCal.upcomingDays),
     },
+    match: { open: (c.match || {}).open === true },
     sections: sections,
     share: share,
     codes: sanitizeCodes_(c.codes),

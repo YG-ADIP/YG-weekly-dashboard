@@ -563,7 +563,7 @@ function matchFilterLog_(rows) {
   Object.keys(DB_TABLES).forEach(function (k) { if (DB_TABLES[k].restricted) hide[DB_TABLES[k].sheet] = 1; });
   return rows.filter(function (r) { return !hide[r.table]; });
 }
-var MATCH_DENIED_ = { ok: false, error: 'forbidden', message: '광고 파트 전용 화면입니다. 팀원 명단의 파트를 확인해 주십시오.' };
+var MATCH_DENIED_ = { ok: false, error: 'forbidden', message: '브랜드 매칭을 볼 권한이 없습니다. 관리자에게 공개 여부와 팀원 명단의 파트를 확인해 주십시오.' };
 function matchReady_() { return typeof matchApi_ === 'function'; } // Match.gs가 빠져도 주간 대시보드는 그대로 동작
 function cacheGetBig_(cache, key) {
   var head = cache.get(key);
@@ -2646,7 +2646,7 @@ function dbApi(action, password, user, payloadJson) {
   try { ensureCtypesV2_(); } catch (e) {} // 계약유형 목록에 권역확장·소재연장 추가 — 한 번만
   var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, setNotice: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
-  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1, matchSave: 1, matchTopSave: 1 };
+  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1, matchSave: 1, matchTopSave: 1, matchImport: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
     var active = readTable_('members').filter(function (m) { return m.active !== '중지'; }).map(function (m) { return String(m.name).trim(); });
     if (active.length && active.indexOf(user) < 0) return JSON.stringify({ ok: false, error: 'unknown_user', message: '팀원 명단에 없는 이름(' + user + ')입니다. 이름을 다시 고르거나 관리자에게 팀원 등록을 요청해 주십시오.' });
@@ -2658,7 +2658,7 @@ function dbApi(action, password, user, payloadJson) {
   try {
     var res;
     switch (action) {
-      case 'matchScreen': case 'matchData': case 'matchSave': case 'matchSuggest': case 'matchTop': case 'matchTopSave': res = !matchReady_() ? { ok: false, error: 'not_ready', message: '브랜드 매칭 파일(Match)이 설치되어 있지 않습니다.' } : matchApi_(action, payload, user, isAdmin); break;
+      case 'matchScreen': case 'matchData': case 'matchSave': case 'matchSuggest': case 'matchTop': case 'matchTopSave': case 'matchImport': res = !matchReady_() ? { ok: false, error: 'not_ready', message: '브랜드 매칭 파일(Match)이 설치되어 있지 않습니다.' } : matchApi_(action, payload, user, isAdmin); break;
       case 'adminCheck': res = { ok: true }; break;
       case 'approve': res = dbApprove_(payload.ids, payload.approve !== false, user); break;
       case 'setBasis': res = dbSetBasis_(payload.ids, payload.basis, user); break;
@@ -2687,7 +2687,7 @@ function dbApi(action, password, user, payloadJson) {
       case 'saveCodes': res = { ok: true, codes: saveCodes_(payload.codes, user) }; break;
       case 'start': res = { ok: true, report: startPlatform_(user) }; break;
       case 'meta':
-        res = { ok: true, ready: dbReady_(), year: cfg_().general.year, operatingYear: cfg_().general.year, years: dbYears_(), isAdmin: isAdmin, currentWeek: weekKeyOf_(new Date()), notice: activeNotice_(),
+        res = { ok: true, ready: dbReady_(), year: cfg_().general.year, operatingYear: cfg_().general.year, years: dbYears_(), isAdmin: isAdmin, matchOpen: cfg_().match.open, currentWeek: weekKeyOf_(new Date()), notice: activeNotice_(),
           tables: DB_TABLE_ORDER.map(function (k) { return { key: k, sheet: DB_TABLES[k].sheet, editable: DB_TABLES[k].editable, adminOnly: !!DB_TABLES[k].adminOnly, cols: DB_TABLES[k].cols }; }),
           stageDefaults: DEFAULT_CODES.stages,
           codes: dbReady_() ? dbCodes_() : null,
