@@ -5385,9 +5385,11 @@
   // 브랜드 매칭 탭(광고 파트 전용): 팀원 명단의 파트로 메뉴를 보이고, 데이터는 서버가 한 번 더 확인
   function matchAllowed() { return isAdminMode() || !!(COLLAB.meta && COLLAB.meta.matchOpen && COLLAB.meta.members || []).find(m => m.name === COLLAB.user && /광고|통합/.test(m.part || "")); }
   async function renderMatchView(card) {
+    let first = null;
     if (!window.BrandMatch) { // 화면 파일은 이 탭을 처음 열 때만 받음(첫 화면 속도와 무관)
       const wait = elText("p", "muted", "불러오는 중입니다…"); card.appendChild(wait);
       let msg = "";
+      first = callDb("matchData", { quick: true }); first.catch(() => {}); // 화면과 자료를 동시에 요청(실패는 화면에서 안내)
       try {
         const res = await callDb("matchScreen");
         if (!res.ok) msg = res.message || res.error;
@@ -5402,7 +5404,7 @@
       if (!card.isConnected) return; // 불러오는 동안 다른 탭으로 옮긴 경우
     }
     await window.BrandMatch.render(card, {
-      call: callDb, user: COLLAB.user === ADMIN_TEMP_USER ? "" : COLLAB.user,
+      call: callDb, user: COLLAB.user === ADMIN_TEMP_USER ? "" : COLLAB.user, adm: isAdminMode(), first,
     });
   }
   async function renderDataView(viewKey) {
