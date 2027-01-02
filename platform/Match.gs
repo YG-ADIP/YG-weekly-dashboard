@@ -180,7 +180,7 @@ function matchTotalRows_(notes, fresh) {
     var so = String(x.note || '').match(/(?:sell\s*-?\s*off|재고)[\s\S]*?~\s*(\d{4}[.\-\/]\s*\d{1,2}(?:[.\-\/]\s*\d{1,2})?)/i);
     return { g: g, b: parts[0].trim(), mem: parts[1] ? matchMembers_(g, parts.slice(1).join(' ')) : [], s: matchDate_(x.start), e: matchDate_(x.end, true), so: so ? matchDate_(so[1], true) : '', t: x.area || x.count || '', cnt: x.count || '', q: String(x.scope || '').replace(/\s+/g, ' ').trim(), f: Number(x.eok) || null, cat: String(x.cat || '') };
   });
-  try { cachePutBig_(cache, ck, JSON.stringify(rows), TBL_CACHE_TTL); } catch (e) {}
+  try { cachePutBig_(cache, ck, JSON.stringify(rows), MATCH_KEEP); } catch (e) {}
   return rows;
 }
 
@@ -222,13 +222,13 @@ function matchContacts_(notes, fresh) { // 연결 안 됨·읽기 실패면 null
   var id = cfg_().sources.contactSheet;
   if (!id) { notes.push('브랜드·컨택포인트 관리 시트가 연결되어 있지 않아 연락처 유무를 확인하지 못했습니다(관리자 설정 ② 데이터 연결).'); return null; }
   var cache = CacheService.getScriptCache(), ck = matchContactKey_(id);
-  if (!fresh) { try { var hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {} }
+  if (!fresh) { try { var hit = cacheGetBig_(cache, ck); if (hit) return JSON.parse(hit); } catch (e) {} }
   var by = {}, list;
   try {
     readContactPoints_(id).forEach(function (x) { var k = x.n.join('|') + '#' + x.r.join(','); if (!by[k]) by[k] = x; else by[k].ok = by[k].ok || x.ok; });
     list = Object.keys(by).map(function (k) { return by[k]; });
   } catch (e) { notes.push('브랜드·컨택포인트 관리 시트를 읽지 못했습니다: ' + (e && e.message || e)); return null; }
-  try { cache.put(ck, JSON.stringify(list), TBL_CACHE_TTL); } catch (e) {}
+  try { cachePutBig_(cache, ck, JSON.stringify(list), MATCH_KEEP); } catch (e) {}
   return list;
 }
 
@@ -238,7 +238,7 @@ function matchContracts_(notes, fresh, history) {
   var deals = readTable_('deals').filter(function (d) { return d.part === '광고' && d.ckind === '광고' && groups.indexOf(d.group) >= 0; });
   var saved = {}; readTable_('matchScope').forEach(function (x) { saved[x.key] = x; });
   var started = readTable_('matchPicks').filter(function (p) { return p.state === '컨택 중'; });
-  var total = matchTotalRows_(notes, fresh), used = {}, out = [];
+  var total = matchTimed_('total', function () { return matchTotalRows_(notes, fresh); }), used = {}, out = [];
   var kOf = function (a) { return a.slice().sort().join(','); };
   var open = deals.filter(function (d) { return isActiveStage_(d.stage) || isConfirmedStage_(d.stage); });
   open.forEach(function (d) {
@@ -420,7 +420,22 @@ function matchBrandState_(b, marks) {
   if (!b.status || marks.some(function (p) { return p.group === b.group && sameBrand_(p.brand, b.brand); })) return '';
   return b.status === '컨택예정' ? '컨택예정' : '컨택 중';
 }
+// ---- 직전 결과 보관: 탭을 열면 먼저 보여 주고, 화면이 이어서 최신 자료를 다시 요청함. 저장·중복 확인은 이 값을 쓰지 않음 ----
+var MATCH_KEEP = 21600, MATCH_MS_ = null; // 토탈리스트·컨택포인트·직전 결과 보관 시간(초, 최대 6시간) — '새로고침'은 바로 다시 읽음
+function matchSnapKey_(isAdmin) { return 'matchSnap1:' + [cfg_().sources.dbSheet, cfg_().sources.totalList, cfg_().sources.contactSheet].map(function (x) { return String(x || '').slice(0, 20); }).join(':') + (isAdmin ? ':a' : ':u'); }
+function matchQuick_(isAdmin) {
+  try { var d = JSON.parse(cacheGetBig_(CacheService.getScriptCache(), matchSnapKey_(isAdmin)) || 'null'); if (d && d.ok) { d.stale = true; return d; } } catch (e) {}
+  return matchData_(false, isAdmin);
+}
+function matchTimed_(k, fn) { var t = new Date().getTime(), r = fn(); if (MATCH_MS_) MATCH_MS_[k] = new Date().getTime() - t; return r; }
 function matchData_(fresh, isAdmin) {
+  var t = new Date().getTime(); MATCH_MS_ = {};
+  var d = matchBuild_(fresh, isAdmin);
+  try { cachePutBig_(CacheService.getScriptCache(), matchSnapKey_(isAdmin), JSON.stringify(d), MATCH_KEEP); } catch (e) {}
+  if (isAdmin) { MATCH_MS_.all = new Date().getTime() - t; d.ms = MATCH_MS_; }
+  return d;
+}
+function matchBuild_(fresh, isAdmin) {
   if (fresh) { bumpMatchVer_(); MATCH_TAX_MEMO_ = null; readTable_('members', true); readTable_('deals', true); } // 주간 대시보드 캐시는 비우지 않음
   var notes = [], codes = dbCodes_(), groups = matchGroups_(), today = matchToday_();
   var ko = {}; Object.keys(GROUP_KO).forEach(function (k) { if (/[가-힣]/.test(k)) ko[GROUP_KO[k]] = k; });
@@ -444,7 +459,7 @@ function matchData_(fresh, isAdmin) {
     brands: readTable_('matchBrands').filter(function (b) { return b.group && b.brand; }).map(function (b) {
       return { id: b.id, g: b.group, b: b.brand, alias: b.alias, items: String(b.items).split(/\s*,\s*/).map(matchItemKey_).map(matchItemName_).filter(Boolean), r: String(b.regions).split(/\s*[,\/]\s*/).map(function (n) { return MATCH_REGIONS.indexOf(n); }).filter(function (n) { return n >= 0; }), fans: b.fans ? (codes.members[b.group] || []).filter(function (m) { return b.fans.indexOf(m) >= 0; }) : [], why: b.point, pf: matchProof_(b.proof), o: b.owner || '', status: matchBrandState_(b, marks) };
     }),
-    proofs: MATCH_PROOFS, staff: matchStaff_(), contacts: matchContacts_(notes, fresh),
+    proofs: MATCH_PROOFS, staff: matchStaff_(), contacts: matchTimed_('contact', function () { return matchContacts_(notes, fresh); }),
     contracts: contracts, ended: every.filter(function (x) { return x.ended && !x.nx; }), picks: picks, lost: matchLost_(), failReasons: codes.failReasons || [], fees: fees, history: history,
   };
 }
@@ -733,7 +748,7 @@ function matchApi_(action, payload, user, isAdmin) {
   if (!matchAllowed_(user, isAdmin)) return MATCH_DENIED_;
   MATCH_TAX_MEMO_ = null;
   if (action === 'matchScreen') return { ok: true, html: HtmlService.createHtmlOutputFromFile('MatchView').getContent() }; // 탭을 열 때만 화면을 보냄
-  if (action === 'matchData') return matchData_(!!payload.fresh, isAdmin);
+  if (action === 'matchData') return payload.quick ? matchQuick_(isAdmin) : matchData_(!!payload.fresh, isAdmin);
   if (action === 'matchSave') { var res = matchSave_(payload, user, isAdmin); return res.ok ? matchData_(false, isAdmin) : res; }
   if (action === 'matchTop') return matchTopGet_(payload);
   if (action === 'matchImport') return isAdmin ? matchImport_(payload, user) : { ok: false, error: 'forbidden', message: '자료 넣기는 관리자 모드에서만 할 수 있습니다.' };

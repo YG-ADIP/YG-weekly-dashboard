@@ -90,7 +90,7 @@
 .gd details>div{padding:0 2px 15px;display:grid;gap:10px;justify-items:start}.gd details p{color:#4a5367}.gd .nb{margin-left:0}
 .gd dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 14px;align-items:center}.gd dd{margin:0;color:#4a5367;font-size:13.5px}.gd .t{display:inline-block;white-space:nowrap}
 @media(max-width:600px){.mt .tl{flex-direction:column;gap:6px;align-items:flex-end}}
-.mt .bar.tb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}.imp{display:grid;gap:14px}.imp p{margin:0}.imp .io{display:grid;gap:14px;justify-items:start}.mt.imp .ls{width:100%;min-width:0}
+.mt .tl .ck{margin:0;font-size:13px;line-height:inherit;align-self:center}.mt .ms{margin:18px 0 0;font-size:12.5px}.mt .bar.tb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}.imp{display:grid;gap:14px}.imp p{margin:0}.imp .io{display:grid;gap:14px;justify-items:start}.mt.imp .ls{width:100%;min-width:0}
 </style>
 <script>
 (function () {
@@ -163,6 +163,7 @@
   const opts = (arr, cur) => arr.map(([v, t]) => `<option value="${esc(v)}"${String(cur) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("");
   const sel = (k, name, arr, base) => `<label class="fs${base !== undefined && String(S[k]) !== String(base) ? " set" : ""}"><span>${name}</span><select data-sel="${k}">${opts(arr, S[k])}</select></label>`;
   const at = (i, r) => `data-i="${esc(i)}" data-r="${r}"`;
+  let KEEP = null, SEQ = 0, TM = null; // 같은 창에서 다시 열 때 쓸 직전 자료 · 자료가 바뀐 횟수 · 걸린 시간
   let HIST = {}; // 데이터가 바뀔 때만 다시 대조(setData에서 비움)
   const history = b => { const k = S.a + b; if (!HIST[k]) { const x = info(b); HIST[k] = DB.history.filter(h => same(h.brand, b) || (x && named(x, h.brand))).sort((p, q) => q.year - p.year); } return HIST[k]; };
   const hbtn = b => { const n = history(b).length; return n ? `<button type="button" class="hs" data-act="hist" data-b="${esc(b)}">협업 ${n}건</button>` : ""; };
@@ -847,6 +848,7 @@
     if (d.form === "end") { const b = f.querySelector("button"); b.disabled = true; change(d.id, "미성사", { reasonType: f.k.value, reason: f.w.value }).then(ok => { if (ok) dlg.close(); else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); }
   }
   function setData(x) {
+    SEQ++; if (!x.stale) KEEP = { who: whoami(), x };
     DB = x; HIST = {}; AD = {}; R = x.regions; ITEMS = {}; CATOF = {}; PATH = {};
     x.tax.forEach(([g, is]) => { ITEMS[g] = is.map(i => i[0]); is.forEach(i => { CATOF[i[0]] = g; PATH[i[0]] = i[1]; }); });
     if (!x.groups.concat(x.past).some(g => g.key === S.a)) { S.a = x.groups.length ? x.groups[0].key : ""; setTarget(); }
@@ -860,14 +862,42 @@
     if (S.v !== "모델료" && !DB.groups.some(g => g.key === S.a)) { S.a = DB.groups[0].key; setTarget(); } // 모델료 이력만 있는 그룹은 모델료에서만 선택
     mark();
     const body = { "사업 현황": board, "브랜드 추천": matching, "컨택 현황": track, "모델료": fees, "경합 확인": scope, [TAXV]: taxes }[S.v]();
-    root.innerHTML = `<div class="top"><button type="button" class="bk pb" data-act="back"${HIS.length ? "" : " disabled"}>뒤로</button>${btns("v", VIEWS.concat(DB.taxAll ? TAXV : []).map(v => [v, v]), "tabs")}<span class="tl"><button type="button" class="lk" data-act="guide">가이드</button><button type="button" class="lk" data-act="reload">새로고침</button></span></div>${S.v === VIEWS[1] ? `<div class="hdr">` : ""}${S.v === TAXV || S.v === "컨택 현황" ? "" : btns("a", DB.groups.concat(S.v === "모델료" ? DB.past : []).map(g => [g.key, g.name]), "arts")}${S.v === VIEWS[1] ? seg() + "</div>" : ""}${[err].concat(DB.notes).filter(Boolean).map(m => `<div class="msg" role="alert">${esc(m)}</div>`).join("")}${body}${toast ? `<div class="tst" role="status"><span>${esc(toast.t)}</span>${toast.id ? `<button type="button" data-act="undo" data-id="${toast.id}">되돌리기</button>` : ""}</div>` : ""}`;
+    root.innerHTML = `<div class="top"><button type="button" class="bk pb" data-act="back"${HIS.length ? "" : " disabled"}>뒤로</button>${btns("v", VIEWS.concat(DB.taxAll ? TAXV : []).map(v => [v, v]), "tabs")}<span class="tl">${DB.stale ? `<span class="muted ck" role="status">최신 자료 확인 중</span>` : ""}<button type="button" class="lk" data-act="guide">가이드</button><button type="button" class="lk" data-act="reload">새로고침</button></span></div>${S.v === VIEWS[1] ? `<div class="hdr">` : ""}${S.v === TAXV || S.v === "컨택 현황" ? "" : btns("a", DB.groups.concat(S.v === "모델료" ? DB.past : []).map(g => [g.key, g.name]), "arts")}${S.v === VIEWS[1] ? seg() + "</div>" : ""}${[err].concat(DB.notes).filter(Boolean).map(m => `<div class="msg" role="alert">${esc(m)}</div>`).join("")}${body}${toast ? `<div class="tst" role="status"><span>${esc(toast.t)}</span>${toast.id ? `<button type="button" data-act="undo" data-id="${toast.id}">되돌리기</button>` : ""}</div>` : ""}${times()}`;
   }
+  // 직전 내용을 먼저 보여 주고 최신 자료를 이어서 받음. 저장하면 그 응답이 최신이므로 기다리던 결과는 버림(SEQ)
+  const core = x => JSON.stringify(Object.assign({}, x, { stale: 0, ms: 0 }));
+  const gone = m => { DB = KEEP = null; if (dlg.open) dlg.close(); root.innerHTML = `<p class="muted">${esc(m)}</p>`; };
   async function load(fresh) {
-    if (!DB || fresh) { root.classList.toggle("busy", !!DB); if (!DB) root.innerHTML = `<p class="muted">불러오는 중입니다…</p>`; }
-    try { const x = await ctx.call("matchData", fresh ? { fresh: true } : {}); if (!x.ok) { DB = null; root.innerHTML = `<p class="muted">${esc(x.message || x.error)}</p>`; return; } setData(x); err = ""; }
-    catch (e) { root.innerHTML = `<p class="muted">불러오지 못했습니다: ${esc(e.message)}</p>`; return; }
-    finally { root.classList.remove("busy"); }
-    draw(); loadAllTop(); // 순위는 추천 순서에 쓰이므로 미리 받아 둠
+    const t0 = Date.now(), r0 = root, sec = () => (Date.now() - t0) / 1000;
+    if (!DB && KEEP && KEEP.who === whoami()) { setData(KEEP.x); DB = Object.assign({}, DB, { stale: true }); }
+    else {
+      if (DB) root.classList.add("busy"); else root.innerHTML = `<p class="muted">불러오는 중입니다…</p>`;
+      const n = SEQ;
+      try { const x = await (fresh ? ctx.call("matchData", { fresh: true }) : ctx.first || ctx.call("matchData", { quick: true })); if (root !== r0) return; if (!x.ok) { gone(x.message || x.error); return; } if (n === SEQ) { setData(x); err = ""; } }
+      catch (e) { if (root !== r0) return; if (DB) { err = "불러오지 못했습니다: " + e.message; draw(); } else root.innerHTML = `<p class="muted">불러오지 못했습니다: ${esc(e.message)}</p>`; return; }
+      finally { ctx.first = null; r0.classList.remove("busy"); }
+    }
+    TM = { a: sec() }; draw(); loadAllTop(); // 순위는 추천 순서에 쓰이므로 미리 받아 둠
+    if (!DB.stale) return;
+    const n = SEQ; let x, no = "";
+    try { x = await ctx.call("matchData", {}); } catch (e) { no = "최신 자료를 확인하지 못했습니다. 새로고침을 눌러 주십시오."; }
+    if (root !== r0 || n !== SEQ || !DB) return;
+    if (x && !x.ok) { gone(x.message || x.error); return; }
+    TM.b = sec();
+    const put = () => { // 입력 중이거나 창이 열려 있으면 닫힐 때까지 기다렸다가 바꿈
+      if (root !== r0 || n !== SEQ || !DB) return;
+      const f = document.activeElement, same = x && core(x) === core(DB);
+      if (!same && x && (dlg.open || DRAG || PRE || (root.contains(f) && f.matches("input,textarea,select")))) { setTimeout(put, 700); return; }
+      if (!x) { DB.stale = false; err = no; draw(); return; }
+      if (same) { DB.stale = false; DB.ms = x.ms; KEEP = { who: whoami(), x: DB }; const e = root.querySelector(".ck"), m = root.querySelector(".ms"); if (e) e.remove(); if (m) m.outerHTML = times(); return; }
+      const a = AD; setData(x); AD = a; draw(); // 적던 컨택 내용은 그대로 둠
+    };
+    put();
+  }
+  const whoami = () => [ctx.user, ctx.adm ? 1 : 0].join("|");
+  function times() { // 관리자에게만: 어디서 오래 걸리는지
+    const m = DB.ms || {}, s = v => (v / 1000).toFixed(1) + "초"; if (!DB.taxAll || !TM) return "";
+    return `<p class="muted ms">관리자용 · 첫 표시 ${TM.a.toFixed(1)}초${TM.b ? ` · 최신 확인 ${TM.b.toFixed(1)}초` : ""}${m.all === undefined ? "" : ` (서버 ${s(m.all)}: 토탈리스트 ${s(m.total || 0)}, 컨택포인트 ${s(m.contact || 0)}, 그 외 ${s(m.all - (m.total || 0) - (m.contact || 0))})`}</p>`;
   }
   // c: { call(action, payload) → Promise, user }
   window.BrandMatch = { render(host, c) {
