@@ -28,7 +28,7 @@
 .mt .f{border-radius:10px;padding:12px;min-height:88px;height:100%;width:100%;text-align:left}.mt .f b{font-size:20px;display:block}.mt .f span{font-size:12.5px;display:block}.mt button.f:hover{box-shadow:0 0 0 2px #1d2433}.mt .f.no{background:#f7f8fb;color:#6f788b;display:flex;align-items:center;justify-content:center}.mt .ct{text-decoration:underline;text-underline-offset:2px}
 .mt .fr{display:flex;flex-wrap:wrap;gap:5px}.mt .fr button{padding:4px 9px;border-radius:7px;border:1px solid var(--ml);background:#fff;font-size:13px}.mt .fr button:hover{background:#eef3ff}.mt .fr small{color:var(--ms);margin-left:4px}.mt .muted{color:var(--ms);font-size:13px;margin:8px 0 0}
 .mt .ls{border-spacing:0;min-width:940px}.mt .ls th:first-child{width:auto}.mt .ls td{padding:11px 8px;border-top:1px solid var(--ml);vertical-align:top;height:auto}.mt .ls td>span.s{display:block;color:var(--ms);font-size:12.5px}.mt .ls.cf th:last-child{width:350px}.mt .ls.bo th:last-child{width:270px}
-.mt .ed{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.mt .ed .t button{margin-left:4px;padding:0 3px}.mt .ed select{font-size:13px;border:1px solid var(--ml);border-radius:7px;padding:4px 6px;background:#fff;max-width:104px}.mt .qs{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:8px}
+.mt .ed{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.mt .ed .t button{margin:-3px -5px -3px 2px;padding:0;min-width:24px;min-height:24px}.mt .ed select{font-size:13px;border:1px solid var(--ml);border-radius:7px;padding:4px 6px;background:#fff;max-width:104px}.mt .qs{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:8px}
 .mt .nb2{background:#fff;color:#1d2433;border:1px solid var(--ml)}.mt .nb2+.nb{margin-left:0}.mt .tb1{margin-top:6px;padding:4px 9px;border:1px solid #9db4ee;border-radius:7px;color:#173f9e;font-size:12.5px;background:#fff}.mt .tk{display:inline-block;margin:2px 0;padding:1px 7px;border-radius:6px;background:#1d2433;color:#fff;font-size:12px;font-weight:600}.mt .tk small{font-weight:400;font-size:11px;opacity:.85}
 .mt-d.wide{width:min(780px,94vw)}.mt-d .tf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.mt-d .tf .tb{margin:0}.mt-d .tf button,.mt-d .ac button{border:1px solid #e1e5ee;border-radius:8px;padding:6px 11px;background:#fff;white-space:nowrap}.mt-d .tf .tb button[aria-pressed=true]{background:#2456c8;color:#fff}.mt-d .tf .k,.mt-d .ac .k{background:var(--accent,#2f6bff);color:#fff;border-color:var(--accent,#2f6bff)}.mt-d .ft{margin:14px 0 0}.mt-d .tw{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;padding:11px 0;border-top:1px solid #e1e5ee;align-items:start}.mt-d .tw .n{font-size:18px;color:#2456c8}.mt-d .tw p,.mt-d .sr{margin:2px 0 0;color:#3d475c;font-size:13px}.mt-d .sr{color:#5f687b;font-size:12.5px;overflow-wrap:anywhere}.mt-d a{color:#173f9e}.mt-d .auto2{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.mt-d .ac{display:flex;gap:5px}.mt-d .ac button{padding:4px 9px;font-size:13px}.mt-d .u{text-decoration:underline}.mt-d .te{border:1px solid #9db4ee;border-radius:12px;padding:14px;margin-bottom:12px}.mt-d .g2{display:grid;grid-template-columns:2fr 1fr;gap:10px}.mt-d .em{padding:14px 0;border-top:1px solid #e1e5ee;margin:0}.mt-d iframe{border:0;width:100%;height:60px;margin-top:8px}
 .mt .txs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-items:start}.mt .tx{border:1px solid var(--ml);border-radius:12px;padding:10px 14px}.mt .tr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--ml)}.mt .tr.th{border:0}.mt .tr>div:first-child{min-width:0}.mt .tr b{font-weight:600}.mt .tr span{display:block;color:var(--ms);font-size:12.5px}.mt .yn button:disabled{opacity:.35;cursor:default}.mt .hold{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;color:var(--ms);font-size:13px}.mt .msg{background:#ffe2a8;color:#5f4100;border-radius:10px;padding:9px 12px;margin-bottom:12px}.mt.busy{opacity:.6;pointer-events:none}
@@ -37,7 +37,7 @@
 /* 정리된 배치: 막대형 현황, 한 줄 추천 목록, 오른쪽 상세 창 */
 .mt .ln{row-gap:3px}.mt .ln>.ch,.mt .ln>.nm{grid-column:1;grid-row:1/-1;align-self:center}.mt .ln>.cell,.mt .ln>.ic{grid-row:1/-1;height:auto;min-height:44px;align-items:center}.mt .hd>span{grid-row:1}
 .mt .br{z-index:1;pointer-events:none;margin:0 5px;display:grid;min-width:0;align-self:center}.mt .ln>.br{margin-block:1px}.mt .br .t{padding:4px 9px}.mt .br .ok{padding:1px}.mt .flt .lg{margin:0 0 0 auto}.mt .t.cand{background:#fff;box-shadow:inset 0 0 0 1.5px #5fae8c;color:#125a3b}.mt .cell.free{background:#e6f5ed}.mt .cell.free .e{color:#125a3b}.mt .ic .ok{font-weight:500}
-.mt .end{background:var(--dp);color:#fff}.mt .end.pt{background:#c9d9ff;color:#173f9e}.mt small.d{background:#ffe2a8;color:#5f4100;border-radius:4px;padding:0 5px;font-weight:600}.mt .lg{align-items:center;font-size:12.5px;color:var(--ms)}.mt .lg .lt{margin-left:-4px}.mt .f.no{color:#aab2c2}
+.mt .end{background:var(--dp);color:#fff}.mt .end.pt{background:#c9d9ff;color:#173f9e}.mt small.d{background:#ffe2a8;color:#5f4100;border-radius:4px;padding:0 5px;font-weight:600}.mt .lg{align-items:center;font-size:12.5px;color:var(--ms)}.mt .lg .lt{margin-left:-4px}.mt .f.no{color:#6b7488}
 .mt .bd{padding:18px 0;grid-template-columns:112px minmax(0,1fr)}.mt .tb1{border:0;background:none;padding:2px 0;margin-top:2px;color:var(--ms);text-decoration:underline;text-underline-offset:2px}
 .mt .recs{display:block}.mt .recs .row{display:grid;grid-template-columns:minmax(130px,1.1fr) minmax(0,2fr) minmax(120px,1.1fr) auto;gap:4px 16px;align-items:center;border:0;border-radius:0;padding:8px 10px;margin:0}.mt .recs .row+.row{border-top:1px solid #eef1f6}.mt .recs .row:hover{background:#f7f9fd}.mt .recs .row>div:first-child{flex:none}
 .mt .bn button{text-align:left}.mt .bn>button:first-child:hover{text-decoration:underline;text-underline-offset:3px}.mt .row .tk{background:none;color:var(--ms);padding:0;margin:1px 0 0;font-weight:500;font-size:12.5px;display:block}.mt .wy{min-width:0}.mt .nf{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center}
@@ -85,6 +85,11 @@
 .mt .bk,.mt-d .dh .bk{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px 0 10px;border:1px solid #cfd6e4;border-radius:8px;background:#fff;color:#1d2433;font-size:13.5px;font-weight:600}.mt .bk::before,.mt-d .dh .bk::before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}.mt .bk:hover:enabled,.mt-d .dh .bk:hover{background:#f1f4fa}.mt .bk:disabled{color:#a3abbb;border-color:#e6e9f0;cursor:default}
 .mt-d .dh{gap:12px}.mt-d .dh>div{flex:1;min-width:0}.mt-d .dh>button{flex:none;min-height:34px}
 @media(max-width:600px){.mt .top{position:static}.mt .pb{position:fixed;left:14px;bottom:16px;z-index:55;min-height:44px;padding:0 18px 0 14px;border-radius:22px;box-shadow:0 4px 16px rgba(20,32,66,.22)}.mt .pb:disabled{display:none}.mt .tst{bottom:72px}}
+.mt .tl{flex:none;display:flex;gap:14px}.gd section{margin-top:26px}.mt-d .gd h4{font-size:15px;color:#1d2433;margin:0 0 8px}.gd p{margin:0}.gd .gn{background:#f1f4fa;border-radius:10px;padding:13px 15px}.gd .gn b{display:block;margin-bottom:2px}
+.gd ol,.gd ul{margin:0;padding:0;list-style:none}.gd ol{counter-reset:g}.gd ol li{counter-increment:g;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid #e6eaf2}.gd ol li:first-child{border-top:0}.gd ol li:before{content:counter(g);width:26px;height:26px;border-radius:50%;background:#1d2433;color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;align-self:start}.gd ol p,.gd dd,.gd details p{color:#4a5367;font-size:13.5px}.gd .gh{font-size:13px;color:#5f687b}
+.gd ul li{padding:3px 0 3px 14px;position:relative}.gd ul li:before{content:"";position:absolute;left:2px;top:12px;width:5px;height:5px;border-radius:50%;background:#98a3ba}.gd dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 14px;align-items:center}.gd dd{margin:0}.gd .t{display:inline-block;white-space:nowrap}
+.gd details{border-top:1px solid #e6eaf2}.gd details:last-child{border-bottom:1px solid #e6eaf2}.gd summary{padding:11px 0;cursor:pointer;font-weight:600}.gd details p{padding:0 0 13px}
+@media(max-width:600px){.mt .tl{flex-direction:column;gap:6px;align-items:flex-end}.gd ol li{grid-template-columns:26px minmax(0,1fr)}.gd ol li>:last-child{grid-column:2;justify-self:start;margin-left:0}}
 </style>
 <script>
 (function () {
@@ -497,8 +502,8 @@
     const l = feeRows(), Q = feeCols(), cats = DB.tax.map(x => x[0]).concat("기타").filter(g => l.some(x => x.cat === g)), lost = l.filter(x => !Q.some(q => q[1](x))).length;
     const box = (q, g, c) => {
       if (!q.length) return `<td><div class="f no" aria-label="이력 없음">–</div></td>`;
-      const v = q.reduce((s, x) => s + x.f, 0) / q.length, lo = Math.min(...q.map(x => x.f)), hi = Math.max(...q.map(x => x.f)), o = Math.min(1, v / 22);
-      return `<td><button type="button" class="f" data-act="fee" data-g="${esc(g)}" data-c="${esc(c)}" style="background:rgb(${Math.round(232 - 196 * o)},${Math.round(239 - 153 * o)},${Math.round(255 - 55 * o)});color:${o > .6 ? "#fff" : "#12285c"}"><b>${v.toFixed(1)}억</b><span>${q.length > 1 ? lo.toFixed(1) + " ~ " + hi.toFixed(1) + "억" : "&nbsp;"}</span><span class="ct">${q.length}건 보기</span></button></td>`;
+      const v = q.reduce((s, x) => s + x.f, 0) / q.length, lo = Math.min(...q.map(x => x.f)), hi = Math.max(...q.map(x => x.f)), o = Math.min(1, v / 22), k = o > .6 ? .84 + (o - .6) * .4 : o * .8; // 글자가 잘 읽히지 않는 중간 파랑은 건너뜀
+      return `<td><button type="button" class="f" data-act="fee" data-g="${esc(g)}" data-c="${esc(c)}" style="background:rgb(${Math.round(232 - 196 * k)},${Math.round(239 - 153 * k)},${Math.round(255 - 55 * k)});color:${o > .6 ? "#fff" : "#12285c"}"><b>${v.toFixed(1)}억</b><span>${q.length > 1 ? lo.toFixed(1) + " ~ " + hi.toFixed(1) + "억" : "&nbsp;"}</span><span class="ct">${q.length}건 보기</span></button></td>`;
     };
     return `<div class="flt">${sel("u", "인원", [["전원", "전원"], ["유닛", "유닛"], ["개인", "개인"]])}${sel("p", "계약 기간", [["12", "1년 이상"], ["6", "6개월(4~11개월)"], ["3", "3개월 이하"]])}${sel("x", "보기 기준", [["권역별", "권역별"], ["국가 수별", "국가 수별"]])}</div>${hint("큰 숫자는 지금까지 계약한 모델료의 평균이고, 아래는 최저 ~ 최고입니다. 칸을 누르면 계약 목록이 열립니다.")}${l.length ? `<div class="scroll"><table><thead><tr><th></th>${Q.map(q => `<th>${q[0]}</th>`).join("")}<th>전체</th></tr></thead><tbody>${cats.map(g => `<tr><th scope="row">${esc(g)}</th>${Q.map(q => box(l.filter(x => x.cat === g && q[1](x)), g, q[0])).join("")}${box(l.filter(x => x.cat === g), g, "")}</tr>`).join("")}<tr><th scope="row">전체</th>${Q.map(q => box(l.filter(q[1]), "", q[0])).join("")}${box(l, "", "")}</tr></tbody></table></div>${lost ? `<p class="muted">국가가 기재되지 않은 계약은 '전체'에만 포함됩니다.</p>` : ""}` : "<p>해당 조건의 계약이 없습니다.</p>"}`;
   }
@@ -591,8 +596,37 @@
       } else { prune(); if (moved) { const b = root.querySelector(".pb:enabled") || root.querySelector(".tabs [aria-pressed=true]"); if (b) b.focus({ preventScroll: true }); } }
     } finally { back_ = false; }
   }
-  const openDlg = h => { if (!back_) push(dlg.open ? PRE || keepDlg() : null); DG = NX; NX = null; if (dlg.open) dlg.close(); dlg.classList.remove("wide"); dlg.innerHTML = h; dlg.showModal(); };
+  const openDlg = h => { if (!back_) push(dlg.open ? PRE || keepDlg() : null); DG = NX; NX = null; if (dlg.open) dlg.close(); dlg.classList.remove("wide"); dlg.innerHTML = h; dlg.showModal(); dlg.scrollTop = 0; }; // 항상 맨 위부터 보이게
   const dhead = (t, s) => `<div class="dh"><button type="button" class="bk" data-act="back">뒤로</button><div><h3>${esc(t)}</h3><span>${esc(s)}</span></div><button type="button" data-act="close">닫기</button></div>`;
+  // 탭 안의 가이드: 지금 화면 → 일하는 순서 → 표시의 뜻 → 입력하는 것 → 자주 묻는 질문. 화면 동작을 바꾸면 여기도 함께 고침
+  const HERE = {
+    "사업 현황": "아티스트별로 어느 카테고리와 권역이 비어 있는지 봅니다. 시점을 바꾸면 그때 비는 곳이 보입니다.",
+    "브랜드 추천": "빈자리에 제안할 브랜드를 고릅니다. 아티스트 매칭은 멤버 선호와 영업 기회, 시장·트렌드는 품목별 추천과 톱 10 기준입니다.",
+    "컨택 현황": "누가 어느 브랜드를 맡고 있는지 봅니다. 컨택예정 카드를 컨택 중으로 끌어 옮기면 컨택이 시작됩니다.",
+    "모델료": "지금까지 계약한 모델료를 카테고리와 권역별로 봅니다. 칸을 누르면 계약 목록이 열립니다.",
+    "경합 확인": "계약 때문에 제안할 수 없는 품목과 권역을 정합니다. 저장하면 사업 현황에 반영됩니다.",
+    [TAXV]: "카테고리와 품목을 추가하거나 이름을 바꿉니다. 이름을 바꿔도 기존 기록은 그대로 이어집니다."
+  };
+  const STEPS = [
+    ["빈자리 찾기", "카테고리를 펼치고 초록색 칸을 누르면 추천 브랜드로 이동합니다.", VIEWS[0]],
+    ["브랜드 고르기", "브랜드를 누르면 추천 근거, 연락처, 협업 이력을 볼 수 있습니다.", VIEWS[1]],
+    ["컨택 시작", "품목·권역·담당자를 정하고 컨택 시작을 누릅니다. 아직 연락 전이면 컨택예정으로 둡니다.", VIEWS[1]],
+    ["결과 남기기", "성사되면 사업 원장에 등록합니다. 안 되면 미성사 처리를 누르고 이유를 적습니다.", VIEWS[2]],
+    ["다음 자리 준비", "곧 비는 자리에서 후속 브랜드 고르기를 누르면 계약이 끝난 뒤 기준으로 추천합니다.", VIEWS[2]]
+  ];
+  const MARKS = [["ok", "제안 가능", "지금 제안할 수 있습니다"], ["on", "확정", "계약이 있어 제안할 수 없습니다"], ["lim", "일부만 확정", "유닛·개인 또는 일부 국가만 계약되어 나머지는 제안할 수 있습니다"], ["chk", "확인 필요", "경합 확인에서 품목이나 국가를 정해야 합니다"], ["neg", "컨택 중", "논의 중인 브랜드입니다. 다른 브랜드도 제안할 수 있습니다"], ["cand", "컨택예정", "연락하기로 정한 브랜드입니다"]];
+  const FAQ = [
+    ["재계약하면 무엇을 입력합니까?", "사업 원장에 다음 계약만 등록하면 됩니다. 매칭 탭에 따로 표시할 필요는 없습니다."],
+    ["확정은 어디서 바꿉니까?", "사업 원장에서 바꿉니다. 매칭 탭에는 자동으로 반영되며, 바로 보려면 새로고침을 누릅니다."],
+    ["다른 담당자의 건을 바꿀 수 있습니까?", "담당자 본인이나 관리자만 바꿀 수 있습니다."],
+    ["잘못 제외한 브랜드를 되돌리려면?", "제외한 직후에는 화면 아래의 되돌리기를 누릅니다. 나중에는 브랜드 추천 → 시장·트렌드의 해당 품목에서 제외한 브랜드 보기를 누릅니다."],
+    ["뒤로를 누르면 저장한 내용도 취소됩니까?", "아닙니다. 보던 화면으로만 돌아갑니다."],
+    ["추천 브랜드는 그대로 믿어도 됩니까?", "제안 전에 현재 광고 모델과 영업 상황을 확인해 주십시오."]
+  ];
+  function openGuide() {
+    NX = openGuide; const sec = (t, c) => `<section><h4>${t}</h4>${c}</section>`;
+    openDlg(dhead("브랜드 매칭 가이드", "") + `<div class="mt gd"><p class="gn"><b>${esc(S.v)}</b>${esc(HERE[S.v] || "")}</p>${sec("일하는 순서", `<ol>${STEPS.map(([t, x, v]) => `<li><div><b>${t}</b><p>${x}</p></div>${v === S.v ? `<span class="gh">지금 화면</span>` : `<button type="button" class="nb nb2" data-act="gv" data-v="${v}">${v}</button>`}</li>`).join("")}</ol>`)}${sec("표시의 뜻", `<dl>${MARKS.map(([k, t, x]) => `<dt><span class="t ${k}">${t}</span></dt><dd>${x}</dd>`).join("")}</dl>`)}${sec("직접 입력하는 것", "<ul><li>컨택예정·컨택 중·제외, 담당자, 미성사 이유</li><li>새 브랜드와 멤버 선호</li><li>경합 확인</li></ul>")}${sec("자동으로 들어오는 것", "<ul><li>확정 계약과 기간: 사업 원장</li><li>경합 문구: 토탈리스트</li><li>연락처 보유 여부: 컨택포인트 시트</li><li>담당자 명단: 주간 대시보드의 팀원</li></ul>")}${sec("자주 묻는 질문", FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(""))}</div>`);
+  }
   // 톱 10 창: i 품목, a 권역 또는 나라, k 기준(o 종합·a 인지도·m 매출)
   let TS = null;
   const BASES = [["o", "종합"], ["a", "인지도"], ["m", "매출"]], regionOf = a => R.includes(a) ? R.indexOf(a) : +Object.keys(DB.nations).find(r => DB.nations[r].includes(a));
@@ -703,6 +737,8 @@
     if (d.k) { choose(d.k, d.v); return; }
     switch (d.act) {
       case "back": back(); break;
+      case "guide": openGuide(); break;
+      case "gv": dlg.close(); choose("v", d.v); scrollTo({ top: root.getBoundingClientRect().top + scrollY - 16 }); break;
       case "close": dlg.close(); break;
       case "reload": TOP = {}; load(true); break;
       case "cat": turn(d.g); break;
@@ -785,7 +821,7 @@
     if (S.v !== "모델료" && !DB.groups.some(g => g.key === S.a)) { S.a = DB.groups[0].key; setTarget(); } // 모델료 이력만 있는 그룹은 모델료에서만 선택
     mark();
     const body = { "사업 현황": board, "브랜드 추천": matching, "컨택 현황": track, "모델료": fees, "경합 확인": scope, [TAXV]: taxes }[S.v]();
-    root.innerHTML = `<div class="top"><button type="button" class="bk pb" data-act="back"${HIS.length ? "" : " disabled"}>뒤로</button>${btns("v", VIEWS.concat(DB.taxAll ? TAXV : []).map(v => [v, v]), "tabs")}<button type="button" class="lk" data-act="reload">새로고침</button></div>${S.v === VIEWS[1] ? `<div class="hdr">` : ""}${S.v === TAXV || S.v === "컨택 현황" ? "" : btns("a", DB.groups.concat(S.v === "모델료" ? DB.past : []).map(g => [g.key, g.name]), "arts")}${S.v === VIEWS[1] ? seg() + "</div>" : ""}${[err].concat(DB.notes).filter(Boolean).map(m => `<div class="msg" role="alert">${esc(m)}</div>`).join("")}${body}${toast ? `<div class="tst" role="status"><span>${esc(toast.t)}</span>${toast.id ? `<button type="button" data-act="undo" data-id="${toast.id}">되돌리기</button>` : ""}</div>` : ""}`;
+    root.innerHTML = `<div class="top"><button type="button" class="bk pb" data-act="back"${HIS.length ? "" : " disabled"}>뒤로</button>${btns("v", VIEWS.concat(DB.taxAll ? TAXV : []).map(v => [v, v]), "tabs")}<span class="tl"><button type="button" class="lk" data-act="guide">가이드</button><button type="button" class="lk" data-act="reload">새로고침</button></span></div>${S.v === VIEWS[1] ? `<div class="hdr">` : ""}${S.v === TAXV || S.v === "컨택 현황" ? "" : btns("a", DB.groups.concat(S.v === "모델료" ? DB.past : []).map(g => [g.key, g.name]), "arts")}${S.v === VIEWS[1] ? seg() + "</div>" : ""}${[err].concat(DB.notes).filter(Boolean).map(m => `<div class="msg" role="alert">${esc(m)}</div>`).join("")}${body}${toast ? `<div class="tst" role="status"><span>${esc(toast.t)}</span>${toast.id ? `<button type="button" data-act="undo" data-id="${toast.id}">되돌리기</button>` : ""}</div>` : ""}`;
   }
   async function load(fresh) {
     if (!DB || fresh) { root.classList.toggle("busy", !!DB); if (!DB) root.innerHTML = `<p class="muted">불러오는 중입니다…</p>`; }
