@@ -252,7 +252,7 @@ function matchContracts_(notes, fresh, history) {
     cand.forEach(function (o) { used[o.n] = 1; });
     var t = cand.length ? cand[0].x : null;
     if (t && !neg && t.e && e && t.e !== e) i.push('토탈리스트 기간은 ' + (t.s || '미정') + ' ~ ' + t.e);
-    var x = { id: d.id, g: d.group, b: d.brand, mem: mem, s: s, e: e, so: t && !neg ? t.so : '', f: typeof d.kpiKrw === 'number' ? Math.round(d.kpiKrw / 1e6) / 100 : null, t: d.country, item: d.item, q: t ? t.q : '', neg: neg, stage: d.stage, owner: neg ? String(d.owner || '') : '', i: i };
+    var x = { id: d.id, g: d.group, b: d.brand, mem: mem, s: s, e: e, so: t && !neg ? t.so : '', f: typeof d.kpiKrw === 'number' ? Math.round(d.kpiKrw / 1e6) / 100 : null, t: d.country, item: d.item, q: t ? t.q : '', neg: neg, stage: d.stage, owner: String(d.owner || ''), i: i };
     if (!x.t && t) x.t = t.t;
     if (x.f === null) { // 원장에 금액이 없으면 이력 → 토탈리스트
       var h = (history || []).filter(function (y) { return y.group === d.group && y.kind === '광고' && typeof y.eok === 'number' && String(y.year) === s.slice(0, 4) && sameBrand_(y.brand, d.brand); })[0];
