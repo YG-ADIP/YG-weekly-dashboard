@@ -261,6 +261,7 @@ var DB_TABLES = {
       { key: 'fans', label: '선호 멤버', type: 'text' },
       { key: 'point', label: '매칭 포인트', type: 'text' },
       { key: 'proof', label: '선호 근거(한 줄에 하나: 멤버 | 근거 | 날짜 | 링크)', type: 'text' },
+      { key: 'owner', label: '담당자', type: 'text' }, // 품목·권역을 정하기 전에 먼저 지정한 담당자
       { key: 'status', label: '진행 상태', type: 'text' }, // 이관한 값(컨택예정·컨택중·검토중) — 매칭 탭에서 표시를 남기면 그 기록이 우선
       { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
       { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
