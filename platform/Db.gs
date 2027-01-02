@@ -207,6 +207,121 @@ var DB_TABLES = {
       { key: 'source', label: '출처', type: 'auto' },
     ],
   },
+  // 브랜드 매칭(광고 파트 전용, Match.gs) — restricted: 일반 목록·저장·복원 요청으로는 접근 불가. DB_TABLE_ORDER에 넣지 않음(처음 열 때 자동 생성)
+  matchPicks: {
+    sheet: '매칭_후보', idPrefix: 'MP', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'group', label: '아티스트 그룹', type: 'text' },
+      { key: 'who', label: '인원(빈칸=전원)', type: 'text' },
+      { key: 'brand', label: '브랜드', type: 'text' },
+      { key: 'item', label: '품목', type: 'text' },
+      { key: 'region', label: '권역 번호', type: 'number' },
+      { key: 'state', label: '상태', type: 'text' }, // 컨택예정·제외·컨택 중·미성사·취소
+      { key: 'owner', label: '담당자', type: 'text' },
+      { key: 'reason', label: '미성사 사유', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  matchScope: {
+    sheet: '매칭_경합범위', idPrefix: 'MS', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'key', label: '계약 ID', type: 'text' },
+      { key: 'brand', label: '브랜드', type: 'text' },
+      { key: 'block', label: '막는 품목', type: 'text' },
+      { key: 'regions', label: '권역', type: 'text' },
+      { key: 'sell', label: '재고 판매 기간', type: 'text' },
+      { key: 'text', label: '확인 당시 경합 문구', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  matchUnits: {
+    sheet: '매칭_유닛', idPrefix: 'MU', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'group', label: '아티스트 그룹', type: 'text' },
+      { key: 'members', label: '멤버', type: 'text' },
+      { key: 'off', label: '해제', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  matchBrands: { // 영업 대상 브랜드·멤버 선호도 — 연락처 유무는 컨택포인트 시트에서 확인하므로 여기 적지 않음
+    sheet: '매칭_브랜드', idPrefix: 'MB', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'group', label: '아티스트 그룹', type: 'text' },
+      { key: 'brand', label: '브랜드', type: 'text' },
+      { key: 'alias', label: '다른 표기', type: 'text' },
+      { key: 'items', label: '품목(쉼표로 구분)', type: 'text' },
+      { key: 'regions', label: '권역(빈칸=전체)', type: 'text' },
+      { key: 'fans', label: '선호 멤버', type: 'text' },
+      { key: 'point', label: '매칭 포인트', type: 'text' },
+      { key: 'proof', label: '선호 근거(한 줄에 하나: 멤버 | 근거 | 날짜 | 링크)', type: 'text' },
+      { key: 'owner', label: '담당자', type: 'text' }, // 품목·권역을 정하기 전에 먼저 지정한 담당자
+      { key: 'status', label: '진행 상태', type: 'text' }, // 이관한 값(컨택예정·컨택중·검토중) — 매칭 탭에서 표시를 남기면 그 기록이 우선
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  matchTax: { // 카테고리 편집(관리자) — 기본 분류(Match.gs MATCH_TAX)에서 바꾸거나 추가한 것만 저장
+    sheet: '매칭_카테고리', idPrefix: 'MC', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'type', label: '구분', type: 'text' }, // 대분류·품목
+      { key: 'key', label: '처음 이름(고정)', type: 'text' }, // 다른 매칭 탭에는 이 이름으로 저장
+      { key: 'name', label: '표시 이름', type: 'text' },
+      { key: 'cat', label: '대분류(처음 이름)', type: 'text' },
+      { key: 'order', label: '순서', type: 'number' },
+      { key: 'words', label: '경합 키워드(쉼표로 구분)', type: 'text' },
+      { key: 'off', label: '숨김', type: 'text' },
+      { key: 'since', label: '추가·재표시 일시', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  matchIdeas: { // 추천 브랜드(미리 만들어 둔 목록): 품목 × 권역 하나가 한 줄. 화면에서는 읽기만 함
+    sheet: '매칭_추천', idPrefix: 'MR', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'item', label: '품목(처음 이름)', type: 'text' },
+      { key: 'area', label: '권역', type: 'text' },
+      { key: 'list', label: '추천 브랜드(한 줄에 하나: 브랜드 | 근거)', type: 'text' },
+      { key: 'asOf', label: '기준일', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  matchTop: { // 톱 10 브랜드: 품목 × 권역(또는 나라) 하나가 한 줄
+    sheet: '매칭_톱10', idPrefix: 'MT', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'item', label: '품목(처음 이름)', type: 'text' },
+      { key: 'area', label: '권역·나라', type: 'text' },
+      { key: 'list', label: '순위 내용(화면에서 수정)', type: 'text' },
+      { key: 'asOf', label: '기준일', type: 'text' },
+      { key: 'updatedBy', label: '최종 수정자', type: 'auto' },
+      { key: 'updatedAt', label: '최종 수정일시', type: 'auto' },
+    ],
+  },
+  dealHistory: { // 플랫폼 이전 계약(협업 이력·단가 참고용) — KPI에는 집계하지 않음
+    sheet: '계약_이력', idPrefix: 'DH', editable: false, restricted: true,
+    cols: [
+      { key: 'id', label: 'ID', type: 'auto' },
+      { key: 'year', label: '연도', type: 'number' },
+      { key: 'group', label: '아티스트 그룹', type: 'text' },
+      { key: 'artist', label: '아티스트', type: 'text' },
+      { key: 'kind', label: '계약구분', type: 'text' },
+      { key: 'brand', label: '브랜드', type: 'text' },
+      { key: 'months', label: '계약기간(개월)', type: 'number' },
+      { key: 'country', label: '국가', type: 'text' },
+      { key: 'eok', label: '모델료(억원)', type: 'number' },
+      { key: 'cat', label: '카테고리', type: 'text' },
+    ],
+  },
   log: {
     sheet: '변경로그', idPrefix: 'LG', editable: false,
     cols: [
@@ -428,6 +543,28 @@ function bumpDbVer_() {
   DB_VER_ = String(new Date().getTime()) + Math.random().toString(36).slice(2, 6);
   try { CacheService.getScriptCache().put('dbver', DB_VER_, 21600); } catch (e) {}
 }
+// 브랜드 매칭 표(restricted)는 버전을 따로 씀 — 매칭 탭의 저장·새로고침이 주간 대시보드 캐시를 비우지 않게
+var MATCH_VER_ = null;
+function matchVer_() {
+  if (MATCH_VER_) return MATCH_VER_;
+  var c = CacheService.getScriptCache(), v = c.get('matchver');
+  if (!v) { v = 'm' + new Date().getTime(); c.put('matchver', v, 21600); }
+  return (MATCH_VER_ = v);
+}
+function bumpMatchVer_() {
+  Object.keys(TBL_MEMO_).forEach(function (k) { if (k === 'log' || matchRestricted_(k)) delete TBL_MEMO_[k]; });
+  MATCH_VER_ = 'm' + new Date().getTime() + Math.random().toString(36).slice(2, 6);
+  try { CacheService.getScriptCache().put('matchver', MATCH_VER_, 21600); } catch (e) {}
+}
+function matchRestricted_(tableKey) { return !!(DB_TABLES[tableKey] && DB_TABLES[tableKey].restricted); }
+// 변경 이력에서 매칭 탭 기록은 광고 파트·관리자에게만 보임
+function matchFilterLog_(rows) {
+  var hide = {};
+  Object.keys(DB_TABLES).forEach(function (k) { if (DB_TABLES[k].restricted) hide[DB_TABLES[k].sheet] = 1; });
+  return rows.filter(function (r) { return !hide[r.table]; });
+}
+var MATCH_DENIED_ = { ok: false, error: 'forbidden', message: '브랜드 매칭을 볼 권한이 없습니다. 관리자에게 공개 여부와 팀원 명단의 파트를 확인해 주십시오.' };
+function matchReady_() { return typeof matchApi_ === 'function'; } // Match.gs가 빠져도 주간 대시보드는 그대로 동작
 function cacheGetBig_(cache, key) {
   var head = cache.get(key);
   if (!head) return null;
@@ -446,15 +583,15 @@ function cachePutBig_(cache, key, text, ttl) {
   cache.putAll(map, ttl);
   cache.put(key, 'N:' + n, ttl);
 }
-function readTable_(key) {
+function readTable_(key, fresh) { // fresh: 이 표만 시트에서 다시 읽어 캐시를 새 값으로 바꿈
   if (IN_LOCK_) return readTableRaw_(key);
-  if (TBL_MEMO_[key]) return JSON.parse(TBL_MEMO_[key]);
+  if (!fresh && TBL_MEMO_[key]) return JSON.parse(TBL_MEMO_[key]);
   var cache = null, ck = null;
   if (!TBL_CACHE_SKIP[key]) {
     try {
       cache = CacheService.getScriptCache();
-      ck = 'tbl:' + String(cfg_().sources.dbSheet).slice(0, 16) + ':' + key + ':' + dbVer_(); // 읽기 전에 버전 확정(경합 시에도 옛 버전 키에만 저장)
-      var hit = cacheGetBig_(cache, ck);
+      ck = 'tbl:' + String(cfg_().sources.dbSheet).slice(0, 16) + ':' + key + ':' + (matchRestricted_(key) ? matchVer_() : dbVer_()); // 읽기 전에 버전 확정(경합 시에도 옛 버전 키에만 저장)
+      var hit = fresh ? null : cacheGetBig_(cache, ck);
       if (hit) { TBL_MEMO_[key] = hit; return JSON.parse(hit); }
     } catch (e) { ck = null; }
   }
@@ -657,12 +794,12 @@ function nextId_(key, rec, rows) {
   return p + ('0000' + (m2 + 1)).slice(-5);
 }
 
-function withLock_(fn) {
+function withLock_(fn, matchOnly) { // matchOnly: 매칭 표만 쓰는 작업
   if (IN_LOCK_) return fn(); // 이미 잠금 안(여러 건 저장 등) — 안쪽에서 잠금을 다시 잡거나 먼저 풀지 않음
   var lock = LockService.getScriptLock();
   waitLockOrBusy_(lock, 30000); // 30초 넘게 기다려야 하면 'busy'로 안내(아무것도 저장하지 않음)
   IN_LOCK_++;
-  try { return fn(); } finally { IN_LOCK_--; if (!IN_LOCK_) bumpDbVer_(); lock.releaseLock(); }
+  try { return fn(); } finally { IN_LOCK_--; if (!IN_LOCK_) { if (matchOnly) bumpMatchVer_(); else bumpDbVer_(); } lock.releaseLock(); }
 }
 
 // 레코드 하나 저장. input.id가 있으면 수정(baseUpdatedAt이 현재 값과 다르면 충돌), 없으면 추가.
@@ -1660,6 +1797,13 @@ function readTotalList_(id) {
     else if (l === '아티스트' && col.artist === undefined) col.artist = c;
     else if (l === '분류' && col.kind === undefined) col.kind = c;
     else if (l === '요약' && col.status === undefined) col.status = c;
+    // 브랜드 매칭용(없어도 됨)
+    else if (/^지역수/.test(l) && col.count === undefined) col.count = c;
+    else if (/^로열티요약/.test(l) && col.eok === undefined) col.eok = c;
+    else if (l === '카테고리' && col.cat === undefined) col.cat = c;
+    else if (/^지역상세/.test(l) && col.area === undefined) col.area = c;
+    else if (/^경합카테고리세부/.test(l) && col.scope === undefined) col.scope = c;
+    else if (/^참고사항/.test(l) && col.note === undefined) col.note = c;
   }
   if (col.name === undefined) throw new Error('\'' + sh.getName() + '\' 탭에서 \'광고 / 사업명\' 머리글을 찾지 못했습니다.');
   var get = function (row, k) { return col[k] === undefined ? '' : String(row[col[k]] || '').trim(); };
@@ -1670,7 +1814,8 @@ function readTotalList_(id) {
     if (get(row, 'kind')) kind = get(row, 'kind');
     var name = get(row, 'name');
     if (!name) continue;
-    rows.push({ name: name, artist: artist, kind: kind, status: get(row, 'status'), start: get(row, 'start'), end: get(row, 'end') });
+    rows.push({ name: name, artist: artist, kind: kind, status: get(row, 'status'), start: get(row, 'start'), end: get(row, 'end'),
+      count: get(row, 'count'), area: get(row, 'area'), scope: get(row, 'scope'), note: get(row, 'note'), eok: get(row, 'eok'), cat: get(row, 'cat') });
   }
   return { tab: sh.getName(), file: ss.getName(), rows: rows };
 }
@@ -2501,7 +2646,7 @@ function dbApi(action, password, user, payloadJson) {
   try { ensureCtypesV2_(); } catch (e) {} // 계약유형 목록에 권역확장·소재연장 추가 — 한 번만
   var ADMIN_ACTIONS = { importPreview: 1, importCommit: 1, approve: 1, setBasis: 1, saveFx: 1, addMembers: 1, parseFile: 1, bisDrive: 1, setBisFolder: 1, setNewShow: 1, setReportShow: 1, setNewHide: 1, setNotice: 1, bisUnlock: 1, aiAsk: 1, bisPreview: 1, bisCommit: 1, clearCheck: 1, resolveDup: 1, dupRules: 1, deleteDupRule: 1, setYear: 1, saveCodes: 1, start: 1, adminCheck: 1 };
   // 입력·저장은 팀원 명단(사용)에 있는 이름만. 관리자 모드는 예외, 명단이 비어 있으면(최초 설정) 허용.
-  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1 };
+  var WRITE_ACTIONS = { save: 1, saveMany: 1, delete: 1, restore: 1, bulkKpi: 1, deleteMany: 1, matchSave: 1, matchTopSave: 1, matchImport: 1 };
   if (WRITE_ACTIONS[action] && !isAdmin && dbReady_()) {
     var active = readTable_('members').filter(function (m) { return m.active !== '중지'; }).map(function (m) { return String(m.name).trim(); });
     if (active.length && active.indexOf(user) < 0) return JSON.stringify({ ok: false, error: 'unknown_user', message: '팀원 명단에 없는 이름(' + user + ')입니다. 이름을 다시 고르거나 관리자에게 팀원 등록을 요청해 주십시오.' });
@@ -2509,9 +2654,11 @@ function dbApi(action, password, user, payloadJson) {
   if (ADMIN_ACTIONS[action] && !isAdmin) {
     return JSON.stringify(adminDenied.error === 'forbidden' ? { ok: false, error: 'forbidden', message: '관리자 모드에서만 할 수 있습니다.' } : adminDenied);
   }
+  if (payload.table && matchRestricted_(payload.table)) return JSON.stringify(MATCH_DENIED_); // 매칭 탭은 matchData·matchSave로만
   try {
     var res;
     switch (action) {
+      case 'matchScreen': case 'matchData': case 'matchSave': case 'matchSuggest': case 'matchTop': case 'matchTopSave': case 'matchImport': res = !matchReady_() ? { ok: false, error: 'not_ready', message: '브랜드 매칭 파일(Match)이 설치되어 있지 않습니다.' } : matchApi_(action, payload, user, isAdmin); break;
       case 'adminCheck': res = { ok: true }; break;
       case 'approve': res = dbApprove_(payload.ids, payload.approve !== false, user); break;
       case 'setBasis': res = dbSetBasis_(payload.ids, payload.basis, user); break;
@@ -2540,7 +2687,7 @@ function dbApi(action, password, user, payloadJson) {
       case 'saveCodes': res = { ok: true, codes: saveCodes_(payload.codes, user) }; break;
       case 'start': res = { ok: true, report: startPlatform_(user) }; break;
       case 'meta':
-        res = { ok: true, ready: dbReady_(), year: cfg_().general.year, operatingYear: cfg_().general.year, years: dbYears_(), isAdmin: isAdmin, currentWeek: weekKeyOf_(new Date()), notice: activeNotice_(),
+        res = { ok: true, ready: dbReady_(), year: cfg_().general.year, operatingYear: cfg_().general.year, years: dbYears_(), isAdmin: isAdmin, matchOpen: cfg_().match.open, currentWeek: weekKeyOf_(new Date()), notice: activeNotice_(),
           tables: DB_TABLE_ORDER.map(function (k) { return { key: k, sheet: DB_TABLES[k].sheet, editable: DB_TABLES[k].editable, adminOnly: !!DB_TABLES[k].adminOnly, cols: DB_TABLES[k].cols }; }),
           stageDefaults: DEFAULT_CODES.stages,
           codes: dbReady_() ? dbCodes_() : null,
@@ -2549,7 +2696,10 @@ function dbApi(action, password, user, payloadJson) {
           writeWeeks: writeWeeks_(), startDate: cfg_().general.startDate,
           dbUrl: dbReady_() ? 'https://docs.google.com/spreadsheets/d/' + cfg_().sources.dbSheet + '/edit' : '' };
         break;
-      case 'list': res = { ok: true, rows: readTable_(payload.table).map(stripRow_) }; break;
+      case 'list':
+        res = { ok: true, rows: readTable_(payload.table).map(stripRow_) };
+        if (payload.table === 'log' && !(matchReady_() && matchAllowed_(user, isAdmin))) res.rows = matchFilterLog_(res.rows);
+        break;
       case 'save': res = dbSave_(payload.table, payload.record || {}, user, payload.baseUpdatedAt, isAdmin, !!payload.allowBlank); break;
       case 'saveMany': res = dbSaveMany_(payload.table, payload.records, user, isAdmin, !!payload.allowBlank); break;
       case 'delete': res = dbDelete_(payload.table, payload.id, user, isAdmin); break;

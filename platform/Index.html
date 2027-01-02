@@ -876,6 +876,7 @@
   body:not(.admin-mode2) .app-tab2[data-view="kpi"],
   body:not(.admin-mode2) .app-tab2[data-view="members"] { display: none; }
   body.admin-mode2 .app-tab2[data-view="guide"] { display: none; }
+  body:not(.admin-mode2):not(.match-on2) .app-tab2[data-view="match"] { display: none; } /* 브랜드 매칭: 관리자, 공개한 뒤에는 광고 파트도(서버도 확인) */
   body:not(.admin-mode2) .app-tab2[data-view="analysis"] { display: none; } /* 분석: 우선 관리자 모드에서만(2026-12) */
   /* 분석 > 진행 불발 */
   .an-bar2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
@@ -4729,6 +4730,7 @@
     { key: "report", title: "보고 진행 현황", tables: [], desc: "진행 중 프로젝트를 보고 단계별로 봅니다(항상 현재 상태, KPI 연도와 상관없이). '진행 단계'는 표에서 바로 고르면 저장되고(사업 원장과 같은 데이터), 행을 누르면 사업 원장 입력 양식이 열립니다. [＋ 사업 추가]로 바로 등록할 수 있습니다. 불발·보류 건은 관리자가 [표시]를 켠 건만 보입니다." },
     { key: "settings", title: "기준 정보", tables: [], desc: "운영 연도와 진행 단계·드롭다운 목록입니다. 관리자 모드에서 바꿀 수 있습니다." },
     { key: "analysis", title: "분석", tables: [], adminOnly: true, desc: "사업 원장을 확정·예상(보고 진행 중)·불발로 나눠 봅니다(관리자 모드 전용). 금액은 계약금액 × KPI 고정환율로 환산한 원화(계약 기준, 억원)입니다." },
+    { key: "match", title: "브랜드 매칭", tables: [], desc: "아티스트별 카테고리·권역별 사업 현황과 제안 브랜드를 관리합니다(광고 파트 전용)." }, // 화면: MatchView.html, 서버: Match.gs
     { key: "guide", title: "가이드", tables: [], desc: "입력 방법과 입력 기준을 정리한 사용 가이드입니다. 전략목표 공식 평가 기준은 관리자가 등록한 내용이 그대로 표시됩니다." },
     { key: "admin", title: "관리자 설정", tables: [], adminOnly: true, desc: "대시보드 제목·데이터 연결·화면 구성·비밀번호를 바꿉니다. 각 칸의 ? 에 마우스를 올리면 무엇을 넣는지와 영향이 나옵니다." },
   ];
@@ -4820,7 +4822,7 @@
 
 
   // 협업 DB 호출: 읽기는 일시 오류면 재시도, 저장은 '서버가 실행 전에 거절'했거나 'busy'(잠금 대기 초과·아무것도 안 씀)일 때만 재시도
-  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck"]);
+  const DB_READ_ACTIONS = new Set(["meta", "list", "adminCheck", "matchScreen", "matchData", "matchSuggest", "matchTop"]);
   let metaInflight = null;
   async function callDb(action, payload) {
     if (action === "meta" && !payload) { // 동시에 여러 곳에서 부르면 한 번만 요청
@@ -5092,6 +5094,7 @@
   // 상단 메뉴 구성(2026-11): 대시보드 · 보고 진행 현황 · 입력하기 ▾ · 관리 ▾
   const NAV_LAYOUT = [
     "dashboard", "report",
+    "match", // 광고 파트·관리자 모드에서만 보임(2026-12)
     "analysis", // 관리자 모드 전용(2026-12)
     { key: "input", title: "입력하기", views: ["deals", "agenda", "trend"] },
     "guide", // 사용자 화면 전용(관리자 모드에서는 숨김)
@@ -5112,6 +5115,8 @@
     });
   }
   function updateUserChip() {
+    document.body.classList.toggle("match-on2", matchAllowed());
+    if (COLLAB.view === "match") { if (matchAllowed()) renderDataView("match"); else switchView("dashboard"); } // 이름을 바꾸면 권한을 다시 확인
     const chip = document.getElementById("userChip");
     const ww = currentWriteWeek();
     if (chip) chip.textContent = "\u{1F464} " + (COLLAB.user || "이름 선택") + (COLLAB.user && ww ? ` · ${weekTitle(ww.key)} 작성` : "");
@@ -5377,6 +5382,29 @@
       slot.appendChild(b);
     });
   }
+  // 브랜드 매칭 탭(광고 파트 전용): 팀원 명단의 파트로 메뉴를 보이고, 데이터는 서버가 한 번 더 확인
+  function matchAllowed() { return isAdminMode() || !!(COLLAB.meta && COLLAB.meta.matchOpen && COLLAB.meta.members || []).find(m => m.name === COLLAB.user && /광고|통합/.test(m.part || "")); }
+  async function renderMatchView(card) {
+    if (!window.BrandMatch) { // 화면 파일은 이 탭을 처음 열 때만 받음(첫 화면 속도와 무관)
+      const wait = elText("p", "muted", "불러오는 중입니다…"); card.appendChild(wait);
+      let msg = "";
+      try {
+        const res = await callDb("matchScreen");
+        if (!res.ok) msg = res.message || res.error;
+        else if (!window.BrandMatch) {
+          const t = document.createElement("template"); t.innerHTML = res.html;
+          t.content.querySelectorAll("style").forEach(n => document.head.appendChild(n));
+          t.content.querySelectorAll("script").forEach(n => { const s = document.createElement("script"); s.textContent = n.textContent; document.body.appendChild(s); });
+        }
+      } catch (e) { msg = e.message; }
+      wait.remove();
+      if (!window.BrandMatch) { card.appendChild(elText("p", "state-msg2 err2", "브랜드 매칭 화면을 불러오지 못했습니다" + (msg ? ": " + msg : "."))); return; }
+      if (!card.isConnected) return; // 불러오는 동안 다른 탭으로 옮긴 경우
+    }
+    await window.BrandMatch.render(card, {
+      call: callDb, user: COLLAB.user === ADMIN_TEMP_USER ? "" : COLLAB.user,
+    });
+  }
   async function renderDataView(viewKey) {
     const host = document.getElementById("dataView");
     const view = DATA_VIEWS.find(v => v.key === viewKey);
@@ -5399,6 +5427,7 @@
     }
     if (viewKey === "settings") { card.appendChild(renderSettingsView()); return; }
     if (viewKey === "report") { await renderReportView(card); return; }
+    if (viewKey === "match") { await renderMatchView(card); return; }
     if (viewKey === "analysis") { if (!isAdminMode()) { card.appendChild(elText("p", "state-msg2", "관리자 모드에서만 볼 수 있습니다.")); return; } await renderAnalysisView(card); return; }
     if (viewKey === "kpi") { const fxBox = el("div", "fx-panel2"); card.appendChild(fxBox); renderFxPanel(fxBox); }
     for (const t of view.tables) {
@@ -5434,6 +5463,8 @@
     { id: "data", title: "② 데이터 연결", desc: "데이터는 모두 플랫폼에서 입력해 협업 DB에 저장됩니다. 여기서는 저장 위치와 외부 연결만 정합니다.", fields: [
       { path: "sources.bisFolder", label: "BIS 업로드 폴더", id: true, help: "무엇: BIS 매출현황·진행현황 엑셀을 넣어 두는 구글 드라이브 폴더\n예: https://drive.google.com/drive/folders/…  (주소를 그대로 붙여 넣기)\n영향: 사업 원장 [BIS 업로드]가 이 폴더의 최신 파일을 자동으로 읽음\n주의: 플랫폼을 배포한 구글 계정이 이 폴더를 열 수 있어야 함(공유: 뷰어 이상)" },
       { path: "sources.totalList", label: "사업 캘린더 토탈리스트", id: true, help: "무엇: '광고IP사업 토탈리스트' 구글 시트 — 사업 캘린더의 계약 알림을 이 시트의 계약시작·계약종료일 기준으로 표시\n예: https://docs.google.com/spreadsheets/d/…  (주소를 그대로 붙여 넣기)\n탭: 이름에 '토탈리스트'가 들어간 탭 중 가장 최근 월(예: _26.12월)을 자동으로 읽음\n영향: 사업 캘린더만 바뀜(읽기 전용 — 사업 원장에는 영향 없음). 비우면 사업 원장 확정 건 기준\n주의: 플랫폼을 배포한 구글 계정이 이 시트를 열 수 있어야 함(공유: 뷰어 이상)" },
+      { path: "sources.contactSheet", label: "브랜드·컨택포인트 관리", id: true, help: "무엇: 브랜드 담당자 연락처를 관리하는 구글 시트 — 브랜드 매칭 탭의 '연락처 보유' 표시를 이 시트로 확인\n예: https://docs.google.com/spreadsheets/d/…  (주소를 그대로 붙여 넣기)\n탭: '컨택포인트' 탭의 파트너사명·이름·휴대폰·이메일 칸을 읽음\n영향: 연락처 유무만 표시(이름·번호·메일은 화면에 보내지 않음). 시트 내용은 바꾸지 않음\n주의: 플랫폼을 배포한 구글 계정이 이 시트를 열 수 있어야 함(공유: 뷰어 이상)" },
+      { path: "match.open", label: "브랜드 매칭을 광고 파트에 공개", check: true, help: "무엇: 브랜드 매칭 탭을 팀원 명단의 파트가 '광고'·'통합'인 팀원에게 보여줄지\n끄면: 관리자 모드에서만 보임\n영향: 저장한 뒤 팀원이 새로고침하면 바뀜. 공유 보기에는 켜도 나오지 않음" },
       { path: "sources.teamCalendar", label: "팀 구글 캘린더", id: true, help: "무엇: 대시보드 '팀 일정 캘린더'에 보여줄 구글 캘린더\n예: …@group.calendar.google.com 또는 캘린더 공유 링크\n영향: 팀 일정 섹션·'차주엔~' 배지·사업 일정 표시" },
       { path: "sources.teamCalendarLabel", label: "캘린더 표시 이름", help: "무엇: 팀 일정 섹션에 보이는 캘린더 이름\n예: 광고 IP 사업팀 캘린더\n영향: 표시만 바뀜" },
       { path: "sources.dbSheet", label: "협업 DB 시트", id: true, advanced: true, help: "무엇: 모든 입력 데이터(사업 원장·KPI·AGENDA·트렌드·변경 이력)가 저장되는 구글 시트\n[플랫폼 시작하기]로 자동 생성·연결됩니다.\n주의: 다른 시트로 바꾸면 그 시트의 데이터를 보게 됩니다. 평소에는 바꾸지 마십시오." },

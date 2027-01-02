@@ -36,6 +36,7 @@ var DEFAULT_CONFIG = {
     teamCalendar: 'c_ba39a76170dcab8c99022cc72144d5706bda1be2cfd589a88eabe857259799a3@group.calendar.google.com',
     teamCalendarLabel: '광고 IP 사업팀 캘린더',
     totalList: '', // 사업 캘린더용 광고IP사업 토탈리스트(구글 시트, 읽기 전용) — 비우면 사업 원장 기준
+    contactSheet: '', // 브랜드 매칭용 브랜드·컨택포인트 관리(구글 시트, 읽기 전용) — 연락처 유무만 확인
     dbSheet: '', // 협업 DB(구글 시트) — 관리자 모드 [플랫폼 시작하기]로 생성. 모든 화면이 여기서 읽고 씀
   },
   bizCal: {
@@ -44,6 +45,7 @@ var DEFAULT_CONFIG = {
     useMark: true, mark: '◈', // 팀 캘린더 제목에 이 표시가 있으면 사업 일정
   },
   teamCal: { upcomingKeywords: ['출장', '촬영', '업로드'], upcomingDays: 10 }, // "차주엔~" 배지
+  match: { open: false }, // 브랜드 매칭 탭: false = 관리자 모드에서만, true = 광고·통합 파트 팀원에게도 공개
   sections: [
     { key: 'kpi', title: '{year} KPI 현황', visible: true },
     { key: 'strategy', title: '전략목표 현황', visible: true },
@@ -162,6 +164,7 @@ function sanitizeConfig_(input) {
       teamCalendarLabel: cleanText_(src.teamCalendarLabel, 40, d.sources.teamCalendarLabel),
       dbSheet: extractId_(src.dbSheet),
       totalList: extractId_(src.totalList),
+      contactSheet: extractId_(src.contactSheet),
     },
     bizCal: {
       alertMonths: months.length ? months : d.bizCal.alertMonths.slice(),
@@ -173,6 +176,7 @@ function sanitizeConfig_(input) {
       upcomingKeywords: t.upcomingKeywords === undefined ? d.teamCal.upcomingKeywords.slice() : cleanList_(t.upcomingKeywords, 20),
       upcomingDays: clampInt_(t.upcomingDays, 1, 31, d.teamCal.upcomingDays),
     },
+    match: { open: (c.match || {}).open === true },
     sections: sections,
     share: share,
     codes: sanitizeCodes_(c.codes),
@@ -666,6 +670,7 @@ function keepCodes_(config) { config.codes = JSON.parse(JSON.stringify(cfg_().co
 function clearDataCaches_(config) {
   var keys = ['kpiByWeek', 'insightByWeek'];
   if (config.sources.totalList) keys.push('totalList_' + config.sources.totalList); // 토탈리스트 주소를 바꾸거나 저장하면 바로 새로 읽음
+  if (config.sources.contactSheet && matchReady_()) keys.push(matchContactKey_(config.sources.contactSheet));
   var y = config.general.year;
   [y - 1, y, y + 1].forEach(function (yy) { for (var m = 1; m <= 12; m++) keys.push('teamCal_' + yy + '_' + m); });
   try { CacheService.getScriptCache().removeAll(keys); } catch (e) {}
@@ -719,6 +724,11 @@ function testConnections_(config) {
       var t = readTotalList_(config.sources.totalList);
       var n = t.rows.filter(function (x) { return parseTotalDate_(x.end, true); }).length;
       return { ok: true, detail: t.file + ' · \'' + t.tab + '\' 탭 · ' + t.rows.length + '건(계약종료일 있음 ' + n + '건)' };
+    });
+    add('브랜드·컨택포인트 관리', function () {
+      if (!config.sources.contactSheet) return { ok: true, detail: '지정 안 됨 — 브랜드 매칭의 연락처 유무를 확인하지 않음' };
+      var l = readContactPoints_(config.sources.contactSheet);
+      return { ok: true, detail: '\'컨택포인트\' 탭 · 연락처가 있는 브랜드 담당자 ' + l.filter(function (x) { return x.ok; }).length + '명 확인(이름·번호는 표시하지 않음)' };
     });
     add('주간 자동 기록(금 18시)', function () {
       var st = weeklySnapshotState_();
