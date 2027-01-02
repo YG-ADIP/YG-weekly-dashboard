@@ -52,10 +52,10 @@
 .mt .recs .row{grid-template-columns:minmax(130px,1.1fr) minmax(0,2.4fr) minmax(120px,1.1fr) auto 10px;cursor:pointer;padding:9px 10px}.mt .recs .row:hover .bn b{text-decoration:underline;text-underline-offset:3px}.mt .cv{width:7px;height:7px;border:solid #98a3ba;border-width:2px 2px 0 0;transform:rotate(45deg)}
 .mt .picks button.t{margin:0;text-align:left}.mt .picks button.t:hover,.mt .hold button.t:hover{text-decoration:underline;text-underline-offset:3px}
 .mt .big{flex-wrap:wrap}.mt .yn.big button{padding:8px 14px;font-size:14px}.mt .yn.big .k{background:var(--accent,#2f6bff);color:#fff}:is(.mt-d,.mt) .cd .hp{margin:8px 0 0}:is(.mt-d,.mt) .cd section .lk{padding:0;margin-left:8px}
-.mt .trk h3{font-size:15px;margin:18px 0 4px}.mt .trk .row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.1fr) 190px;gap:4px 16px;border:0;border-top:1px solid #e6eaf2;border-radius:0;margin:0;padding:10px 6px}.mt .trk .row:hover{background:#f7f9fd}.mt .trk .yn{justify-content:flex-end}.mt .trk .yn .x{border-color:transparent;color:var(--ms)}.mt .nil{text-align:center;padding:36px 12px;background:#f7f8fb;border-radius:12px}.mt .nil p{margin:0 0 12px}.mt .nil .sv{padding:8px 16px}
+.mt .trk h3{font-size:16px;margin:18px 0 4px}.mt .nil{text-align:center;padding:36px 12px;background:#f7f8fb;border-radius:12px}.mt .nil p{margin:0 0 12px}.mt .nil .sv{padding:8px 16px}
 .mt .tst{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;display:flex;gap:16px;align-items:center;background:#1d2433;color:#fff;border-radius:10px;padding:12px 18px;box-shadow:0 10px 30px rgba(20,32,66,.3);max-width:92vw}.mt .tst button{color:#b9ccff;font-weight:600;white-space:nowrap}
 .mt tr.hi td{background:#fff8e8}.mt .qs>span{flex:1}.mt .fb{display:none}
-@media(max-width:900px){.mt .trk .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mt .trk .row>.bn,.mt .trk .row>.yn{grid-column:1/-1}.mt .trk .yn{justify-content:flex-start}.mt .recs .cv{display:none}.mt .recs .row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.mt .recs .cv{display:none}.mt .recs .row{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.mt .tabs{flex-wrap:wrap;gap:0 16px}.mt .tabs button{padding:7px 1px}.mt .top{align-items:flex-start}.mt .fb{display:flex;justify-content:space-between;gap:10px;width:100%;border:1px solid var(--ml);border-radius:10px;padding:10px 12px;text-align:left}.mt .fb b{color:#173f9e;white-space:nowrap}.mt .fold:not(.open) .fs{display:none}.mt .fold .nb{margin:0}.mt .flt .lg{margin:0}.mt .brd{min-width:820px}.mt .brd .ln{grid-template-columns:84px repeat(6,minmax(0,1fr))}.mt .ln>.ch,.mt .ln>.nm{position:sticky;left:0;z-index:3;background:#fff;align-self:stretch;font-size:13.5px}.mt .ln>.ch{padding:8px 2px}.mt .ln>.nm{display:flex;align-items:center;padding:6px 2px}.mt .rw.dt .ln{grid-template-columns:76px repeat(6,minmax(0,1fr))}}
 .mt .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:#eef1f7;margin-bottom:12px}.mt .seg button{padding:6px 16px;border-radius:8px;font-size:14px;font-weight:600;color:var(--ms)}.mt .seg button[aria-pressed=true]{background:#fff;color:#1d2433;box-shadow:0 1px 3px #1d243326}
 .mt .fit{margin-top:22px}.mt .fit h3{font-size:16px;margin-bottom:4px}.mt .fit h3 small{font-size:12.5px;font-weight:400;color:var(--ms);margin-left:6px}.mt .fit .recs{border-top:1px solid var(--ml)}.mt .fit .recs.no .row b{color:#3d475c}.mt .fit .nil{padding:22px 12px;margin-top:10px}.mt .row .fan small{font-weight:400;color:var(--ms);margin-left:4px}.mt .nf .go2{color:#125a3b;font-weight:600}
@@ -69,9 +69,10 @@
 .mt .fa .recs .row,.mt .fa .mh{display:grid;grid-template-columns:minmax(100px,1fr) calc(var(--n)*clamp(40px,3.6vw,54px)) minmax(90px,.9fr);gap:0 12px;align-items:center}.mt .fa .mh{padding:4px 10px 6px}.mt .dots{display:grid;grid-template-columns:repeat(var(--n),1fr);justify-items:center;align-items:center}.mt .dots i{width:9px;height:9px;border-radius:50%;background:#e3e7ef}.mt .dots i.y{background:#2456c8}.mt .mh button{font-size:12px;color:var(--ms);white-space:nowrap;padding:3px 2px;border-radius:5px}.mt .mh button:hover{color:#173f9e}.mt .mh button[aria-pressed=true]{color:#173f9e;font-weight:700}.mt .nms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mt .fa .recs .row{position:relative;border-top:1px solid #eef1f6;border-radius:0}
 .mt .fit:not(.fa) .recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 14px;padding-top:6px}.mt .fit:not(.fa) .recs .wn{flex-basis:100%}
 .mt .bds{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.mt .bds .bd{display:block;border:1px solid var(--ml);border-radius:12px;padding:14px 8px 10px}.mt .bds .bd.hi{border-color:#9db4ee}.mt .bds h3{padding:0 10px 6px;font-size:15px}.mt .bds .picks{padding:0 10px;margin:2px 0 4px}.mt .bds .recs .wn{flex-basis:100%}.mt .bds .lk{padding:8px 10px 4px;display:block}.mt .bds .muted{padding:4px 10px}.mt .nol{margin-top:14px}.mt-d .seat .yn .x{color:#5f687b}
+.mt .lst .trk .recs{border-top:1px solid var(--ml)}.mt .lst .trk .recs .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.7fr) 96px;gap:0 14px;font-size:13.5px;color:#3d475c;border-top:1px solid #eef1f6;border-radius:0}.mt .lst .trk.one .recs .row{grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.9fr)}.mt .trk .na{color:#7b8498}
 .mt .lst .recs .row.cur{background:#eaf0ff}.mt .lst .recs .row.cur b{color:#173f9e}
 @media(max-width:1199px){.mt .split{display:block}.mt .pane{display:none}.mt .lst .recs .row.cur{background:none}.mt .lst .recs .row.cur b{color:#1d2433}}
-@media(max-width:900px){.mt .dots,.mt .mh{display:none!important}.mt .fa .recs .row{display:flex}.mt .lst .recs .row>.bn{flex:1 0 100%}.mt .bds .recs .row>.bn{flex:1 1 0}.mt .nms{position:static;width:auto;height:auto;clip-path:none;color:var(--ms);font-size:12.5px}}
+@media(max-width:900px){.mt .lst .trk .recs .row{display:flex;gap:2px 10px;font-size:12.5px}.mt .dots,.mt .mh{display:none!important}.mt .fa .recs .row{display:flex}.mt .lst .recs .row>.bn{flex:1 0 100%}.mt .bds .recs .row>.bn{flex:1 1 0}.mt .nms{position:static;width:auto;height:auto;clip-path:none;color:var(--ms);font-size:12.5px}}
 @media(max-width:1000px){.mt .bd{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.mt-d .tw{grid-template-columns:24px minmax(0,1fr)}.mt-d .ac{grid-column:2}.mt .tabs{gap:16px}}
 </style>
 <script>
@@ -211,7 +212,7 @@
   };
   // 브랜드 상세: 목록을 그대로 둔 채 오른쪽에서 확인
   let SEL = null, FIRST = null; // 오른쪽에 펼친 브랜드, 고르지 않았을 때 보여줄 첫 브랜드
-  const wide = () => S.v === VIEWS[1] && matchMedia("(min-width:1200px)").matches;
+  const wide = () => (S.v === VIEWS[1] || S.v === VIEWS[2]) && matchMedia("(min-width:1200px)").matches;
   const isSel = q => { if (!SEL && !FIRST && (!S.i || S.p2 === "fit" || q.i === S.i)) FIRST = q; const c = SEL || FIRST; return !!c && c.b === q.b && (S.p2 === "fit" || c.i === q.i); };
   function show(q) { SEL = q; draw(); const e = root.querySelector(".row.cur .bn button"); if (e) e.focus({ preventScroll: true }); }
   function pane() {
@@ -221,9 +222,9 @@
     return `<aside class="pane" aria-label="브랜드 상세"><h3>${esc(t)}</h3><span class="ps">${esc(s)}</span>${c}</aside>`;
   }
   function openCard(...a) { const [t, s, c] = card(...a); openDlg(dhead(t, s) + c); }
-  function card(b, i, r, why, p, fit) {
+  function card(b, i, r, why, p, fit, top) {
     const x = info(b), f = fit ? fitOf(x) : null, day = (SG[sk(CATOF[i], r)] || {}).asOf, l = topOf(i, R[r]), n = l ? l.o.findIndex(t => same(t.b, b)) : -1, t = n < 0 ? null : l.o[n], h = held(b), cl = clash(b), hs = history(b), ls = lostOf(b), sec = (n, c) => c ? `<section><h4>${n}</h4>${c}</section>` : "";
-    return [b, `${p ? gname(p.group) + " " + who(pw(p)) : G().name} · ${f ? x.items.join("·") : i + " · " + R[r]}`, `<div class="mt cd">${f ? (f.no ? `<p class="wn">${esc(f.no)}</p>` : seat(x, f.l)) : acts(b, i, r, h, p)}${p ? sec("담당", `<p>${esc(p.owner || "미지정")} · ${esc(p.state)}${can(p) ? ` <button type="button" class="lk" data-act="own" data-id="${p.id}">담당 변경</button>` : ""}</p>`) : x && x.status ? sec("담당", `<p>미지정 · ${esc(x.status)}</p>`) : ""}${h && !f ? `<p class="wn">${esc(h.t)} — 다른 담당자가 진행 중입니다.</p>` : ""}${sec(f ? "매칭 포인트" : "추천 근거", why ? `<p>${esc(why)}${!f && !p && !t && day ? `<br><span class="muted">추천 기준일 ${esc(day)}</span>` : ""}</p>` : "")}${sec("시장 순위", f ? (f.rk ? `<p>${esc(f.rk.t)}</p>` : "") : t ? `<p>${R[r]} ${n + 1}위${t.k === "ai" ? " (AI 추정)" : ""}${t.u ? `<br>출처: ${ulink(t.u, t.t)}${t.y ? " · " + esc(t.y) : ""}` : ""}</p>` : "")}${sec("선호 멤버", x ? x.pf.filter(z => x.fans.includes(z.m)).map(z => `<p>${esc(z.m)} · ${esc(z.k)}${z.d ? " · " + esc(z.d) : ""}${z.u ? " · " + ulink(z.u, "링크") : ""}</p>`).join("") + (m => m.length ? `<p>${esc(m.join("·"))} <span class="muted">근거 미기재</span></p>` : "")(x.fans.filter(m => !x.pf.some(z => z.m === m))) : "")}${sec("연락처", `<p>${esc(contact(b, x, f ? null : r).t)}</p>`)}${sec("YG 진행·계약 현황", cl.map(c => `<p>${esc(c)}</p>`).join(""))}${sec("미성사 이력", ls.map(lrow).join(""))}${sec("협업 이력", hs.map(hrow).join(""))}<button type="button" class="lk" data-act="edit" data-b="${esc(b)}" ${at(i, r)}>브랜드 정보 ${x ? "수정" : "등록"}</button></div>`];
+    return [b, `${p ? gname(p.group) + " " + who(pw(p)) : G().name} · ${f ? x.items.join("·") : i + " · " + R[r]}`, `<div class="mt cd">${f ? (f.no ? `<p class="wn">${esc(f.no)}</p>` : seat(x, f.l)) : top !== undefined ? top : acts(b, i, r, h, p)}${p ? sec("담당", `<p>${esc(p.owner || "미지정")} · ${esc(p.state)}${p.updatedAt ? ` <span class="muted">${md(String(p.updatedAt).slice(0, 10))} 변경</span>` : ""}${can(p) ? ` <button type="button" class="lk" data-act="own" data-id="${p.id}">담당 변경</button>` : ""}</p>`) : x && x.status ? sec("담당", `<p>미지정 · ${esc(x.status)}</p>`) : ""}${h && !f && top !== "" ? `<p class="wn">${esc(h.t)} — 다른 담당자가 진행 중입니다.</p>` : ""}${sec(f ? "매칭 포인트" : "추천 근거", why ? `<p>${esc(why)}${!f && !p && !t && day ? `<br><span class="muted">추천 기준일 ${esc(day)}</span>` : ""}</p>` : "")}${sec("시장 순위", f ? (f.rk ? `<p>${esc(f.rk.t)}</p>` : "") : t ? `<p>${R[r]} ${n + 1}위${t.k === "ai" ? " (AI 추정)" : ""}${t.u ? `<br>출처: ${ulink(t.u, t.t)}${t.y ? " · " + esc(t.y) : ""}` : ""}</p>` : "")}${sec("선호 멤버", x ? x.pf.filter(z => x.fans.includes(z.m)).map(z => `<p>${esc(z.m)} · ${esc(z.k)}${z.d ? " · " + esc(z.d) : ""}${z.u ? " · " + ulink(z.u, "링크") : ""}</p>`).join("") + (m => m.length ? `<p>${esc(m.join("·"))} <span class="muted">근거 미기재</span></p>` : "")(x.fans.filter(m => !x.pf.some(z => z.m === m))) : "")}${sec("연락처", `<p>${esc(contact(b, x, f ? null : r).t)}</p>`)}${sec("YG 진행·계약 현황", cl.map(c => `<p>${esc(c)}</p>`).join(""))}${sec("미성사 이력", ls.map(lrow).join(""))}${sec("협업 이력", hs.map(hrow).join(""))}<button type="button" class="lk" data-act="edit" data-b="${esc(b)}" ${at(i, r)}>브랜드 정보 ${x ? "수정" : "등록"}</button></div>`];
   }
   function recs(i, r, n) {
     const s = SG[sk(CATOF[i], r)], skip = DB.contracts.filter(x => x.g === S.a).map(x => x.b).concat(DB.picks.filter(p => p.group === S.a && p.item === i && +p.region === r && (going(p) || sameWho(p))).map(p => p.brand));
@@ -368,24 +369,37 @@
   }
   // ---- 컨택 현황 ----
   const names = o => String(o || "").split(/[,\/·&\s]+/).filter(Boolean);
+  const TR = DB => DB.picks.filter(act).map(p => ({ k: p.id, p, b: p.brand, g: p.group, w: pw(p), i: p.item, r: R[p.region], o: p.owner, d: String(p.updatedAt).slice(0, 10), st: p.state }))
+    .concat(DB.contracts.filter(x => x.neg).map(x => ({ k: "x" + x.id, x, b: x.b, g: x.g, w: x.mem, i: x.c.join("·") || x.cat || "", r: x.r.length === R.length ? "전 권역" : x.r.map(r => R[r]).join("·"), o: x.owner, d: "", st: "컨택 중" })))
+    .concat(DB.brands.filter(x => x.status).map(x => ({ k: "n" + x.id, n: x, b: x.b, g: x.g, w: [], i: x.items.join("·"), r: x.r.length ? x.r.map(r => R[r]).join("·") : "", o: "", d: "", st: x.status })));
+  const trkey = st => ["trk", st, S.o, S.ga].join("|");
+  function toGroup(g) { if (S.a !== g && DB.groups.some(x => x.key === g)) { S.a = g; setTarget(); } }
+  // 상세 내용: [브랜드, 아티스트·품목, 내용]. 상세를 만드는 동안만 그 건의 아티스트를 기준으로 삼음
+  function trackCard(y) {
+    const a = S.a; if (DB.groups.some(g => g.key === y.g)) S.a = y.g;
+    try {
+      if (y.p) return card(y.p.brand, y.p.item, +y.p.region, "", y.p);
+      const x = y.n || info(y.b), i = (y.n ? x.items : y.x.c)[0] || "", r = (y.n ? x.r : y.x.r)[0] || 0, sub = [gname(y.g) + (y.x ? " " + who(y.w) : ""), y.i || "품목 미지정", y.r].filter(Boolean).join(" · ");
+      const c = card(y.b, i, r, x ? x.why : "", null, false, y.n ? take(x) : "")[2];
+      return [y.b, sub, y.x ? c.replace('<div class="mt cd">', `<div class="mt cd"><section><h4>담당</h4><p>${esc(y.o || "미지정")} · 컨택 중</p><p class="muted">사업 원장에 등록된 건으로, 원장에서 수정합니다.</p></section>`) : c];
+    } finally { S.a = a; }
+  }
   function track() {
     const me = o => S.o === "" ? true : S.o === "-" ? !names(o).length : names(o).includes(S.o === "me" ? ctx.user : S.o) || (S.o === "me" && o === ctx.user), ga = g => !S.ga || g === S.ga;
-    const all = DB.picks.filter(act).map(p => ({ p, b: p.brand, g: p.group, w: pw(p), i: p.item, r: R[p.region], o: p.owner, d: String(p.updatedAt).slice(0, 10), st: p.state }))
-      .concat(DB.contracts.filter(x => x.neg).map(x => ({ x, b: x.b, g: x.g, w: x.mem, i: x.c.join("·") || x.cat || "", r: x.r.length === R.length ? "전 권역" : x.r.map(r => R[r]).join("·"), o: x.owner, d: "", st: "컨택 중" })))
-      .concat(DB.brands.filter(x => x.status).map(x => ({ n: x, b: x.b, g: x.g, w: [], i: x.items.join("·"), r: x.r.length ? x.r.map(r => R[r]).join("·") : "", o: "", d: "", st: x.status })))
-      .filter(x => me(x.o) && ga(x.g)).sort((a, b) => String(a.o || "힣").localeCompare(String(b.o || "힣"), "ko") || a.g.localeCompare(b.g) || a.b.localeCompare(b.b, "ko"));
-    const ct = y => { const x = DB.brands.find(x => x.g === y.g && named(x, y.b)), c = contact(y.b, x, y.p ? +y.p.region : 0); return c.ok ? `<span>연락처 보유</span>` : ""; };
-    const row = y => {
-      const p = y.p, ed = p && can(p), bt = (c, a, t) => `<button type="button" class="${c}" data-act="${a}" data-b="${esc(y.b)}" data-id="${p.id}" ${at(p.item, p.region)}>${t}</button>`;
-      return `<div class="row"><div class="bn">${p ? `<button type="button" data-act="pk" data-id="${p.id}"><b>${esc(y.b)}</b></button>` : `<b>${esc(y.b)}</b>`}${ct(y)}</div><div>${esc(gname(y.g))}<span>${y.n ? "" : esc(who(y.w))}</span></div><div>${esc(y.i || "품목 미지정")}<span>${esc(y.r)}</span></div><div>${esc(y.o || "담당 미지정")}<span>${y.d ? md(y.d) + " 변경" : y.x ? "사업 원장 등록 건" : ""}</span></div><div class="yn">${ed ? (going(p) ? bt("y", "end", "미성사 처리") : bt("k", "tap", "컨택 시작") + bt("x", "drop", "취소")) : y.n ? `<button type="button" class="k" data-act="take" data-id="${esc(y.n.id)}">담당하기</button>` : ""}</div></div>`;
-    };
-    const sec = st => { const l = all.filter(x => x.st === st); return l.length ? `<section><h3>${st}</h3>${l.map(row).join("")}</section>` : ""; }, body = sec("컨택 중") + sec("컨택예정");
-    return `<div class="flt">${sel("o", "담당자", (DB.staff.includes(ctx.user) ? [["me", "내 담당"]] : []).concat([["", "전체"], ["-", "담당 미지정"]], DB.staff.filter(n => n !== ctx.user).map(n => [n, n])))}${sel("ga", "아티스트", [["", "전체"]].concat(DB.groups.map(g => [g.key, g.name])), "")}</div>${hint("연락을 시작하면 [컨택 시작], 성사되지 않으면 [미성사 처리]를 눌러 주십시오. 성사된 건은 사업 원장에 등록하면 확정으로 바뀝니다.")}<div class="trk">${body || `<div class="nil"><p>${S.o === "me" ? "아직 맡은 브랜드가 없습니다. 브랜드 추천에서 [컨택예정]을 누르면 여기에 모입니다." : "해당하는 브랜드가 없습니다."}</p><button type="button" class="sv" data-k="v" data-v="브랜드 추천">브랜드 추천 보기</button></div>`}</div>`;
+    loadAllTop();
+    const rows = TR(DB), all = rows.filter(x => me(x.o) && ga(x.g)).sort((a, b) => String(a.o || "힣").localeCompare(String(b.o || "힣"), "ko") || a.g.localeCompare(b.g) || a.b.localeCompare(b.b, "ko")), lists = ["컨택 중", "컨택예정"].map(st => [st, all.filter(x => x.st === st)]).filter(l => l[1].length);
+    const cur = (SEL && rows.find(y => y.k === SEL.k)) || (lists.length ? lists[0][1][0] : null), one = S.o === "me" || S.o === "-";
+    const row = y => `<div class="row${y === cur ? " cur" : ""}"><div class="bn"><button type="button" data-act="tk" data-key="${esc(y.k)}"><b>${esc(y.b)}</b></button></div><div>${esc(gname(y.g))}${y.w.length ? " " + esc(who(y.w)) : ""}</div><div>${esc([y.i || "품목 미지정", y.r].filter(Boolean).join(" · "))}</div>${one ? "" : `<div class="${y.o ? "" : "na"}">${esc(y.o || "담당 미지정")}</div>`}</div>`;
+    const body = lists.map(([st, l]) => { const n = 10 + (MORE[trkey(st)] || 0); return `<section><h3>${st}</h3><div class="recs">${l.slice(0, n).map(row).join("")}</div>${l.length > n ? `<button type="button" class="lk mr" data-act="trmore" data-v="${st}">더 보기</button>` : ""}</section>`; }).join("");
+    const flt = `<div class="flt">${sel("o", "담당자", (DB.staff.includes(ctx.user) ? [["me", "내 담당"]] : []).concat([["", "전체"], ["-", "담당 미지정"]], DB.staff.filter(n => n !== ctx.user).map(n => [n, n])))}${sel("ga", "아티스트", [["", "전체"]].concat(DB.groups.map(g => [g.key, g.name])), "")}</div>`;
+    if (!cur) return `${flt}<div class="trk"><div class="nil"><p>${S.o === "me" ? "아직 맡은 브랜드가 없습니다. 브랜드 추천에서 [컨택예정]을 누르면 여기에 모입니다." : "해당하는 브랜드가 없습니다."}</p><button type="button" class="sv" data-k="v" data-v="브랜드 추천">브랜드 추천 보기</button></div></div>`;
+    const [t, s, c] = trackCard(cur);
+    return `<div class="split"><div class="lst">${flt}<div class="trk${one ? " one" : ""}">${body || `<div class="nil"><p>해당하는 브랜드가 없습니다.</p></div>`}</div></div><aside class="pane" data-g="${esc(cur.g)}" aria-label="브랜드 상세"><h3>${esc(t)}</h3><span class="ps">${esc(s)}</span>${c}</aside></div>`;
   }
   // 이전 목록에서 온 담당 미지정 브랜드: 품목·권역을 정해 내 담당으로
-  function openTake(id) {
-    const x = DB.brands.find(b => b.id === id), o = l => l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
-    openDlg(dhead(x.b + " 담당하기", gname(x.g)) + `<form data-form="take" data-id="${esc(id)}"><label>품목<select name="i">${o((x.items.length ? x.items : Object.keys(CATOF)).map(i => [i, i]))}</select></label><label>권역<select name="r">${o((x.r.length ? x.r : R.map((_, n) => n)).map(r => [r, R[r]]))}</select></label><label>상태<select name="s"><option>컨택예정</option><option${x.status === "컨택 중" ? " selected" : ""}>컨택 중</option></select></label><p class="er" role="alert"></p><button>내 담당으로 저장</button></form>`);
+  function take(x) {
+    const o = l => (l.length > 1 ? `<option value="">선택</option>` : "") + l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+    return `<form class="seat" data-form="take" data-id="${esc(x.id)}"><label>품목<select name="i" required>${o((x.items.length ? x.items : Object.keys(CATOF)).map(i => [i, i]))}</select></label><label>권역<select name="r" required>${o((x.r.length ? x.r : R.map((_, n) => n)).map(r => [r, R[r]]))}</select></label><div class="yn big"><button class="k" value="컨택 중">컨택 시작</button><button class="y" value="컨택예정">컨택예정</button></div><p class="er" role="alert"></p><p class="hp">저장하면 내 담당으로 표시됩니다.</p></form>`;
   }
   // ---- 모델료 ----
   const feeRows = () => DB.fees.filter(x => x.g === S.a && (!x.mem.length ? "전원" : x.mem.length > 1 ? "유닛" : "개인") === S.u && x.m && (x.m >= 12 ? "12" : x.m > 3 ? "6" : "3") === S.p);
@@ -573,7 +587,7 @@
   function setTarget() { if (S.t === "전원") { S.w = []; return; } const u = DB.units.find(x => x.g === S.a); S.w = S.t === "유닛" ? (u ? u.mem.slice() : G().members.slice(0, 2)) : G().members.slice(0, 1); }
   function click(e) {
     let b = e.target.closest("button"); if (!b && e.target.closest(".recs .row,.trk .row") && !String(getSelection())) b = e.target.closest(".row").querySelector(".bn button"); if (!b || (b.closest("form") && b.dataset.act === undefined)) return;
-    const d = b.dataset;
+    const d = b.dataset, pn = b.closest(".pane[data-g]"); if (pn) toGroup(pn.dataset.g); // 컨택 현황 상세의 단추는 그 건의 아티스트 기준
     if (d.k) { choose(d.k, d.v); return; }
     switch (d.act) {
       case "close": dlg.close(); break;
@@ -615,8 +629,9 @@
       case "yes": case "no": if (dlg.open) dlg.close(); else SEL = d.act === "yes" ? { b: d.b, i: d.i, r: +d.r, why: (SEL || FIRST || {}).why } : null; { const st = d.act === "yes" ? "컨택예정" : "제외"; pick(d, st).then(added(d, st)); } break;
       case "end": openEnd(d.id); break;
       case "own": openOwn(d.id); break;
-      case "pk": { const p = DB.picks.find(x => x.id === d.id); if (wide() && !dlg.open) { show({ b: p.brand, i: p.item, r: +p.region, why: d.why || "", id: p.id }); break; } if (S.a !== p.group && DB.groups.some(g => g.key === p.group)) { S.a = p.group; setTarget(); } openCard(p.brand, p.item, +p.region, "", p); break; }
-      case "take": openTake(d.id); break;
+      case "pk": { const p = DB.picks.find(x => x.id === d.id); if (wide() && !dlg.open) { show({ b: p.brand, i: p.item, r: +p.region, why: d.why || "", id: p.id }); break; } toGroup(p.group); openCard(p.brand, p.item, +p.region, "", p); break; }
+      case "tk": { const y = TR(DB).find(y => y.k === d.key); if (wide()) { show({ k: d.key }); break; } toGroup(y.g); const [t, s, c] = trackCard(y); openDlg(dhead(t, s) + c); break; }
+      case "trmore": MORE[trkey(d.v)] = (MORE[trkey(d.v)] || 0) + 10; draw(); break;
       case "offs": openOffs(d.i, +d.r); break;
       case "fold": S.fo = !S.fo; draw(); root.querySelector(".fb").focus(); break;
       case "scope": { if (dlg.open) dlg.close(); S.v = "경합 확인"; draw(); const t = [...root.querySelectorAll("tr[data-c]")].find(n => n.dataset.c === d.id); if (t) { t.classList.add("hi"); t.scrollIntoView({ block: "center" }); } break; }
@@ -632,7 +647,7 @@
     if (d.form === "brand") { saveBrand(f); return; }
     if (d.form === "top") { const e = { b: f.b.value, was: d.was, n: +f.n.value, why: f.w.value, t: f.t.value, u: f.u.value, y: f.y.value }; TS.edit = e; topCall("matchTopSave", { op: "set", basis: TS.k, brand: e.b, was: e.was, rank: e.n, why: e.why, t: e.t, u: e.u, y: e.y }); return; }
     if (d.form === "tax") { submitTax(f); return; }
-    if (d.form === "take") { const b = f.querySelector("button"), x = DB.brands.find(b => b.id === d.id); b.disabled = true; save({ kind: "pick", group: x.g, who: [], brand: x.b, item: f.i.value, region: +f.r.value, state: f.s.value }).then(ok => { if (ok) { dlg.close(); tell(`${x.b}: 내 담당으로 저장했습니다.`); } else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); return; }
+    if (d.form === "take") { const x = DB.brands.find(b => b.id === d.id), it = f.i.value, r = +f.r.value, st = e.submitter && e.submitter.value || "컨택예정", er = f.querySelector(".er"), inDlg = dlg.open; f.querySelectorAll("button").forEach(b => { b.disabled = true; }); save({ kind: "pick", group: x.g, who: [], brand: x.b, item: it, region: r, state: st }).then(ok => { if (ok) { dlg.close(); const p = DB.picks.find(p => p.group === x.g && act(p) && p.item === it && +p.region === r && same(p.brand, x.b)); SEL = p ? { k: p.id } : null; tell(`${x.b}: 내 담당으로 저장했습니다.`); } else if (inDlg) { er.textContent = err; f.querySelectorAll("button").forEach(b => { b.disabled = false; }); err = ""; draw(); } else seen(); }); return; }
     if (d.form === "seat") { const b = f.querySelector("button"), o = f.z.selectedOptions[0], q = { b: d.b, i: o.dataset.i, r: +o.value }, st = e.submitter && e.submitter.value || "컨택예정"; if (!dlg.open) SEL = { b: d.b, i: q.i, r: q.r }; b.disabled = true; pick(q, st).then(ok => { if (ok) { dlg.close(); added(q, st)(ok); } else if (!dlg.open) seen(); else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); return; }
     if (d.form === "own") { const b = f.querySelector("button"); b.disabled = true; change(d.id, undefined, { to: f.o.value }).then(ok => { if (ok) dlg.close(); else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); return; }
     if (d.form === "end") { const b = f.querySelector("button"); b.disabled = true; change(d.id, "미성사", { reasonType: f.k.value, reason: f.w.value }).then(ok => { if (ok) dlg.close(); else { f.querySelector(".er").textContent = err; b.disabled = false; err = ""; draw(); } }); }
